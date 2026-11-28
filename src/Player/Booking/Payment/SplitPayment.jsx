@@ -38,6 +38,8 @@ import { eloText, fairPlayScoreOf, usePlayerStanding } from '../../../hooks/useP
 import { RECURRING_CANCEL_LOCKED_TEXT, bulkDiscount, isRecurringCancelLocked } from '../Recurring/recurringBooking.js'
 import { BulkDiscountNote } from '../Recurring/BulkDiscount.jsx'
 import { parseVnTime, secondsUntil, splitShares } from '../splitBooking.js'
+import { confirmNoScheduleConflict } from '../scheduleConflicts.js'
+import { askTopUp, handleInsufficientBalance, isInsufficientBalance, topUpInfoOf } from '../../Wallet/insufficientBalance.js'
 import './SplitPayment.css'
 
 function findSubCourtId(state) {
@@ -716,6 +718,7 @@ function SplitPayment() {
       try {
         payResult = await payRemainingBooking(bookingId)
       } catch (apiErr) {
+        if (await handleInsufficientBalance(apiErr, { action: 'PAY_REMAINING', bookingId, donePath: '/dashboard' })) return
         toast.error(apiErr?.message || 'Không thanh toán được phần còn lại.')
         return
       }
@@ -993,10 +996,23 @@ function SplitPayment() {
       toast.warning('Vui lòng tra cứu số điện thoại để thêm ít nhất 1 bạn chơi cùng thanh toán, hoặc chọn Thanh Toán Toàn Bộ.')
       return
     }
+    // Đã có suất / kèo trùng khung giờ: hỏi trước khi đặt (cả trả bằng ví lẫn chuyển khoản)
+    const conflictBody = buildBookingPayload()
+    if (conflictBody && (conflictBody.courtSlotId || conflictBody.courtSlotIds?.length)) {
+      setIsSubmitting(true)
+      try {
+        if (!(await confirmNoScheduleConflict(conflictBody))) return
+      } catch (err) {
+        toast.error(`Đặt sân không thành công:\n${err?.message || 'Không kiểm tra được lịch trùng.'}`)
+        return
+      } finally {
+        setIsSubmitting(false)
+      }
+    }
     if (paymentChannel === 'escrow') {
-      // Kiểm tra số dư ví
+      // Ví không đủ: popup nạp phần thiếu / thanh toán toàn bộ bằng chuyển khoản
       if (walletBalance < payableAmount) {
-        toast.error('Số dư ví không đủ! Vui lòng nạp thêm tiền hoặc chọn thanh toán qua ngân hàng.')
+        await offerTopUp({ required: payableAmount, balance: walletBalance })
         return
       }
 
@@ -1024,22 +1040,8 @@ function SplitPayment() {
         } catch (apiErr) {
           console.error('[SplitPayment] createBooking API thất bại:', apiErr)
           const errorMsg = apiErr?.message || 'Lỗi xử lý đơn đặt sân từ máy chủ.'
-          if (errorMsg.includes('Số dư không đủ') || errorMsg.includes('số dư hiện tại') || errorMsg.includes('số dư khả dụng')) {
-            const confirmDeposit = (await confirmDialog(
-              `❌ ${errorMsg}\n\n👉 Bạn có muốn chuyển sang màn hình nạp tiền ví qua cổng PayOS để nạp số dư còn thiếu không?`
-            ))
-            if (confirmDeposit) {
-              navigate('/wallet', {
-                state: {
-                  suggestedAmount: Math.max(10000, payableAmount - (walletBalance || 0)),
-                  returnTo: {
-                    path: '/split-payment',
-                    state: location.state,
-                    label: 'Quay lại đặt sân',
-                  },
-                },
-              })
-            }
+          if (isInsufficientBalance(apiErr)) {
+            await offerTopUp(apiErr.errorDetail, errorMsg)
             return
           }
           toast.error(`Đặt sân không thành công:\n${errorMsg}`)
@@ -1171,16 +1173,26 @@ function SplitPayment() {
     }
   }
 
+  // Ví không đủ Điểm: hỏi nạp phần thiếu hay thanh toán toàn bộ, rồi mở phiên PayOS của trang (nạp xong tự đặt sân)
+  const offerTopUp = async (detail, message) => {
+    const choice = await askTopUp(detail, message)
+    if (!choice) return
+    const info = topUpInfoOf(detail)
+    await handleInitiatePayOS(choice === 'full' ? info.topUpFull : info.topUpShortfall)
+  }
+
   // Khởi tạo phiên thanh toán thật qua cổng PayOS (POST /api/v1/wallet/deposit)
-  const handleInitiatePayOS = async () => {
+  // amountOverride: số tiền nạp từ popup thiếu Điểm (phần thiếu / toàn bộ); mặc định = số tiền phải trả
+  const handleInitiatePayOS = async (amountOverride) => {
     const bookingPayload = buildBookingPayload()
     if (!bookingPayload) {
       toast.error('Không tìm thấy mã ca sân (GUID) hợp lệ từ hệ thống! Vui lòng quay lại màn hình chọn ca sân để chọn khung giờ còn trống.')
       return
     }
+    const targetAmount = Number(amountOverride) > 0 ? Number(amountOverride) : payableAmount
 
-    if (payableAmount > DEPOSIT_MAX) {
-      toast.error(`Số tiền thanh toán (${new Intl.NumberFormat('vi-VN').format(payableAmount)} đ) vượt quá hạn mức nạp tối đa của một giao dịch PayOS (${new Intl.NumberFormat('vi-VN').format(DEPOSIT_MAX)} đ).\nVui lòng vào mục Ví Escrow để nạp tiền thành nhiều lần trước khi đặt sân.`)
+    if (targetAmount > DEPOSIT_MAX) {
+      toast.error(`Số tiền thanh toán (${new Intl.NumberFormat('vi-VN').format(targetAmount)} đ) vượt quá hạn mức nạp tối đa của một giao dịch PayOS (${new Intl.NumberFormat('vi-VN').format(DEPOSIT_MAX)} đ).\nVui lòng vào mục Ví Escrow để nạp tiền thành nhiều lần trước khi đặt sân.`)
       navigate('/wallet', {
         state: {
           returnTo: { path: '/split-payment', state: location.state, label: 'Quay lại đặt sân' },
@@ -1193,7 +1205,7 @@ function SplitPayment() {
     setIsSubmitting(true)
     try {
       // Giới hạn nạp tối thiểu 10.000đ, tối đa 50.000.000đ
-      const depositAmount = Math.min(DEPOSIT_MAX, Math.max(DEPOSIT_MIN, Math.round(payableAmount)))
+      const depositAmount = Math.min(DEPOSIT_MAX, Math.max(DEPOSIT_MIN, Math.round(targetAmount)))
       const depRes = await createDeposit({ amount: depositAmount })
       const orderCode = depRes?.orderCode
       if (!orderCode) throw new Error('Máy chủ không trả về mã đơn (orderCode).')

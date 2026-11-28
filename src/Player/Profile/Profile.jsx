@@ -4210,7 +4210,7 @@ export default function Profile() {
             {securityTab === 'email' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
                 <div style={{ padding: '12px', background: '#F0FDF4', borderRadius: '12px', border: '1px solid #DCFCE7', fontSize: '13px' }}>
-                  <strong>Email tài khoản:</strong> {profile.email || 'minh.nguyen@example.com'}
+                  <strong>Email tài khoản:</strong> {profile.email || '—'}
                 </div>
 
                 {!otpSent ? (

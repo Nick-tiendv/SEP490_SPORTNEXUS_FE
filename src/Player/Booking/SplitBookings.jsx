@@ -6,6 +6,7 @@ import { useLiveRefresh } from '../../hooks/useLiveRefresh.js'
 import { getBookingById, getMyBookings, joinBooking, payRemainingBooking } from '../../api/player/bookingApi.js'
 import { getWallet } from '../../api/player/walletApi.js'
 import { confirmDialog } from '../../components/common/confirm.js'
+import { handleInsufficientBalance } from '../Wallet/insufficientBalance.js'
 import { bookingIdOf, hasPaid, isPendingSplit, isSplitHost, needsMyPayment, parseVnTime } from './splitBooking.js'
 
 const money = (value) => `${new Intl.NumberFormat('vi-VN').format(Number(value) || 0)} Điểm`
@@ -91,11 +92,13 @@ export default function SplitBookings() {
     list.refresh()
     setDetailKey((value) => value + 1)
   }
-  const run = async (id, action, fallback) => {
+  const run = async (id, action, fallback, pending) => {
     setBusyId(id)
     try {
       after(await action(), fallback)
     } catch (error) {
+      // Ví không đủ Điểm: popup nạp PayOS, nạp xong tự góp / trả nốt lại
+      if (await handleInsufficientBalance(error, pending)) return
       toast.error(error?.message || 'Không thực hiện được, vui lòng thử lại.')
       list.refresh()
     } finally {
@@ -104,11 +107,11 @@ export default function SplitBookings() {
   }
   const join = async (b) => {
     if (!(await confirmDialog(`Góp ${money(b.myAmount)} cho đơn ${b.courtName || ''} lúc ${when(b.startTime)}? Tiền được tạm giữ trong ví của bạn tới khi chơi xong.`, { confirmLabel: 'Góp tiền' }))) return
-    run(bookingIdOf(b), () => joinBooking(bookingIdOf(b)), 'Đã góp tiền.')
+    run(bookingIdOf(b), () => joinBooking(bookingIdOf(b)), 'Đã góp tiền.', { action: 'JOIN_BOOKING', bookingId: bookingIdOf(b) })
   }
   const payRest = async (b) => {
     if (!(await confirmDialog('Trả nốt phần của những người chưa góp để xác nhận đơn ngay? Người chưa góp sẽ bị bỏ khỏi đơn.', { confirmLabel: 'Trả nốt' }))) return
-    run(bookingIdOf(b), () => payRemainingBooking(bookingIdOf(b)), 'Đã trả nốt, đơn đặt sân đã được xác nhận.')
+    run(bookingIdOf(b), () => payRemainingBooking(bookingIdOf(b)), 'Đã trả nốt, đơn đặt sân đã được xác nhận.', { action: 'PAY_REMAINING', bookingId: bookingIdOf(b) })
   }
 
   return (

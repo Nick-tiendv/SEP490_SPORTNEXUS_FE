@@ -30,8 +30,18 @@ function toChild(raw) {
     status: String(pick(raw, 'status') ?? ''),
   }
 }
-// Tài liệu của giải (chi tiết giải): rulesFileUrls (nhiều file; giải cũ chỉ có rulesFileUrl) + contractFileUrl
+// Tài liệu của giải: ưu tiên documents[] (type, label, url, fileName gốc người dùng nộp; giải cũ BE tự dựng).
+// BE cũ chưa có documents thì dựng từ rulesFileUrls (giải cũ chỉ có rulesFileUrl) + contractFileUrl.
+// Mỗi mục: { type, url, label, fileName }.
 export const tournamentDocuments = (detail) => {
+  if (Array.isArray(detail?.documents) && detail.documents.length) {
+    return detail.documents.filter((doc) => doc?.url).map((doc) => ({
+      type: doc.type || '',
+      url: doc.url,
+      label: doc.label || 'Tài liệu giải',
+      fileName: doc.fileName || decodeURIComponent(String(doc.url).split('/').pop() || 'tai-lieu.pdf'),
+    }))
+  }
   const rules = Array.isArray(detail?.rulesFileUrls) && detail.rulesFileUrls.length ? detail.rulesFileUrls : detail?.rulesFileUrl ? [detail.rulesFileUrl] : []
   return [
     ...rules.map((url, index) => ({ url, label: rules.length > 1 ? `Tài liệu giải ${index + 1}` : 'Tài liệu giải' })),

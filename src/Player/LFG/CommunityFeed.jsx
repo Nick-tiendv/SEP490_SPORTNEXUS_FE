@@ -38,6 +38,7 @@ const { lockHours: LOCK_H, earlyHostFairPlay: EARLY_FP, lateHostPenaltyPercent: 
 import { eloText, fairPlayScoreOf, usePlayerStanding } from '../../hooks/usePlayerStanding.js'
 import { useSport } from '../Context/sportContext.js'
 import { getWallet } from '../../api/player/walletApi.js'
+import { handleInsufficientBalance } from '../Wallet/insufficientBalance.js'
 import { initialsOf, useCurrentUser } from '../../hooks/useCurrentUser.js'
 import { getBookingQrTicket } from '../../api/player/bookingApi.js'
 import { vnClock } from '../../utils/vnTime.js'
@@ -644,6 +645,7 @@ function CommunityFeed() {
       loadJoinedCards()
     } catch (err) {
       console.warn('[CommunityFeed] Lỗi chấp nhận lời mời:', err)
+      if (await handleInsufficientBalance(err, { action: 'ACCEPT_LFG_INVITATION', cardId, donePath: '/community?tab=joined' })) return
       toast.error(err.message || 'Không thể chấp nhận lời mời')
     }
   }
@@ -772,20 +774,16 @@ function CommunityFeed() {
       return
     }
 
-    if (walletBalance < (bookingModal.price || 0)) {
-      toast.error('Số dư ví hiện tại không đủ để giữ slot. Vui lòng nạp thêm tiền!')
-      setIsClaiming(false)
-      return
+    // Số dư không đủ: BE trả INSUFFICIENT_BALANCE → popup nạp PayOS (xử lý trong catch)
+    const claimBody = {
+      side: bookingModal.sideSize > 0 && !bookingModal.isTeamMatch ? selectedClaimSide : undefined,
+      friendIds: [],
+      friendPayMode: 'me',
+      challengerTeamId: claimTeamId,
     }
-
     try {
       // Gọi API Claim Slot: POST /api/v1/lfgs/{cardId}/claim
-      await claimLfgSlot(bookingModal.id, {
-        side: bookingModal.sideSize > 0 && !bookingModal.isTeamMatch ? selectedClaimSide : undefined,
-        friendIds: [],
-        friendPayMode: 'me',
-        challengerTeamId: claimTeamId,
-      })
+      await claimLfgSlot(bookingModal.id, claimBody)
 
       // Image 2: Kèo không cần duyệt: trừ tiền ngay, vào kèo luôn. Kèo cần duyệt: chỉ gửi yêu cầu, tiền bị giữ khi chủ kèo duyệt.
       const isApprovalRequired = Boolean(bookingModal.requireApproval)
@@ -807,6 +805,7 @@ function CommunityFeed() {
       handleTabChange('joined')
     } catch (err) {
       console.error('[CommunityFeed] Lỗi nhận suất:', err)
+      if (await handleInsufficientBalance(err, { action: 'CLAIM_LFG', cardId: bookingModal.id, body: claimBody, donePath: '/community?tab=joined' })) return
       // Image 2 spec: "Nhận suất có thể bị từ chối 403 khi điểm Fair Play thấp hơn ngưỡng Admin đặt (mặc định 50/100) hoặc đang bị Admin cấm nhận suất. Hiện nguyên câu message (có điểm hiện tại và ngưỡng)."
       const errMsg = err?.message || 'Không thể nhận suất kèo này. Vui lòng kiểm tra lại.'
       setClaimError(errMsg)
@@ -1046,6 +1045,9 @@ function CommunityFeed() {
         courtName: [res?.courtName, res?.facilityName].filter(Boolean).join(' • ') || prev.courtName,
         time: res?.startTime ? timeOf(res.startTime, res.endTime) : prev.time,
         isCheckedIn: Boolean(res?.isCheckedIn),
+        // Khung check-in theo cài đặt hệ thống (mặc định 30 phút trước giờ chơi)
+        checkInOpenBeforeMinutes: Number(res?.checkInOpenBeforeMinutes) || 30,
+        checkInOpensAt: res?.checkInOpensAt || null,
       }))
     } catch (err) {
       // Không tạo mã giả: mã không có trên hệ thống thì chủ sân quét sẽ báo lỗi.
@@ -3108,7 +3110,7 @@ function CommunityFeed() {
             <div className="w-full p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-[11px] leading-relaxed text-left flex items-start gap-2">
               <span className="material-symbols-outlined text-[17px] text-amber-600 shrink-0 mt-0.5">schedule</span>
               <div>
-                <strong>Quy định Check-in tại sân:</strong> Vé chỉ check-in được từ <strong>1 tiếng trước giờ chơi</strong> đến khi hết ca; quét sớm hoặc trễ hệ thống sẽ từ chối nhận check-in.
+                <strong>Quy định Check-in tại sân:</strong> Vé chỉ check-in được từ <strong>{qrTicketModal.checkInOpenBeforeMinutes || 30} phút trước giờ chơi{qrTicketModal.checkInOpensAt ? ` (từ ${new Date(qrTicketModal.checkInOpensAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })})` : ''}</strong> đến khi hết ca; quét sớm hoặc trễ hệ thống sẽ từ chối nhận check-in.
               </div>
             </div>
 

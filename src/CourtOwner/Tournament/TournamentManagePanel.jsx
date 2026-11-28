@@ -9,7 +9,10 @@ import {
 import { getReportReasons } from '../../api/player/reportApi.js'
 import MatchScoreModal from '../../components/common/MatchScoreModal.jsx'
 import { confirmDialog } from '../../components/common/confirm.js'
-import { uploadDocument, uploadImage } from '../../api/player/uploadApi.js'
+import { uploadImage } from '../../api/player/uploadApi.js'
+import { tournamentDocuments } from '../../api/admin/tournamentApi.js'
+import TournamentDocumentsField from './TournamentDocumentsField.jsx'
+import { documentsPayload, documentsToValue, missingDocumentError } from './tournamentDocuments.js'
 import { lookupAccountByPhone } from '../../api/player/bookingApi.js'
 import { addDays, formatDate, formatDateTime, formatTime, toDateKey, toTimeSpan } from '../shared.js'
 import { dateLimits, validateTournamentDates } from './tournamentRules.js'
@@ -17,34 +20,11 @@ import { dateLimits, validateTournamentDates } from './tournamentRules.js'
 // Ngày ISO -> giá trị cho <input type="date">.
 const dateInput = (value) => (value ? toDateKey(value) : '')
 
-// Tên file từ link (Cloudinary .../ten-file_abc123.pdf) để hiện trong danh sách tài liệu
-const fileNameOf = (url) => decodeURIComponent(String(url).split('/').pop() || 'tai-lieu.pdf')
-
 function EditInfoModal({ tournament, isPlayer, onClose, onSaved }) {
-  // Tài liệu gửi Admin (rulesFileUrls) + hợp đồng (contractFileUrl) nằm ở chi tiết giải, danh sách giải không có
+  // Hồ sơ giải theo ô (documents[]) nằm ở chi tiết giải, danh sách giải không có
   const detail = useApi(() => getTournament(tournament.id), [tournament.id])
-  const savedRules = Array.isArray(detail.data?.rulesFileUrls) && detail.data.rulesFileUrls.length ? detail.data.rulesFileUrls : detail.data?.rulesFileUrl ? [detail.data.rulesFileUrl] : []
-  const [docsEdit, setDocsEdit] = useState(null) // null = chưa đổi tài liệu (không gửi lên BE)
-  const docs = docsEdit || { rules: savedRules, contract: detail.data?.contractFileUrl || '' }
-  const [uploadingDoc, setUploadingDoc] = useState('')
-  const uploadDocs = async (fileList, kind) => {
-    const files = [...(fileList || [])]
-    if (!files.length) return
-    if (files.some((file) => file.type !== 'application/pdf' && !/\.pdf$/i.test(file.name))) { toast.error('Chỉ nhận file PDF.'); return }
-    setUploadingDoc(kind)
-    let next = docs
-    try {
-      for (const file of kind === 'contract' ? files.slice(0, 1) : files) {
-        const url = await uploadDocument(file)
-        next = kind === 'contract' ? { ...next, contract: url } : { ...next, rules: [...next.rules, url] }
-        setDocsEdit(next)
-      }
-    } catch (error) {
-      toast.error(error.message)
-    } finally {
-      setUploadingDoc('')
-    }
-  }
+  const [docsEdit, setDocsEdit] = useState(null) // null = chưa đổi hồ sơ (không gửi documents, BE giữ nguyên)
+  const docs = docsEdit || documentsToValue(tournamentDocuments(detail.data))
   const [original] = useState(() => ({
     startDate: dateInput(tournament.startDate),
     endDate: dateInput(tournament.endDate),
@@ -82,6 +62,8 @@ function EditInfoModal({ tournament, isPlayer, onClose, onSaved }) {
     const changed = new Set(['startDate', 'endDate', 'registrationDeadline'].filter((key) => dirty(key)))
     const dateError = validateTournamentDates(form, { requireDates: false, changed })
     if (dateError) { toast.error(dateError); return }
+    const documentError = docsEdit ? missingDocumentError(docsEdit, { contractRequired: isPlayer }) : ''
+    if (documentError) { toast.error(documentError); return }
     setBusy(true)
     try {
       // Field null thì BE giữ nguyên.
@@ -92,8 +74,8 @@ function EditInfoModal({ tournament, isPlayer, onClose, onSaved }) {
         registrationDeadline: form.registrationDeadline || null,
         imageUrl: form.imageUrl || null,
         rules: form.rules.trim() || null,
-        // Chỉ gửi tài liệu khi có thay đổi (null = BE giữ nguyên)
-        ...(docsEdit ? { rulesFileUrls: docsEdit.rules, rulesFileUrl: docsEdit.rules[0] || null, contractFileUrl: docsEdit.contract || null } : {}),
+        // Chỉ gửi hồ sơ khi có thay đổi: documents là toàn bộ danh sách (ô bỏ khỏi mảng = xóa)
+        ...(docsEdit ? { documents: documentsPayload(docsEdit) } : {}),
       })
       toast.success('Đã lưu thông tin giải.')
       onSaved()
@@ -130,31 +112,16 @@ function EditInfoModal({ tournament, isPlayer, onClose, onSaved }) {
             </div>
           </div>
           <label className="snx-field">Điều lệ giải<textarea className="snx-textarea" rows={4} maxLength={4000} value={form.rules} onChange={set('rules')} /></label>
-          {[
-            { kind: 'rules', title: 'Tài liệu gửi Admin (PDF)', urls: docs.rules, multiple: true },
-            ...(isPlayer || docs.contract ? [{ kind: 'contract', title: 'Hợp đồng với chủ sân (PDF)', urls: docs.contract ? [docs.contract] : [], multiple: false }] : []),
-          ].map((group) => (
-            <div key={group.kind} className="snx-field">
-              <div className="snx-row">
-                <span>{group.title}</span>
-                <span className="snx-spacer" />
-                <label className="snx-btn snx-btn--secondary snx-btn--sm" style={{ cursor: uploadingDoc ? 'wait' : 'pointer' }}>
-                  {uploadingDoc === group.kind ? 'Đang tải…' : group.urls.length ? (group.multiple ? 'Thêm file' : 'Đổi file') : 'Tải file PDF'}
-                  <input type="file" accept="application/pdf,.pdf" multiple={group.multiple} hidden disabled={!!uploadingDoc || detail.loading} onChange={(e) => { uploadDocs(e.target.files, group.kind); e.target.value = '' }} />
-                </label>
-              </div>
-              {detail.loading && !detail.data ? <span className="snx-muted">Đang tải tài liệu…</span> : group.urls.length === 0 ? <span className="snx-muted">Chưa có file.</span> : group.urls.map((url, index) => (
-                <div key={url} className="snx-row" style={{ fontSize: 13 }}>
-                  <a href={url} target="_blank" rel="noreferrer">📄 {fileNameOf(url)}</a>
-                  <button type="button" className="snx-btn snx-btn--ghost snx-btn--sm" onClick={() => setDocsEdit(group.kind === 'contract' ? { ...docs, contract: '' } : { ...docs, rules: docs.rules.filter((_, i) => i !== index) })}>Bỏ file</button>
-                </div>
-              ))}
-            </div>
-          ))}
+          <div className="snx-field">
+            <span>Hồ sơ gửi Admin</span>
+            {detail.loading && !detail.data
+              ? <span className="snx-muted">Đang tải hồ sơ…</span>
+              : <TournamentDocumentsField value={docs} onChange={setDocsEdit} contractRequired={isPlayer} />}
+          </div>
         </div>
         <div className="snx-modal-foot">
           <button type="button" className="snx-btn snx-btn--ghost" onClick={onClose}>Hủy</button>
-          <button type="submit" className="snx-btn snx-btn--primary" disabled={busy || uploading || !!uploadingDoc}>Lưu</button>
+          <button type="submit" className="snx-btn snx-btn--primary" disabled={busy || uploading}>Lưu</button>
         </div>
       </form>
     </div>

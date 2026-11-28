@@ -84,6 +84,72 @@ export function BookingComparisonPanel({ facilityId }) {
   )
 }
 
+const CANCELLED_BY = {
+  CUSTOMER: ['Khách', '#F59E0B'],
+  OWNER: ['Chủ sân', '#EF4444'],
+  ADMIN: ['Admin', '#6366F1'],
+}
+
+// Lý do hủy sân (cancellationReasons của GET /owner/dashboard theo kỳ đang chọn, nhiều nhất trước)
+export function CancellationReasonsPanel({ reasons, periodDays, loading, error }) {
+  const items = Array.isArray(reasons) ? reasons : []
+  const maxCount = Math.max(1, ...items.map((item) => Number(item.count) || 0))
+  const total = items.reduce((sum, item) => sum + (Number(item.count) || 0), 0)
+  const points = (value) => `${number(value)} Điểm`
+
+  return (
+    <section className="owner-chart-panel">
+      <div className="owner-chart-panel__head">
+        <div>
+          <h3>Lý do hủy sân</h3>
+          <p>{periodDays} ngày gần nhất • {loading ? '...' : `${number(total)} đơn bị hủy`} • tính theo ngày chơi</p>
+        </div>
+        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', fontSize: 12 }}>
+          {Object.values(CANCELLED_BY).map(([label, color]) => (
+            <span key={label} style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+              <span style={{ width: 10, height: 10, borderRadius: 3, background: color }} />{label}
+            </span>
+          ))}
+        </div>
+      </div>
+      {loading ? <div className="owner-chart-empty">Đang tải...</div>
+        : error ? <div className="owner-chart-empty">Không tải được dữ liệu: {error}</div>
+          : !items.length ? <div className="owner-chart-empty">Không có đơn bị hủy trong kỳ.</div>
+            : (
+              <div style={{ overflowX: 'auto' }}>
+                <table style={{ width: '100%', minWidth: 720, borderCollapse: 'collapse', fontSize: 13 }}>
+                  <thead>
+                    <tr style={{ textAlign: 'left', borderBottom: '1px solid #E2E8F0' }}>
+                      {['Lý do', 'Người hủy', 'Số đơn', '%', 'Tiền hoàn', 'Phí hủy giữ lại'].map((head) => <th key={head} style={{ padding: '8px 10px' }}>{head}</th>)}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {items.map((item, index) => {
+                      const [byLabel, color] = CANCELLED_BY[String(item.cancelledBy || '').toUpperCase()] || [item.cancelledBy || '—', '#94A3B8']
+                      return (
+                        <tr key={`${item.reason}-${item.cancelledBy}-${index}`} style={{ borderBottom: '1px solid #F1F5F9' }}>
+                          <td style={{ padding: '8px 10px', minWidth: 240 }}>
+                            <div style={{ fontWeight: 600 }}>{item.reason || '—'}</div>
+                            <div style={{ marginTop: 4, height: 6, borderRadius: 3, background: '#F1F5F9' }}>
+                              <div style={{ width: `${((Number(item.count) || 0) / maxCount) * 100}%`, height: '100%', borderRadius: 3, background: color }} />
+                            </div>
+                          </td>
+                          <td style={{ padding: '8px 10px' }}><span style={{ color, fontWeight: 700 }}>{byLabel}</span></td>
+                          <td style={{ padding: '8px 10px', fontWeight: 700 }}>{number(item.count)}</td>
+                          <td style={{ padding: '8px 10px' }}>{Number(item.percent || 0).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}%</td>
+                          <td style={{ padding: '8px 10px' }}>{points(item.refundedAmount)}</td>
+                          <td style={{ padding: '8px 10px' }}>{points(item.penaltyAmount)}</td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+    </section>
+  )
+}
+
 // Số đơn của từng sân trong cơ sở (revenueByCourt của GET /owner/dashboard theo kỳ đang chọn).
 export function CourtBookingsPanel({ courts, periodDays, loading, error }) {
   const items = (courts || [])

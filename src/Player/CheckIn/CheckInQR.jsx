@@ -12,6 +12,7 @@ import { LIVE_REFRESH_EVENT } from '../../hooks/useLiveRefresh.js'
 import { getFacilityById } from '../../api/player/facilityApi.js'
 import { enrichPlayerBookings, resolveBookingPlayWindow } from '../../api/player/bookingApi.js'
 import { vnDateKey } from '../../utils/vnTime.js'
+import { isValidEmail } from '../../utils/email.js'
 import { RECURRING_CANCEL_LOCKED_TEXT, isRecurringCancelLocked } from '../Booking/Recurring/recurringBooking.js'
 
 const formatBookingStatusLabel = (rawStatus) => {
@@ -27,22 +28,29 @@ const formatBookingStatusLabel = (rawStatus) => {
 
 const clockVN = (value) => (value ? new Date(value).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '—')
 
-// Khung check-in theo BE: từ 1 giờ trước giờ chơi tới hết ca. Qua ca / qua ngày thì mã QR hết hiệu lực.
-const CHECKIN_OPEN_BEFORE_MS = 60 * 60 * 1000
+// Khung check-in theo BE: từ checkInOpensAt (mặc định 30 phút trước giờ chơi, Admin đổi được) tới hết ca.
+// Qua ca / qua ngày thì mã QR hết hiệu lực.
+const DEFAULT_CHECKIN_OPEN_BEFORE_MINUTES = 30
+const checkInOpensAtOf = (checkInOpensAt, startTime) => {
+  if (checkInOpensAt) return checkInOpensAt
+  const startMs = startTime ? new Date(startTime).getTime() : NaN
+  return Number.isFinite(startMs) ? new Date(startMs - DEFAULT_CHECKIN_OPEN_BEFORE_MINUTES * 60 * 1000).toISOString() : null
+}
 // 'expired' | 'early' | 'open' | 'unknown'
 function checkInWindowOf(ticket, nowMs) {
   const startMs = ticket?.startAt ? new Date(ticket.startAt).getTime() : NaN
   const endMs = ticket?.endAt ? new Date(ticket.endAt).getTime() : NaN
+  const opensMs = ticket?.checkInOpensAt ? new Date(ticket.checkInOpensAt).getTime() : NaN
   if (Number.isFinite(endMs) && nowMs > endMs) return 'expired'
   // Thiếu giờ kết thúc: hết hiệu lực khi đã qua ngày chơi (theo giờ Việt Nam)
   if (!Number.isFinite(endMs) && Number.isFinite(startMs) && vnDateKey(startMs) < vnDateKey(nowMs)) return 'expired'
-  if (Number.isFinite(startMs) && nowMs < startMs - CHECKIN_OPEN_BEFORE_MS) return 'early'
+  if (Number.isFinite(opensMs) && nowMs < opensMs) return 'early'
   return Number.isFinite(startMs) ? 'open' : 'unknown'
 }
 const dateVN = (value) => (value ? new Date(value).toLocaleDateString('vi-VN') : '—')
 
 // Dữ liệu vé từ BE (booking detail / LFG qr-ticket / tournament qr-ticket) -> dạng giao diện đang dùng
-const toTicket = ({ id, queryId, qrCode, facilityId, facilityName, facilityAddress, facilityImageUrl, courtName, sportName, startTime, endTime, status, amount, sportType, timeRangeLabel, groupedBookingIds, isNoShow, anyCheckedIn, isRecurring, voucherDiscountAmount, voucherReturned }) => ({
+const toTicket = ({ id, queryId, qrCode, facilityId, facilityName, facilityAddress, facilityImageUrl, courtName, sportName, startTime, endTime, checkInOpensAt, status, amount, sportType, timeRangeLabel, groupedBookingIds, isNoShow, anyCheckedIn, isRecurring, voucherDiscountAmount, voucherReturned }) => ({
   id,
   // Voucher của đơn: số tiền đã giảm, và đã được trả lại ví chưa (đơn hủy có hoàn)
   voucherDiscountAmount: Number(voucherDiscountAmount) || 0,
@@ -61,9 +69,10 @@ const toTicket = ({ id, queryId, qrCode, facilityId, facilityName, facilityAddre
   sportType: sportType || sportName || '—',
   startTime: clockVN(startTime),
   endTime: clockVN(endTime),
-  allowedCheckInStart: clockVN(startTime),
+  allowedCheckInStart: clockVN(checkInOpensAtOf(checkInOpensAt, startTime)),
   allowedCheckInEnd: clockVN(endTime),
-  playDate: dateVN(startTime),
+  playDate: dateVN(checkInOpensAtOf(checkInOpensAt, startTime)),
+  checkInOpensAt: checkInOpensAtOf(checkInOpensAt, startTime),
   startAt: startTime || null,
   endAt: endTime || null,
   isNoShow: Boolean(isNoShow),
@@ -229,6 +238,7 @@ function CheckInQR() {
               sportName: detail?.sportName,
               startTime: playWindow.startTime ?? detail?.startTime,
               endTime: playWindow.endTime ?? detail?.endTime,
+              checkInOpensAt: detail?.checkInOpensAt,
               status: checkInState.status,
               isNoShow: checkInState.isNoShow,
               anyCheckedIn: checkInState.isBookingCheckedIn,
@@ -261,6 +271,7 @@ function CheckInQR() {
               courtName: res?.courtName,
               startTime: res?.startTime,
               endTime: res?.endTime,
+              checkInOpensAt: res?.checkInOpensAt,
               status: lfgCheckedIn ? 'CHECKED_IN' : (res?.status || 'PENDING_CHECKIN'),
               anyCheckedIn: lfgCheckedIn,
               isNoShow: Boolean(res?.isNoShow),
@@ -709,6 +720,11 @@ function CheckInQR() {
   const handleAddEmail = () => {
     const trimmed = emailInput.trim()
     if (!trimmed) return
+    if (!isValidEmail(trimmed)) {
+      setToastMessage('⚠️ Email không hợp lệ (ví dụ: ten@gmail.com).')
+      setTimeout(() => setToastMessage(null), 3000)
+      return
+    }
     const selectedCount = matchParticipants.filter((p) => p.isSelected).length
     if (selectedCount >= 3) {
       setToastMessage('⚠️ Tối đa 3 người nhận mã check-in!')
@@ -1601,7 +1617,7 @@ function CheckInQR() {
               )}
             </div>
 
-            {/* Chưa tới khung check-in: BE chỉ nhận từ 1 giờ trước giờ chơi */}
+            {/* Chưa tới khung check-in: BE chỉ nhận từ checkInOpensAt */}
             {!checkInDone && !isCancelled && checkInWindow === 'early' && (
               <div role="status" style={{ marginTop: 12, padding: '6px 12px', borderRadius: 8, background: '#FFFBEB', border: '1px solid #FDE68A', color: '#92400E', fontSize: 12, fontWeight: 700, textAlign: 'center' }}>
                 Chưa tới giờ check-in. Mã QR dùng được từ {ticketData?.allowedCheckInStart} ngày {ticketData?.playDate}.
