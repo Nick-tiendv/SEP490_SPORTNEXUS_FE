@@ -22,7 +22,8 @@ import {
   updateTournamentInfo,
 } from '../../api/owner'
 import { getFacilities as getPublicFacilities } from '../../api/player/facilityApi.js'
-import { uploadDocument } from '../../api/player/uploadApi.js'
+import TournamentDocumentsField from './TournamentDocumentsField.jsx'
+import { documentsPayload, missingDocumentError } from './tournamentDocuments.js'
 import { isMatchWinner, toMatch, tournamentDocuments } from '../../api/admin/tournamentApi.js'
 import { getMyVerification, verificationStatusOf } from '../../api/player/verificationApi.js'
 import { Link } from 'react-router-dom'
@@ -113,8 +114,8 @@ const emptyForm = (categoryId = '') => ({
   name: '', facilityId: '', categoryId, startDate: '', endDate: '', registrationDeadline: '', rules: '',
   tier: 'AMATEUR', purpose: 'EXCHANGE', minRating: '', maxRating: '', minRatedMatches: '',
   categoryType: 0, maxParticipants: 8, format: '', entryFee: '', prizes: [{ position: 'Vô địch', rewardAmount: '' }],
-  // Tài liệu gửi Admin duyệt: nhiều file PDF (rulesFileUrls) + hợp đồng với chủ sân (contractFileUrl, người chơi tổ chức)
-  rulesFiles: [], contractFile: null, schedule: [],
+  // Hồ sơ gửi Admin duyệt theo ô: { RULES | STAFF_LIST | PLAN | CONTRACT: { url, fileName, size } }
+  documents: {}, schedule: [],
 })
 
 // Tải dữ liệu theo khóa: đổi khóa thì tải lại, giữ dữ liệu cũ trong lúc chờ.
@@ -389,29 +390,6 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
     })
   // Lịch sân BTC yêu cầu (người chơi tổ chức): mỗi dòng 1 ngày + buổi + số sân
   const updateScheduleRow = (rowIndex, changes) => setField('schedule', form.schedule.map((row, i) => (i === rowIndex ? { ...row, ...changes } : row)))
-  // Tài liệu gửi Admin duyệt (chỉ PDF): tải từng file, lấy link. kind = 'rules' (nhiều file) | 'contract' (1 file)
-  const [uploadingFile, setUploadingFile] = useState('')
-  const handleDocuments = async (event, kind) => {
-    const files = [...(event.target.files || [])]
-    event.target.value = ''
-    if (!files.length) return
-    if (files.some((file) => file.type !== 'application/pdf' && !/\.pdf$/i.test(file.name))) {
-      showToast('Chỉ nhận file PDF.', 'error')
-      return
-    }
-    setUploadingFile(kind)
-    try {
-      for (const file of kind === 'contract' ? files.slice(0, 1) : files) {
-        const item = { url: await uploadDocument(file), name: file.name }
-        setForm((prev) => (kind === 'contract' ? { ...prev, contractFile: item } : { ...prev, rulesFiles: [...prev.rulesFiles, item] }))
-      }
-    } catch (error) {
-      showToast(error.message, 'error')
-    } finally {
-      setUploadingFile('')
-    }
-  }
-
   const handleCreateTournament = (event) => {
     event.preventDefault()
     if (!form.name.trim()) {
@@ -450,6 +428,12 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
       showToast(scheduleError, 'error')
       return
     }
+    // Hồ sơ: bắt buộc Điều lệ; người chơi tổ chức (không phải chủ sân) bắt buộc Hợp đồng thuê sân
+    const documentError = missingDocumentError(form.documents, { contractRequired: isPlayer })
+    if (documentError) {
+      showToast(documentError, 'error')
+      return
+    }
     if (form.tier && form.tier !== 'AMATEUR') {
       if (['minRating', 'maxRating', 'minRatedMatches'].some((key) => form[key] === '' || form[key] == null)) {
         showToast('Giải Bán chuyên / Chuyên nghiệp cần nhập Elo tối thiểu, Elo tối đa và số trận giải tối thiểu.', 'error')
@@ -475,9 +459,8 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
       minRatedMatches: form.tier && form.tier !== 'AMATEUR' ? optionalInt(form.minRatedMatches) : null,
       // Thể thức chốt ngay lúc tạo; bước sinh sơ đồ không đổi được nữa
       defaultBracketFormat: createFormat,
-      rulesFileUrls: form.rulesFiles.map((file) => file.url),
-      rulesFileUrl: form.rulesFiles[0]?.url || null,
-      contractFileUrl: isPlayer ? form.contractFile?.url || null : null,
+      // Gửi documents thì BE tự điền rulesFileUrl / contractFileUrl từ ô RULES / CONTRACT
+      documents: documentsPayload(form.documents),
       requestedSchedule: form.schedule.length
         ? form.schedule.map((row) => ({ date: row.date, session: row.session, courtCount: Number(row.courtCount) }))
         : null,
@@ -715,7 +698,7 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
                   {child.prizes?.length > 0 && ` (tổng ${formatVND(prizeTotal(child.prizes))})`}
                 </span>
                 {lockedFormat && <span>⚔ {FORMAT_LABEL[lockedFormat]}</span>}
-                {tournamentDocuments(detail).map((doc) => <a key={doc.url} href={doc.url} target="_blank" rel="noreferrer" style={{ color: '#1D4ED8' }}>📄 {doc.label}</a>)}
+                {tournamentDocuments(detail).map((doc) => <a key={doc.url} href={doc.url} target="_blank" rel="noreferrer" style={{ color: '#1D4ED8' }}>📄 {doc.label}{doc.fileName ? `: ${doc.fileName}` : ''}</a>)}
               </div>
             )}
             {/* Lịch sân BTC yêu cầu: chủ sân dựa vào đây để giữ khung giờ sân cho giải */}
@@ -1225,31 +1208,10 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
               <textarea rows={3} maxLength={4000} value={form.rules || ''} onChange={(event) => setField('rules', event.target.value)} placeholder="Giới thiệu ngắn hiện trên thẻ giải cho người chơi" style={{ ...inputStyle, resize: 'vertical' }} />
             </div>
 
-            {/* Tài liệu gửi Admin duyệt: nhiều file PDF (rulesFileUrls); người chơi thêm hợp đồng với chủ sân (contractFileUrl) */}
-            <div style={{ border: '1px dashed #CBD5E1', borderRadius: '12px', padding: '12px 14px', marginBottom: '6px', background: '#F8FAFC', display: 'grid', gap: '12px' }}>
-              {[
-                { kind: 'rules', title: 'Tài liệu gửi Admin duyệt (PDF)', hint: 'Chi tiết giải, luật lệ chi tiết, danh sách nhân sự… Chọn được nhiều file.', files: form.rulesFiles, multiple: true },
-                ...(isPlayer ? [{ kind: 'contract', title: 'Hợp đồng với chủ sân (PDF)', hint: 'Bản thỏa thuận thuê sân với chủ cơ sở tổ chức giải.', files: form.contractFile ? [form.contractFile] : [], multiple: false }] : []),
-              ].map((group) => (
-                <div key={group.kind}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap' }}>
-                    <div>
-                      <div style={{ fontSize: '13px', fontWeight: 600, color: '#0F172A' }}>{group.title}</div>
-                      <div style={{ fontSize: '11.5px', color: '#64748B', fontWeight: 600 }}>{group.hint}</div>
-                    </div>
-                    <label style={{ ...smallButton('#FFFFFF', '#1D4ED8', '1px solid #BFDBFE'), opacity: uploadingFile ? 0.6 : 1, cursor: uploadingFile ? 'wait' : 'pointer' }}>
-                      {uploadingFile === group.kind ? 'Đang tải…' : group.multiple ? (group.files.length ? 'Thêm file' : 'Tải file PDF') : group.files.length ? 'Đổi file' : 'Tải file PDF'}
-                      <input type="file" accept="application/pdf,.pdf" multiple={group.multiple} hidden disabled={!!uploadingFile} onChange={(event) => handleDocuments(event, group.kind)} />
-                    </label>
-                  </div>
-                  {group.files.map((file, index) => (
-                    <div key={file.url} style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '6px', fontSize: '12.5px' }}>
-                      <a href={file.url} target="_blank" rel="noreferrer" style={{ color: '#1D4ED8', fontWeight: 600 }}>📄 {file.name}</a>
-                      <button type="button" onClick={() => setForm((prev) => (group.kind === 'contract' ? { ...prev, contractFile: null } : { ...prev, rulesFiles: prev.rulesFiles.filter((_, i) => i !== index) }))} style={{ background: 'none', border: 'none', padding: 0, color: '#B91C1C', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}>Bỏ file</button>
-                    </div>
-                  ))}
-                </div>
-              ))}
+            {/* Hồ sơ gửi Admin duyệt: 4 ô PDF theo file mẫu; người chơi tổ chức bắt buộc hợp đồng thuê sân */}
+            <div style={{ marginBottom: '6px' }}>
+              <div style={{ fontSize: '13px', fontWeight: 600, color: '#0F172A', marginBottom: '6px' }}>Hồ sơ gửi Admin duyệt</div>
+              <TournamentDocumentsField value={form.documents} onChange={(documents) => setField('documents', documents)} contractRequired={isPlayer} />
             </div>
 
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '18px' }}>

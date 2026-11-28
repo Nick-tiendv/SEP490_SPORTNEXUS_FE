@@ -144,3 +144,14 @@ export default {
   getTournamentQrTicket,
   checkInTournament,
 }
+
+// Hồ sơ giải theo ô (góp ý 27/11): GET /api/v1/tournaments/document-templates (không cần đăng nhập).
+// Mỗi ô: { type (RULES | STAFF_LIST | PLAN | CONTRACT), label, description, required, requiredNote,
+//          templateUrl (tương đối), templateFileName, accept (".pdf"), maxSizeMb }.
+export const getTournamentDocumentTemplates = async () => {
+  const data = await get('/api/v1/tournaments/document-templates')
+  return Array.isArray(data) ? data : Array.isArray(data?.items) ? data.items : []
+}
+// Link tải file mẫu: ghép templateUrl tương đối với địa chỉ API
+export const templateDownloadUrl = (templateUrl) =>
+  !templateUrl || /^https?:\/\//i.test(templateUrl) ? templateUrl || '' : `${apiClient.defaults.baseURL}${templateUrl}`
