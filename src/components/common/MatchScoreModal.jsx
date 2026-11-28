@@ -37,11 +37,31 @@ export default function MatchScoreModal({ matchId, title = 'Nhập tỉ số', s
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
 
+  // Giới hạn điểm theo môn (match.scoring của BE): số hiệp tối đa, điểm tối đa một hiệp, mốc thắng, luân lưu.
+  // Thiếu scoring (BE cũ) thì giữ cách cũ: tối đa 5 hiệp, không giới hạn điểm, luân lưu cho bóng đá.
+  const scoring = m?.scoring || null
+  const periodLabel = scoring?.periodLabel || 'Hiệp'
+  const maxPeriods = Number(scoring?.maxPeriods) || 5
+  const maxPoints = Number(scoring?.maxPointsPerPeriod) || null
+  const maxShootout = Number(scoring?.maxPenaltyShootoutGoals) || null
+  const clampScore = (value, max, what = `một ${periodLabel.toLowerCase()}`) => {
+    if (max && value !== '' && Number(value) > max) {
+      toast.warning(`Môn ${m?.sportName || 'này'} điểm tối đa ${what} là ${max}.`)
+      return String(max)
+    }
+    return value
+  }
   const updateSet = (index, changes) => setEdited(sets.map((set, i) => (i === index ? { ...set, ...changes } : set)))
   const totals = sets.reduce((sum, set) => ({ a: sum.a + (Number(set.a) || 0), b: sum.b + (Number(set.b) || 0) }), { a: 0, b: 0 })
   const filled = sets.some((set) => set.a !== '' || set.b !== '')
-  // Bóng đá hòa: loại trực tiếp phải có luân lưu, vòng bảng được hòa (để trống luân lưu)
-  const showTiebreak = resultType === 'NORMAL' && filled && totals.a === totals.b && isFootball(m?.sportName)
+  // Hòa tổng điểm: môn có luân lưu (bóng đá) thì hiện ô luân lưu; loại trực tiếp phải có, vòng bảng được hòa (để trống)
+  const allowsShootout = scoring ? scoring.allowsPenaltyShootout === true : isFootball(m?.sportName)
+  const showTiebreak = resultType === 'NORMAL' && filled && totals.a === totals.b && allowsShootout
+  const target = Number(scoring?.targetPoints) || null
+  const decidingTarget = Number(scoring?.decidingPeriodTargetPoints) || null
+  const targetHint = target
+    ? `Bên thắng mỗi ${periodLabel.toLowerCase()} phải đạt tối thiểu ${target} điểm${scoring?.winByTwo ? ', cách biệt 2' : ''}${decidingTarget ? ` (${periodLabel.toLowerCase()} quyết định: ${decidingTarget} điểm)` : ''}.`
+    : ''
 
   const submit = async (event) => {
     event.preventDefault()
@@ -87,26 +107,27 @@ export default function MatchScoreModal({ matchId, title = 'Nhập tỉ số', s
             </label>
             {resultType !== 'WALKOVER' && (
               <div className="snx-field">
-                <span>Tỉ số từng hiệp ({m.participant1Name || 'Bên 1'} – {m.participant2Name || 'Bên 2'})</span>
+                <span>Tỉ số từng {periodLabel.toLowerCase()} ({m.participant1Name || 'Bên 1'} – {m.participant2Name || 'Bên 2'}){maxPoints ? ` · tối đa ${maxPoints} điểm / ${periodLabel.toLowerCase()}` : ''}</span>
                 {sets.map((set, index) => (
                   <div key={index} style={{ display: 'grid', gridTemplateColumns: '60px 1fr 1fr 32px', gap: 8, alignItems: 'center', marginBottom: 6 }}>
-                    <span className="snx-muted">Hiệp {index + 1}</span>
-                    <input className="snx-input" type="number" min={0} aria-label={`Hiệp ${index + 1} bên 1`} value={set.a} onChange={(e) => updateSet(index, { a: e.target.value })} />
-                    <input className="snx-input" type="number" min={0} aria-label={`Hiệp ${index + 1} bên 2`} value={set.b} onChange={(e) => updateSet(index, { b: e.target.value })} />
+                    <span className="snx-muted">{periodLabel} {index + 1}</span>
+                    <input className="snx-input" type="number" min={0} max={maxPoints || undefined} aria-label={`${periodLabel} ${index + 1} bên 1`} value={set.a} onChange={(e) => updateSet(index, { a: clampScore(e.target.value, maxPoints) })} />
+                    <input className="snx-input" type="number" min={0} max={maxPoints || undefined} aria-label={`${periodLabel} ${index + 1} bên 2`} value={set.b} onChange={(e) => updateSet(index, { b: clampScore(e.target.value, maxPoints) })} />
                     {sets.length > 1 && (
-                      <button type="button" className="snx-btn snx-btn--ghost snx-btn--icon" aria-label="Xóa hiệp" onClick={() => setEdited(sets.filter((_, i) => i !== index))}><span className="material-symbols-outlined">close</span></button>
+                      <button type="button" className="snx-btn snx-btn--ghost snx-btn--icon" aria-label={`Xóa ${periodLabel.toLowerCase()}`} onClick={() => setEdited(sets.filter((_, i) => i !== index))}><span className="material-symbols-outlined">close</span></button>
                     )}
                   </div>
                 ))}
-                {sets.length < 5 && <button type="button" className="snx-btn snx-btn--secondary snx-btn--sm" style={{ alignSelf: 'flex-start' }} onClick={() => setEdited([...sets, { a: '', b: '' }])}>+ Thêm hiệp</button>}
+                {targetHint && <small className="snx-muted">{targetHint}</small>}
+                {sets.length < maxPeriods && <button type="button" className="snx-btn snx-btn--secondary snx-btn--sm" style={{ alignSelf: 'flex-start' }} onClick={() => setEdited([...sets, { a: '', b: '' }])}>+ Thêm {periodLabel.toLowerCase()}</button>}
               </div>
             )}
             {showTiebreak && (
               <div className="snx-field">
                 <span>Luân lưu (để trống nếu trận vòng bảng được hòa)</span>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                  <input className="snx-input" type="number" min={0} aria-label="Luân lưu bên 1" value={tiebreak.a} onChange={(e) => setTiebreak({ ...tiebreak, a: e.target.value })} />
-                  <input className="snx-input" type="number" min={0} aria-label="Luân lưu bên 2" value={tiebreak.b} onChange={(e) => setTiebreak({ ...tiebreak, b: e.target.value })} />
+                  <input className="snx-input" type="number" min={0} max={maxShootout || undefined} aria-label="Luân lưu bên 1" value={tiebreak.a} onChange={(e) => setTiebreak({ ...tiebreak, a: clampScore(e.target.value, maxShootout, 'luân lưu') })} />
+                  <input className="snx-input" type="number" min={0} max={maxShootout || undefined} aria-label="Luân lưu bên 2" value={tiebreak.b} onChange={(e) => setTiebreak({ ...tiebreak, b: clampScore(e.target.value, maxShootout, 'luân lưu') })} />
                 </div>
               </div>
             )}
