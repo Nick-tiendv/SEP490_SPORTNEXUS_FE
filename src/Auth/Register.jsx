@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import './auth-pages.css'
 
 import { toast } from 'sonner'
-import { checkPhone, getPublicSports, registerUser, sendOtp } from '../api/auth/authApi.js'
+import { checkPhone, registerUser, sendOtp } from '../api/auth/authApi.js'
 import SocialLoginButtons from './SocialLoginButtons.jsx'
 import { clearPhoneVerification, confirmPhoneCode, isFirebasePhoneEnabled, sendPhoneCode } from './firebasePhone.js'
 
@@ -12,24 +12,6 @@ const ROLE_OPTIONS = [
   { value: 'player', label: 'Người chơi (Player)', hint: 'Đặt sân nhanh, tìm bạn ghép trận giao lưu & tham gia giải đấu.' },
   { value: 'court_owner', label: 'Chủ sân (Court Owner)', hint: 'Quản lý cụm sân, biểu phí, lịch đặt sân & doanh thu.' },
 ]
-
-// Trình độ theo BE: BEGINNER | INTERMEDIATE | ADVANCED | PROFESSIONAL
-const SKILL_LEVELS = [
-  { value: 'BEGINNER', label: 'Mới chơi' },
-  { value: 'INTERMEDIATE', label: 'Trung bình' },
-  { value: 'ADVANCED', label: 'Khá' },
-  { value: 'PROFESSIONAL', label: 'Chuyên nghiệp' },
-]
-const sportEmoji = (name = '') => {
-  const n = name.toLowerCase()
-  if (n.includes('cầu lông') || n.includes('badminton')) return '🏸'
-  if (n.includes('pickle')) return '🏓'
-  if (n.includes('bóng rổ') || n.includes('basket')) return '🏀'
-  if (n.includes('bóng đá') || n.includes('football') || n.includes('soccer')) return '⚽'
-  if (n.includes('tennis') || n.includes('quần vợt')) return '🎾'
-  if (n.includes('bóng chuyền') || n.includes('volley')) return '🏐'
-  return '🏅'
-}
 
 function Register() {
   const [role, setRole] = useState('player') // 'player' | 'court_owner'
@@ -47,10 +29,6 @@ function Register() {
   const submitting = useRef(false)
   const [passwordVisible, setPasswordVisible] = useState(false)
   const [confirmPasswordVisible, setConfirmPasswordVisible] = useState(false)
-  // Môn yêu thích lấy từ /api/v1/master-data/sports; chọn môn kèm trình độ (BE: sports[{ sportCategoryId, skillLevel }])
-  const [sportOptions, setSportOptions] = useState([])
-  const [sportsLoading, setSportsLoading] = useState(true)
-  const [selectedSports, setSelectedSports] = useState({}) // { [sportCategoryId]: skillLevel }
   const [registeredAddress, setRegisteredAddress] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
@@ -69,7 +47,6 @@ function Register() {
       // Vai trò theo BE: Player | Owner
       role: role === 'court_owner' ? 'Owner' : 'Player',
       otpCode: otpCode.trim() || undefined,
-      sports: Object.entries(selectedSports).map(([sportCategoryId, skillLevel]) => ({ sportCategoryId, skillLevel })),
     }
 
     const nextErrors = {}
@@ -128,22 +105,6 @@ function Register() {
               location: registeredAddress.trim() || prevProfile.location || '',
             })
           )
-          const savedSportsList = Object.entries(selectedSports).map(([sportCategoryId, skillLevel]) => {
-            const opt = sportOptions.find((s) => String(s.id) === String(sportCategoryId))
-            const levelLabel = SKILL_LEVELS.find((lv) => lv.value === skillLevel)?.label || 'Trung bình - Khá'
-            return {
-              id: sportCategoryId,
-              sportCategoryId,
-              name: opt?.name || sportCategoryId,
-              icon: sportEmoji(opt?.name || ''),
-              skillLevel,
-              level: levelLabel,
-            }
-          })
-          if (savedSportsList.length > 0) {
-            localStorage.setItem('player_registered_sports', JSON.stringify(savedSportsList))
-            localStorage.setItem('player_sports_data', JSON.stringify(savedSportsList))
-          }
         }
       } catch { /* bỏ qua khi localStorage bị chặn */ }
       toast.success('Đăng ký tài khoản thành công! Vui lòng đăng nhập.')
@@ -192,25 +153,6 @@ function Register() {
       setOtpBusy(false)
     }
   }
-
-  useEffect(() => {
-    let alive = true
-    getPublicSports()
-      .then((list) => { if (alive) setSportOptions(list) })
-      .catch(() => { if (alive) setSportOptions([]) })
-      .finally(() => { if (alive) setSportsLoading(false) })
-    return () => { alive = false }
-  }, [])
-
-  const toggleSport = (id) => {
-    setSelectedSports((prev) => {
-      const next = { ...prev }
-      if (next[id]) delete next[id]
-      else next[id] = 'BEGINNER'
-      return next
-    })
-  }
-  const setSportLevel = (id, level) => setSelectedSports((prev) => ({ ...prev, [id]: level }))
 
   // Tính độ mạnh mật khẩu
   const calculatePasswordStrength = (pass) => {
@@ -432,51 +374,6 @@ function Register() {
                   </p>
                 </div>
               )}
-
-              {/* Môn thể thao quan tâm (không bắt buộc) */}
-              <div>
-                <label className="block text-sm font-medium text-[#2D5F3F] mb-2">
-                  Bộ môn thể thao quan tâm
-                </label>
-                <div className="text-xs text-gray-500 mb-3">(Không bắt buộc, có thể chọn nhiều môn và trình độ của bạn)</div>
-                {sportsLoading ? (
-                  <p className="text-xs text-gray-500">Đang tải danh sách môn...</p>
-                ) : sportOptions.length === 0 ? (
-                  <p className="text-xs text-gray-500">Chưa tải được danh sách môn, bạn có thể chọn sau trong Hồ sơ.</p>
-                ) : (
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                    {sportOptions.map((sport) => {
-                      const active = !!selectedSports[sport.id]
-                      return (
-                        <div
-                          key={sport.id}
-                          className={`relative flex flex-col gap-2 p-3 rounded-xl border-2 transition-all ${
-                            active ? 'border-[#4A7C59] bg-[#E8F5E3]' : 'border-gray-200 bg-white hover:border-gray-300'
-                          }`}
-                        >
-                          <button type="button" aria-pressed={active} onClick={() => toggleSport(sport.id)} className="flex items-center gap-2.5 text-left">
-                            <div className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${active ? 'bg-[#4A7C59] text-white' : 'bg-gray-100 text-gray-600'}`}>
-                              <span className="text-lg">{sportEmoji(sport.name)}</span>
-                            </div>
-                            <span className="font-semibold text-xs text-[#2D5F3F] truncate">{sport.name}</span>
-                          </button>
-                          {active && (
-                            <select
-                              className="snx-select"
-                              style={{ minHeight: 30, height: 30, fontSize: 12 }}
-                              aria-label={`Trình độ ${sport.name}`}
-                              value={selectedSports[sport.id]}
-                              onChange={(e) => setSportLevel(sport.id, e.target.value)}
-                            >
-                              {SKILL_LEVELS.map((lv) => <option key={lv.value} value={lv.value}>{lv.label}</option>)}
-                            </select>
-                          )}
-                        </div>
-                      )
-                    })}
-                  </div>
-                )}
-              </div>
 
               {/* Password Row */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
