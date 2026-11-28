@@ -86,6 +86,21 @@ export async function createBooking(payload) {
 }
 
 /**
+ * Kiểm tra trùng giờ trước khi đặt sân (không đặt, không giữ ca)
+ * POST /api/v1/bookings/schedule-conflicts — body giống POST /bookings
+ * @returns {Promise<{ hasConflict: boolean, message: string, conflicts: Array }>}
+ */
+export async function checkScheduleConflicts(payload) {
+  try {
+    const response = await apiClient.post(`${BOOKINGS_ENDPOINT}/schedule-conflicts`, payload)
+    const data = response.data?.data || {}
+    return { hasConflict: Boolean(data.hasConflict), message: data.message || '', conflicts: Array.isArray(data.conflicts) ? data.conflicts : [] }
+  } catch (error) {
+    throw normalizeApiError(error)
+  }
+}
+
+/**
  * Bước 5: Lấy vé QR Check-in
  * GET /api/v1/bookings/{bookingId}/qr-ticket
  * @param {string} bookingId - UUID đơn booking
