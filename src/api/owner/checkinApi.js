@@ -8,6 +8,14 @@ export async function scanQrCode({ facilityId, qrCode }) {
   return { data: unwrap(body), message: body?.message || '' }
 }
 
+// Kiểm tra vé trước khi check-in (không check-in, không chuyển tiền): POST /api/v1/checkin/preview { facilityId, qrCode }.
+// data: { canCheckIn, reason, ticketType (BOOKING | LFG | TOURNAMENT), userId, fullName, avatarUrl, ticket }.
+// Nhận ra chủ vé nhưng chưa check-in được vẫn 200 (canCheckIn false + reason); mã sai / hết hạn → 400 / 403.
+export async function previewQrCode({ facilityId, qrCode }) {
+  const body = (await apiClient.post('/api/v1/checkin/preview', { facilityId, qrCode })).data
+  return { data: unwrap(body), message: body?.message || '' }
+}
+
 // Check-in thủ công. Không truyền participantUserId thì check-in cả nhóm (không gồm người chơi kèo LFG).
 // participantUserId = userId người chơi kèo LFG → điểm danh tay vé kèo. Trả { data, message }.
 export const checkInBooking = (bookingId, { participantUserId = null, checkInAllParticipants = true } = {}) =>
