@@ -2,6 +2,7 @@ import { Suspense, lazy } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import ErrorBoundary from './components/common/ErrorBoundary.jsx'
 import SurveyGateListener from './components/common/SurveyGateListener.jsx'
+import InsufficientBalanceListener from './Player/Wallet/InsufficientBalanceListener.jsx'
 
 import ProtectedRoute from './Auth/ProtectedRoute.jsx'
 import { useAuth } from './context/authContext.js'
@@ -108,6 +109,7 @@ function App() {
     <BrowserRouter>
       <ErrorBoundary>
       <SurveyGateListener />
+      <InsufficientBalanceListener />
       <Routes>
         {/* Public routes */}
         <Route path="/" element={<HomeRedirect />} />

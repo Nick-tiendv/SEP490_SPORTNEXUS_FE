@@ -5,6 +5,7 @@ import { getMyTeams } from '../../api/player/teamApi.js'
 import { useCurrentUser } from '../../hooks/useCurrentUser.js'
 import { vnClock } from '../../utils/vnTime.js'
 import { getWallet } from '../../api/player/walletApi.js'
+import { handleInsufficientBalance } from '../Wallet/insufficientBalance.js'
 
 function FlashClaim() {
   const currentUser = useCurrentUser()
@@ -121,19 +122,16 @@ function FlashClaim() {
       setErrorMessage('Vui lòng chọn đội đại diện để nhận kèo bằng đội.')
       return
     }
-    if (walletBalance < depositFee) {
-      setErrorMessage('Số dư ví Escrow hiện tại không đủ để giữ slot. Vui lòng nạp thêm tiền!')
-      return
+    // Số dư không đủ: BE trả INSUFFICIENT_BALANCE → popup nạp PayOS (xử lý trong catch)
+    const claimBody = {
+      side: hasSides ? selectedSide : undefined,
+      friendIds: [],
+      friendPayMode: 'me',
+      challengerTeamId: asTeam ? claimTeamId : null,
     }
-
     setIsSubmitting(true)
     try {
-      await claimLfgSlot(cardId, {
-        side: hasSides ? selectedSide : undefined,
-        friendIds: [],
-        friendPayMode: 'me',
-        challengerTeamId: asTeam ? claimTeamId : null,
-      })
+      await claimLfgSlot(cardId, claimBody)
 
       // Image 2:
       // Kèo không cần duyệt: trừ tiền ngay, vào kèo luôn.
@@ -153,6 +151,7 @@ function FlashClaim() {
       }, 1500)
     } catch (err) {
       console.warn('[FlashClaim] Lỗi nhận suất:', err)
+      if (await handleInsufficientBalance(err, { action: 'CLAIM_LFG', cardId, body: claimBody, donePath: '/community?tab=joined' })) return
       // Image 2: Nhận suất có thể bị từ chối 403 khi điểm Fair Play thấp hơn ngưỡng Admin đặt (mặc định 50/100) hoặc đang bị Admin cấm nhận suất. Hiện nguyên câu message (có điểm hiện tại và ngưỡng).
       const msg = err?.message || 'Không thể nhận suất tham gia kèo này.'
       setErrorMessage(msg)
@@ -396,7 +395,7 @@ function FlashClaim() {
             <button
               className="flex-1 py-2.5 rounded-xl bg-[#2D5F3F] hover:bg-[#234A31] text-white text-xs font-bold shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-1.5 disabled:opacity-60"
               onClick={handleConfirm}
-              disabled={isSubmitting || !depositKnown || walletBalance < depositFee || (teamOnly && captainTeams.length === 0)}
+              disabled={isSubmitting || !depositKnown || (teamOnly && captainTeams.length === 0)}
             >
               <span className="material-symbols-outlined text-[17px]">
                 {isSubmitting ? 'sync' : 'check_circle'}
