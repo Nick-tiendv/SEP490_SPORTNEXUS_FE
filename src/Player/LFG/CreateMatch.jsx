@@ -1,10 +1,12 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
+import { watchFacilitySlots } from '../../api/realtimeHub.js'
 import { confirmDialog } from '../../components/common/confirm.js'
 import { toast } from 'sonner'
 import { Link, useNavigate, useLocation, useSearchParams } from 'react-router-dom'
 import { createLfg, updateLfg, getLfgById, isCaptainOfTeam } from '../../api/player/lfgApi.js'
 import { getMyTeams } from '../../api/player/teamApi.js'
 import { getWallet } from '../../api/player/walletApi.js'
+import { handleInsufficientBalance } from '../Wallet/insufficientBalance.js'
 import { searchFacilities } from '../../api/player/facilityApi.js'
 import { initialsOf, useCurrentUser } from '../../hooks/useCurrentUser.js'
 import { getFacilities, transformFacilityToCourt } from '../../api/player/facilityApi.js'
@@ -374,40 +376,62 @@ function CreateMatch() {
     if (sport) recordNewPlayerDesire({ sportKey: sport, source: 'Chọn môn khi tạo kèo ghép trận' })
   }, [sport])
 
+  // Bộ lọc (môn, khu vực, bán kính) đổi chỉ lưu tạm; bấm "Áp dụng" mới tải lại cơ sở theo bộ lọc (góp ý 27/11).
+  // applied.district null = theo khu vực mặc định của người chơi.
+  const [applied, setApplied] = useState({ sport: '', district: null, radius: 8.5 })
+  const appliedDistrict = applied.district && districtData[applied.district] ? applied.district : userDistrictKey
+  const filtersDirty = applied.sport !== sport || appliedDistrict !== selectedDistrict || applied.radius !== radius
+
   const filteredFacilities = useMemo(() => {
     if (!facilities.length) return []
-    if (!sport) return facilities
+    if (!applied.sport) return facilities
     return facilities.filter((f) => {
       if (Array.isArray(f.sports) && f.sports.length > 0) {
-        return f.sports.includes(sport)
+        return f.sports.includes(applied.sport)
       }
-      return f.sport === sport
+      return f.sport === applied.sport
     })
-  }, [facilities, sport])
+  }, [facilities, applied.sport])
 
-  // Sắp xếp ưu tiên cơ sở tại khu vực đang chọn rồi theo khoảng cách distanceKm từ API (nếu có)
+  // Sắp xếp ưu tiên cơ sở tại khu vực đã áp dụng rồi theo khoảng cách distanceKm từ API (nếu có)
   const sortedFacilities = useMemo(() => {
     return [...filteredFacilities].sort((a, b) => {
-      const aInDist = a.district === selectedDistrict ? 1 : 0
-      const bInDist = b.district === selectedDistrict ? 1 : 0
+      const aInDist = a.district === appliedDistrict ? 1 : 0
+      const bInDist = b.district === appliedDistrict ? 1 : 0
       if (aInDist !== bInDist) return bInDist - aInDist
       const aDistKm = a.distanceKm != null && Number.isFinite(Number(a.distanceKm)) ? Number(a.distanceKm) : null
       const bDistKm = b.distanceKm != null && Number.isFinite(Number(b.distanceKm)) ? Number(b.distanceKm) : null
       return (aDistKm ?? Infinity) - (bDistKm ?? Infinity)
     })
-  }, [filteredFacilities, selectedDistrict])
+  }, [filteredFacilities, appliedDistrict])
 
   // Cơ sở đang chọn
   const selectedFacility = useMemo(() => {
     return facilities.find((f) => f.id === selectedFacilityId) || null
   }, [facilities, selectedFacilityId])
 
+  // Bấm "Áp dụng": chốt bộ lọc tạm rồi tải lại danh sách cơ sở
+  const applyFilters = () => {
+    setApplied({ sport, district: selectedDistrict, radius })
+    // Cơ sở đang chọn không có môn mới thì bỏ chọn sân / ca cũ
+    const supportsSport = Array.isArray(selectedFacility?.sports) && selectedFacility.sports.length > 0
+      ? selectedFacility.sports.includes(sport)
+      : selectedFacility?.sport === sport
+    if (sport && selectedFacility && !supportsSport) {
+      setSelectedFacilityId(null)
+      setSelectedSubCourtId(null)
+      setCourtSlotId(null)
+      setCourtFee(0)
+    }
+    setFacilitiesReload((value) => value + 1)
+  }
+
   // Danh sách sân con của cơ sở đang chọn, chỉ lấy sân đúng môn đang chọn (cơ sở có thể có nhiều môn)
   const availableSubCourts = useMemo(() => {
     if (!selectedFacility || !Array.isArray(selectedFacility.courts)) return []
-    if (!sport) return selectedFacility.courts
-    return selectedFacility.courts.filter((c) => normalizeSportKey(c.categoryName || '') === sport)
-  }, [selectedFacility, sport])
+    if (!applied.sport) return selectedFacility.courts
+    return selectedFacility.courts.filter((c) => normalizeSportKey(c.categoryName || '') === applied.sport)
+  }, [selectedFacility, applied.sport])
 
   // Sân con đang chọn
   const selectedSubCourt = useMemo(() => {
@@ -421,7 +445,7 @@ function CreateMatch() {
   }, [availableSubCourts, selectedSubCourtId])
 
   // Môn của sân con đang chọn (theo danh mục BE); môn đồng đội bắt buộc kèo đội
-  const courtSportKey = normalizeSportKey(selectedSubCourt?.categoryName || '') || normalizeSportKey(sport || '')
+  const courtSportKey = normalizeSportKey(selectedSubCourt?.categoryName || '') || normalizeSportKey(applied.sport || '')
   const isTeamSport = LFG_POLICY.teamSportKeys.includes(courtSportKey)
   // Đội của tôi (đội trưởng) cùng môn với sân để làm đội chủ kèo
   const sportTeams = captainTeams.filter((team) => !team.sportName || normalizeSportKey(team.sportName) === courtSportKey)
@@ -473,6 +497,11 @@ function CreateMatch() {
   const courtSlots = slotsKey && slotsResult.key === slotsKey ? slotsResult.slots : []
   const isLoadingSlots = Boolean(slotsKey) && slotsResult.key !== slotsKey
 
+  // Tải lại ca khi SignalR báo ca của cơ sở đổi (live = true: kiểm tra ca đang chọn còn trống không)
+  const [slotsReload, setSlotsReload] = useState({ n: 0, live: false })
+  const courtSlotIdRef = useRef(null)
+  useEffect(() => { courtSlotIdRef.current = courtSlotId })
+
   useEffect(() => {
     if (!slotsKey) return undefined
     let isMounted = true
@@ -482,6 +511,13 @@ function CreateMatch() {
         if (!isMounted) return
         const slots = buildLfgSlots(rawSlots, defaultCourtPrice)
         setSlotsResult({ key: slotsKey, slots })
+        // Ca đang chọn vừa có người đặt / chuyển bảo trì: bỏ chọn và báo
+        const picked = courtSlotIdRef.current
+        if (slotsReload.live && picked && !slots.some((s) => s.id === picked && s.isAvailable)) {
+          setCourtSlotId(null)
+          setCourtFee(0)
+          toast.warning('Ca bạn chọn vừa có người đặt. Vui lòng chọn ca khác.')
+        }
       })
       .catch((err) => {
         console.warn('[CreateMatch] Lỗi khi tải ca sân:', err)
@@ -490,7 +526,18 @@ function CreateMatch() {
     return () => {
       isMounted = false
     }
-  }, [slotsKey, defaultCourtPrice])
+  }, [slotsKey, defaultCourtPrice, slotsReload])
+
+  // Ca trống realtime: theo dõi cơ sở đang xem (WatchFacility), đổi cơ sở / rời màn thì UnwatchFacility
+  useEffect(() => {
+    if (!selectedFacilityId) return undefined
+    return watchFacilitySlots(selectedFacilityId, {
+      onChange: (event) => {
+        if (!Array.isArray(event?.dates) || event.dates.includes(currentDateStr)) setSlotsReload((prev) => ({ n: prev.n + 1, live: true }))
+      },
+      onReconnected: () => setSlotsReload((prev) => ({ n: prev.n + 1, live: true })),
+    })
+  }, [selectedFacilityId, currentDateStr])
 
   // Chọn ca sân trống
   const handleSelectSlot = (slot) => {
@@ -527,22 +574,9 @@ function CreateMatch() {
   // Số ca gửi BE (numberOfSlots)
   const dbSlotCount = consecutiveRun.slice(0, slotCount).reduce((n, s) => n + (s.slotIds?.length || 1), 0) || 1
 
-  // Chọn / bỏ chọn bộ môn thể thao (nếu cơ sở đang chọn không hỗ trợ môn mới thì xóa chọn sân/ca cũ)
+  // Chọn / bỏ chọn bộ môn thể thao: chỉ lưu tạm, bấm "Áp dụng" mới lọc cơ sở (applyFilters)
   const handleSelectSport = (sportKey) => {
-    const nextSport = sport === sportKey ? '' : sportKey
-    setSport(nextSport)
-    if (nextSport && selectedFacility) {
-      const supportsSport =
-        Array.isArray(selectedFacility.sports) && selectedFacility.sports.length > 0
-          ? selectedFacility.sports.includes(nextSport)
-          : selectedFacility.sport === nextSport
-      if (!supportsSport) {
-        setSelectedFacilityId(null)
-        setSelectedSubCourtId(null)
-        setCourtSlotId(null)
-        setCourtFee(0)
-      }
-    }
+    setSport(sport === sportKey ? '' : sportKey)
   }
 
   // Tải dữ liệu kèo cũ khi ở chế độ chỉnh sửa: GET /api/v1/lfgs/{cardId}
@@ -560,7 +594,10 @@ function CreateMatch() {
             const mappedSkill = fromCreateMatchSkillTag(res.skillLevelTag)
             if (mappedSkill) setSkillLevel(mappedSkill)
             const mappedSport = normalizeSportKey(res.sportName || res.sportCategoryName || res.sport)
-            if (mappedSport) setSport(mappedSport)
+            if (mappedSport) {
+              setSport(mappedSport)
+              setApplied((prev) => ({ ...prev, sport: mappedSport }))
+            }
             if (res.requireApproval !== undefined) setRequireApproval(Boolean(res.requireApproval))
           }
         })
@@ -651,8 +688,10 @@ function CreateMatch() {
     setSubmitting(true)
     setCreateError(null)
 
-    if (!isEditMode && !sport) {
-      setCreateError('Chưa chọn bộ môn thể thao. Vui lòng chọn bộ môn ở mục 01 trước khi tạo kèo.')
+    if (!isEditMode && !applied.sport) {
+      setCreateError(sport
+        ? 'Bộ lọc chưa áp dụng. Bấm "Áp dụng" ở mục 02 để tải cơ sở theo bộ môn đã chọn.'
+        : 'Chưa chọn bộ môn thể thao. Vui lòng chọn bộ môn ở mục 01 trước khi tạo kèo.')
       setSubmitting(false)
       document.getElementById('section-sport')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
       return
@@ -694,13 +733,7 @@ function CreateMatch() {
     }
 
 
-    // Kiểm tra số dư ví chủ sân (FE Xử lý: Hệ thống tự đặt ca sân và trừ 100% tiền sân từ ví chủ kèo)
-    if (walletBalance < courtFee) {
-      toast.error(`Số dư ví Escrow hiện tại không đủ để trừ 100% tiền sân (${new Intl.NumberFormat('vi-VN').format(courtFee)} Điểm). Vui lòng nạp thêm tiền!`)
-      setSubmitting(false)
-      return
-    }
-
+    // Số dư ví không đủ tiền sân: BE trả INSUFFICIENT_BALANCE khi tạo → popup nạp PayOS (confirmCreateLfg)
     const skillTag = toCreateMatchSkillTag(skillLevel)
 
     // Nếu đang sửa kèo: Gọi PUT /api/v1/lfgs/{cardId}
@@ -748,20 +781,27 @@ function CreateMatch() {
     setSubmitting(true)
     setCreateError(null)
     const skillTag = toCreateMatchSkillTag(skillLevel)
+    const lfgBody = {
+      courtSlotId,
+      numberOfSlots: dbSlotCount,
+      // Kèo đội: chờ BE chốt — tạm gửi 1 suất cho 1 đội nhận kèo (đội trưởng nhận thay cả đội)
+      slotsNeeded: isTeamMatch ? 1 : slotsNeeded,
+      // Không gửi pricePerPerson: chủ kèo không tự đặt giá, BE chia đều tiền sân
+      skillLevelTag: skillTag,
+      description: description.trim() || undefined,
+      sideSize: validSideSize || undefined,
+      hostTeamId: hostTeam?.id || null,
+    }
     try {
-      await createLfg({
-        courtSlotId,
-        numberOfSlots: dbSlotCount,
-        // Kèo đội: chờ BE chốt — tạm gửi 1 suất cho 1 đội nhận kèo (đội trưởng nhận thay cả đội)
-        slotsNeeded: isTeamMatch ? 1 : slotsNeeded,
-        // Không gửi pricePerPerson: chủ kèo không tự đặt giá, BE chia đều tiền sân
-        skillLevelTag: skillTag,
-        description: description.trim() || undefined,
-        sideSize: validSideSize || undefined,
-        hostTeamId: hostTeam?.id || null,
-      })
+      await createLfg(lfgBody)
     } catch (apiErr) {
       console.warn('[CreateMatch] API createLfg lỗi:', apiErr)
+      // Ví không đủ tiền sân: popup nạp PayOS, nạp xong tự đăng kèo lại
+      if (await handleInsufficientBalance(apiErr, { action: 'CREATE_LFG', body: lfgBody, donePath: '/community?tab=my_cards' })) {
+        setSubmitting(false)
+        setPaymentConfirm({ open: false, wallet: null, walletError: '' })
+        return
+      }
       // Hiện nguyên message của BE: 409 trùng lịch (chủ kèo / bạn đi cùng), 400 bạn chưa làm khảo sát,
       // 500 lưu kèo lỗi (BE đã hủy đơn sân và hoàn 100% tiền).
       setCreateError(apiErr?.message || 'Không thể tạo kèo ghép trên hệ thống.')
@@ -1121,6 +1161,24 @@ function CreateMatch() {
                     </button>
                   </div>
                 </div>
+
+                {/* Áp dụng bộ lọc môn / khu vực / bán kính → tải lại danh sách cơ sở */}
+                <div className="mt-4 pt-3.5 border-t border-gray-200/80 flex items-center justify-end gap-3 flex-wrap">
+                  {filtersDirty && (
+                    <span className="inline-flex items-center gap-1.5 text-[11.5px] font-bold text-amber-700">
+                      <span className="w-2 h-2 rounded-full bg-amber-500"></span>
+                      Bộ lọc chưa áp dụng
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={applyFilters}
+                    disabled={!filtersDirty}
+                    className="px-5 py-2 rounded-xl bg-[#2D5F3F] hover:bg-[#234A31] text-white text-xs font-black disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                  >
+                    Áp dụng
+                  </button>
+                </div>
               </div>
 
               {/* 03. CHỌN SÂN & CA TRỐNG KHẢ DỤNG (BẮT BUỘC ĐỂ ĐĂNG KÈO) */}
@@ -1257,7 +1315,7 @@ function CreateMatch() {
                   )}
                   {facilitiesStatus === 'ready' && sortedFacilities.length === 0 && (
                     <p className="text-xs text-gray-500 py-3">
-                      {sport ? 'Hiện chưa có cơ sở nào trên hệ thống cho môn này.' : 'Hiện chưa có cơ sở nào trên hệ thống.'}
+                      {applied.sport ? 'Hiện chưa có cơ sở nào trên hệ thống cho môn này.' : 'Hiện chưa có cơ sở nào trên hệ thống.'}
                     </p>
                   )}
                   {facilitiesStatus === 'ready' && sortedFacilities.length > 0 && !selectedFacility && (
@@ -2109,7 +2167,7 @@ function CreateMatch() {
               )}
               {notEnough && (
                 <p role="alert" className="text-xs text-red-600 mb-3">
-                  Số dư ví không đủ để trả tiền sân. Vui lòng nạp thêm {vnd(-after)}.
+                  Số dư ví không đủ để trả tiền sân (thiếu {vnd(-after)}). Bấm xác nhận để nạp phần thiếu hoặc thanh toán toàn bộ bằng chuyển khoản.
                 </p>
               )}
               <p className="text-[10.5px] text-gray-500 mb-4">
@@ -2128,10 +2186,10 @@ function CreateMatch() {
                 <button
                   type="button"
                   onClick={confirmCreateLfg}
-                  disabled={submitting || available == null || notEnough}
+                  disabled={submitting || available == null}
                   className="px-4 py-2.5 rounded-xl bg-[#2D5F3F] hover:bg-[#234A31] text-white text-sm font-black disabled:opacity-60 cursor-pointer"
                 >
-                  {submitting ? 'Đang xử lý...' : 'Xác nhận & thanh toán'}
+                  {submitting ? 'Đang xử lý...' : notEnough ? 'Xác nhận & nạp tiền' : 'Xác nhận & thanh toán'}
                 </button>
               </div>
             </div>
