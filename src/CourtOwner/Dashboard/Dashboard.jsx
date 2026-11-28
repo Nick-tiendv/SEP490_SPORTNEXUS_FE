@@ -7,7 +7,7 @@ import { getOwnerBookings, getOwnerDashboard } from '../../api/owner'
 import { useOwnerContext } from '../Layout/ownerContext.js'
 import NoFacilityState from '../NoFacilityState.jsx'
 import { useLiveRefresh } from '../../hooks/useLiveRefresh.js'
-import { BookingComparisonPanel, CourtBookingsPanel, OwnerKpiCard } from './OwnerDashboardCharts.jsx'
+import { BookingComparisonPanel, CancellationReasonsPanel, CourtBookingsPanel, OwnerKpiCard } from './OwnerDashboardCharts.jsx'
 import './ownerDashboard.css'
 import './ownerPanels.css'
 
@@ -405,6 +405,9 @@ export default function Dashboard() {
           <BookingComparisonPanel facilityId={facilityId} />
           <CourtBookingsPanel courts={data?.revenueByCourt} periodDays={periodDays} loading={!data && !statsLoadError} error={statsLoadError} />
         </div>
+      )}
+      {facilityId && (
+        <CancellationReasonsPanel reasons={data?.cancellationReasons} periodDays={periodDays} loading={!data && !statsLoadError} error={statsLoadError} />
       )}
 
       {/* SECTION 2: KHÁCH ĐẶT SÂN HÔM NAY & HIỆU QUẢ TỪNG SÂN */}
