@@ -32,6 +32,7 @@ import { useCurrentUser } from '../../hooks/useCurrentUser.js'
 import NoFacilityState from '../NoFacilityState.jsx'
 import TournamentManagePanel from './TournamentManagePanel.jsx'
 import FacilityPicker from './FacilityPicker.jsx'
+import BracketView from './BracketView.jsx'
 import { FORMAT_LABEL, SESSIONS, TEST_RULES, canOrganizerCancel, checkInGate, organizerBlockReason, dateLimits, deadlineForApi, defaultDeadline, estimateMatches, formatError, formatWarning, normalizeFormat, suggestFormat, validateSchedule, validateTournamentDates } from './tournamentRules.js'
 
 // categoryType trong body tạo giải phải gửi dạng SỐ (docs/api/02).
@@ -727,8 +728,68 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
             </div>
           )}
 
+          {/* SƠ ĐỒ NHÁNH ĐẤU: trên hai khối vận động viên và quản lý giải, cả chiều ngang */}
           {child && canManage && (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(380px, 1fr))', gap: '24px', marginBottom: '24px', alignItems: 'start' }}>
+            <div style={{ ...panelStyle, minWidth: 0, marginBottom: '24px' }}>
+              <h3 style={{ margin: '0 0 4px 0', fontSize: '16px', fontWeight: 600, color: '#0F172A' }}>Sơ đồ nhánh đấu</h3>
+              <p style={{ margin: '0 0 14px 0', fontSize: '12.5px', color: '#475569', fontWeight: 600 }}>
+                {childStatus === 'IN_PROGRESS' ? 'Bấm vào trận đã đủ 2 đấu thủ để nhập tỉ số.' : childStatus === 'OPEN' ? 'Sơ đồ được sinh khi chốt danh sách.' : ''}
+              </p>
+              {bracketLoad.error ? (
+                <div style={{ color: '#B91C1C', fontWeight: 700 }}>{bracketLoad.error}</div>
+              ) : rounds.length === 0 ? (
+                <div style={{ padding: '24px', textAlign: 'center', color: '#475569', fontWeight: 600, border: '1px dashed #CBD5E1', borderRadius: '12px' }}>
+                  {bracketLoad.loading ? 'Đang tải...' : 'Chưa có sơ đồ nhánh đấu.'}
+                </div>
+              ) : (
+                <BracketView
+                  rounds={rounds}
+                  renderMatch={(match) => {
+                    const ready = childStatus === 'IN_PROGRESS' && match.a.name && match.b.name
+                    const setText = match.sets?.length ? match.sets.map((set) => `${set.a}-${set.b}`).join(', ') : ''
+                    return (
+                      <div
+                        key={match.id}
+                        onClick={() => ready && openScoreModal(match)}
+                        style={{ border: '1.5px solid #CBD5E1', borderRadius: '12px', padding: '10px', background: '#FFFFFF', cursor: ready ? 'pointer' : 'default', boxShadow: '0 4px 12px rgba(0,0,0,0.05)' }}
+                      >
+                        {[['a', match.scoreA], ['b', match.scoreB]].map(([side, score]) => {
+                          const info = match[side]
+                          const won = isMatchWinner(match, info)
+                          return (
+                            <div
+                              key={side}
+                              style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', padding: '6px 8px', borderRadius: '6px', marginBottom: side === 'a' ? '6px' : 0, background: won ? '#DCFCE7' : '#F8FAFC', border: '1px solid #E2E8F0' }}
+                            >
+                              <span style={{ fontSize: '13px', fontWeight: won ? 900 : 700, color: info.name ? '#0F172A' : '#94A3B8', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                {info.name || (match.isBye ? 'Miễn đấu' : 'Chờ xác định')}
+                                {childStatus === 'IN_PROGRESS' && info.name && gateOf(match)?.absent.includes(info) &&<span style={{ marginLeft: '6px', fontSize: '11px', fontWeight: 600, color: '#B45309' }}>chưa điểm danh</span>}
+                              </span>
+                              <span style={{ fontSize: '13px', fontWeight: 700, color: '#0F172A' }}>{score ?? ''}</span>
+                            </div>
+                          )
+                        })}
+                        {(setText || match.court || match.isDraw || ['WALKOVER', 'RETIRED'].includes(match.resultType)) && (
+                          <div style={{ fontSize: '11px', color: '#475569', fontWeight: 600, marginTop: '6px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            {match.isDraw && <span style={{ color: '#1D4ED8', fontWeight: 700 }}>Hòa • </span>}
+                            {match.resultType === 'WALKOVER' && <span style={{ color: '#B45309', fontWeight: 700 }}>Xử thắng • </span>}
+                            {match.resultType === 'RETIRED' && <span style={{ color: '#B45309', fontWeight: 700 }}>Bỏ cuộc • </span>}
+                            {setText && <span>Hiệp: {setText}</span>}
+                            {match.tiebreakA != null && match.tiebreakB != null && <span> (luân lưu {match.tiebreakA}-{match.tiebreakB})</span>}
+                            {match.court && <span>{setText ? ' • ' : ''}{match.court}</span>}
+                          </div>
+                        )}
+                      </div>
+                    )
+                  }}
+                />
+              )}
+            </div>
+          )}
+          {/* Vận động viên (3 phần) nằm ngang với Quản lý giải & lịch sân (7 phần); màn hẹp thì xếp dọc */}
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '24px', alignItems: 'flex-start' }}>
+          {child && canManage && (
+            <div style={{ flex: '3 1 300px', minWidth: 0, marginBottom: '24px' }}>
               {/* NGƯỜI THAM GIA */}
               <div style={panelStyle}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', marginBottom: '14px', flexWrap: 'wrap' }}>
@@ -833,69 +894,10 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
                   </div>
                 )}
               </div>
-
-              {/* SƠ ĐỒ NHÁNH ĐẤU */}
-              <div style={{ ...panelStyle, minWidth: 0 }}>
-                <h3 style={{ margin: '0 0 4px 0', fontSize: '16px', fontWeight: 600, color: '#0F172A' }}>Sơ đồ nhánh đấu</h3>
-                <p style={{ margin: '0 0 14px 0', fontSize: '12.5px', color: '#475569', fontWeight: 600 }}>
-                  {childStatus === 'IN_PROGRESS' ? 'Bấm vào trận đã đủ 2 đấu thủ để nhập tỉ số.' : childStatus === 'OPEN' ? 'Sơ đồ được sinh khi chốt danh sách.' : ''}
-                </p>
-                {bracketLoad.error ? (
-                  <div style={{ color: '#B91C1C', fontWeight: 700 }}>{bracketLoad.error}</div>
-                ) : rounds.length === 0 ? (
-                  <div style={{ padding: '24px', textAlign: 'center', color: '#475569', fontWeight: 600, border: '1px dashed #CBD5E1', borderRadius: '12px' }}>
-                    {bracketLoad.loading ? 'Đang tải...' : 'Chưa có sơ đồ nhánh đấu.'}
-                  </div>
-                ) : (
-                  <div style={{ display: 'flex', gap: '20px', overflowX: 'auto', paddingBottom: '6px' }}>
-                    {rounds.map((round) => (
-                      <div key={round.label} style={{ minWidth: '210px', display: 'flex', flexDirection: 'column', justifyContent: 'space-around', gap: '14px' }}>
-                        <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#0F172A', textAlign: 'center', textTransform: 'uppercase' }}>{round.label}</div>
-                        {round.matches.map((match) => {
-                          const ready = childStatus === 'IN_PROGRESS' && match.a.name && match.b.name
-                          const setText = match.sets?.length ? match.sets.map((set) => `${set.a}-${set.b}`).join(', ') : ''
-                          return (
-                            <div
-                              key={match.id}
-                              onClick={() => ready && openScoreModal(match)}
-                              style={{ border: '1.5px solid #CBD5E1', borderRadius: '12px', padding: '10px', background: '#FFFFFF', cursor: ready ? 'pointer' : 'default', boxShadow: '0 4px 12px rgba(0,0,0,0.05)' }}
-                            >
-                              {[['a', match.scoreA], ['b', match.scoreB]].map(([side, score]) => {
-                                const info = match[side]
-                                const won = isMatchWinner(match, info)
-                                return (
-                                  <div
-                                    key={side}
-                                    style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', padding: '6px 8px', borderRadius: '6px', marginBottom: side === 'a' ? '6px' : 0, background: won ? '#DCFCE7' : '#F8FAFC', border: '1px solid #E2E8F0' }}
-                                  >
-                                    <span style={{ fontSize: '13px', fontWeight: won ? 900 : 700, color: info.name ? '#0F172A' : '#94A3B8', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                      {info.name || (match.isBye ? 'Miễn đấu' : 'Chờ xác định')}
-                                      {childStatus === 'IN_PROGRESS' && info.name && gateOf(match)?.absent.includes(info) &&<span style={{ marginLeft: '6px', fontSize: '11px', fontWeight: 600, color: '#B45309' }}>chưa điểm danh</span>}
-                                    </span>
-                                    <span style={{ fontSize: '13px', fontWeight: 700, color: '#0F172A' }}>{score ?? ''}</span>
-                                  </div>
-                                )
-                              })}
-                              {(setText || match.court || match.isDraw || ['WALKOVER', 'RETIRED'].includes(match.resultType)) && (
-                                <div style={{ fontSize: '11px', color: '#475569', fontWeight: 600, marginTop: '6px' }}>
-                                  {match.isDraw && <span style={{ color: '#1D4ED8', fontWeight: 700 }}>Hòa • </span>}
-                                  {match.resultType === 'WALKOVER' && <span style={{ color: '#B45309', fontWeight: 700 }}>Xử thắng • </span>}
-                                  {match.resultType === 'RETIRED' && <span style={{ color: '#B45309', fontWeight: 700 }}>Bỏ cuộc • </span>}
-                                  {setText && <span>Hiệp: {setText}</span>}
-                                  {match.tiebreakA != null && match.tiebreakB != null && <span> (luân lưu {match.tiebreakA}-{match.tiebreakB})</span>}
-                                  {match.court && <span>{setText ? ' • ' : ''}{match.court}</span>}
-                                </div>
-                              )}
-                            </div>
-                          )
-                        })}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
             </div>
           )}
+          {/* minWidth 0: bảng rộng trong khung quản lý cuộn trong khung, không đẩy lưới */}
+          <div style={{ flex: '7 1 700px', minWidth: 0 }}>
           <TournamentManagePanel
             tournament={tournament}
             child={child}
@@ -905,6 +907,8 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
             courtOnly={!canManage}
             onChanged={() => { setListToken((value) => value + 1); setChildToken((value) => value + 1) }}
           />
+          </div>
+          </div>
         </>
       )}
 

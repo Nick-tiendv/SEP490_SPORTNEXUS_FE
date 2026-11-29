@@ -243,6 +243,9 @@
   box-shadow: 0 6px 24px rgba(47, 93, 18, 0.07);
   padding: 18px;
 }
+/* backdrop-filter tạo stacking context riêng cho từng thẻ: nâng thẻ đang mở lịch "Chọn lịch"
+   lên trên để thẻ phía sau (Xác nhận chọn sân) không đè mất popup */
+.mb-card:has(.mb-cal-pop) { position: relative; z-index: 30; }
 
 /* ---------- Filter card ---------- */
 .mb-filter-head {
