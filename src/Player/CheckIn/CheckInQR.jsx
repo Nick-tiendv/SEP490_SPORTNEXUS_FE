@@ -14,6 +14,7 @@ import { enrichPlayerBookings, resolveBookingPlayWindow } from '../../api/player
 import { vnDateKey } from '../../utils/vnTime.js'
 import { isValidEmail } from '../../utils/email.js'
 import { RECURRING_CANCEL_LOCKED_TEXT, isRecurringCancelLocked } from '../Booking/Recurring/recurringBooking.js'
+import FacilityShop from '../Shop/FacilityShop.jsx'
 
 const formatBookingStatusLabel = (rawStatus) => {
   const upper = String(rawStatus || '').toUpperCase()
@@ -656,11 +657,14 @@ function CheckInQR() {
 
   // Modal Check-out và Đánh giá sau trận
   const [showCheckOutModal, setShowCheckOutModal] = useState(false)
-  const [rightTab, setRightTab] = useState('rating') // 'rating' | 'history'
+  const [rightTabState, setRightTab] = useState('rating') // 'rating' | 'history'
+  // Chấm Fair Play bạn chơi chỉ áp dụng cho vé ghép kèo (LFG), đặt sân thường không có
+  const canRatePlayers = ticketType === 'lfg'
+  const rightTab = canRatePlayers ? rightTabState : 'history'
   // Người cùng check-in trong trận này mà mình chưa chấm Fair Play (GET /api/v1/fair-play/pending-ratings)
   const [ticketPending, setTicketPending] = useState(null)
   useEffect(() => {
-    if (!checkInDone || !ticketData?.id) return undefined
+    if (!canRatePlayers || !checkInDone || !ticketData?.id) return undefined
     let cancelled = false
     getPendingFairPlayRatings()
       .then((list) => {
@@ -668,7 +672,7 @@ function CheckInQR() {
       })
       .catch(() => {})
     return () => { cancelled = true }
-  }, [checkInDone, ticketData?.id])
+  }, [canRatePlayers, checkInDone, ticketData?.id])
 
   // Lịch sử check-in của tôi (GET /api/v1/checkin/history)
   const [checkInHistory, setCheckInHistory] = useState({ items: [], totalItems: 0 })
@@ -789,7 +793,9 @@ function CheckInQR() {
       }))
     } catch { /* bỏ qua: không ảnh hưởng luồng chính */ }
     setRightTab('rating')
-    setToastMessage(`🎉 Check-out trả sân thành công lúc ${checkOutTime}! Mời bạn đánh giá bạn chơi cùng sân.`)
+    setToastMessage(canRatePlayers
+      ? `🎉 Check-out trả sân thành công lúc ${checkOutTime}! Mời bạn đánh giá bạn chơi cùng sân.`
+      : `🎉 Check-out trả sân thành công lúc ${checkOutTime}!`)
     setTimeout(() => setToastMessage(null), 3500)
   }
 
@@ -1818,7 +1824,7 @@ function CheckInQR() {
               </button>
             )}
 
-            {checkInDone && (
+            {checkInDone && canRatePlayers && (
               <button
                 type="button"
                 onClick={() => {
@@ -2025,7 +2031,8 @@ function CheckInQR() {
           </div>
         </div>
 
-        {/* ================= RIGHT COLUMN: Đánh Giá Fair Play Bạn Chơi & Lịch Sử Check-in ================= */}
+        {/* ================= RIGHT COLUMN: Đánh Giá Fair Play Bạn Chơi & Lịch Sử Check-in + Shop tại sân ================= */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', minWidth: 0 }}>
         <div
           id="post-match-rating-panel"
           style={{
@@ -2050,6 +2057,7 @@ function CheckInQR() {
             }}
           >
             <div style={{ display: 'flex', gap: '8px', background: '#F8FAFC', padding: '4px', borderRadius: '12px', border: '1px solid #E2E8F0' }}>
+              {canRatePlayers && (
               <button
                 type="button"
                 onClick={() => setRightTab('rating')}
@@ -2074,6 +2082,7 @@ function CheckInQR() {
                 </span>
                 <span>Đánh Giá Bạn Chơi (Fair Play)</span>
               </button>
+              )}
 
               <button
                 type="button"
@@ -2525,6 +2534,12 @@ function CheckInQR() {
               </span>
             </Link>
           </div>
+        </div>
+
+        {/* Shop tại sân: đặt trước nước, phụ kiện… trước khi ra sân (ẩn khi đơn đã hủy / quá giờ) */}
+        {ticketData?.facilityId && !isCancelled && !isExpiredNoCheckIn && (
+          <FacilityShop facilityId={ticketData.facilityId} />
+        )}
         </div>
       </div>
 

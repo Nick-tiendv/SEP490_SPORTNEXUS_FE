@@ -52,7 +52,9 @@ function OrderModal({ product, onClose }) {
   )
 }
 
-export default function FacilityShop({ facilityId }) {
+// facilityName: hiện kèm tiêu đề (trang có nhiều shop). onOrdered: gọi sau khi đặt thành công.
+// showOrdersLink = false khi đang ở chính trang Đơn mua tại sân.
+export default function FacilityShop({ facilityId, facilityName, onOrdered, showOrdersLink = true }) {
   const products = useApi(() => getShopProducts(facilityId), [facilityId], { enabled: Boolean(facilityId), initialData: [] })
   const [ordering, setOrdering] = useState(null)
   const items = (products.data || []).filter((p) => p.isActive !== false)
@@ -61,9 +63,9 @@ export default function FacilityShop({ facilityId }) {
   return (
     <div className="snx-card snx-stack" style={{ gap: 10 }}>
       <div className="snx-row">
-        <h3 className="snx-card-title" style={{ fontSize: 17 }}>Shop tại sân</h3>
+        <h3 className="snx-card-title" style={{ fontSize: 17 }}>Shop tại sân{facilityName ? ` · ${facilityName}` : ''}</h3>
         <span className="snx-spacer" />
-        <Link className="snx-btn snx-btn--ghost snx-btn--sm" to="/shop-orders">Đơn mua của tôi</Link>
+        {showOrdersLink && <Link className="snx-btn snx-btn--ghost snx-btn--sm" to="/shop-orders">Đơn mua của tôi</Link>}
       </div>
       <p className="snx-muted" style={{ margin: 0 }}>Đặt trước nước, phụ kiện… nhận và trả tiền tại quầy trong 24 giờ (quá hạn đơn tự hủy), không trừ ví.</p>
       <div className="snx-list">
@@ -82,7 +84,7 @@ export default function FacilityShop({ facilityId }) {
           </div>
         ))}
       </div>
-      {ordering && <OrderModal product={ordering} onClose={(done) => { setOrdering(null); if (done) products.refresh() }} />}
+      {ordering && <OrderModal product={ordering} onClose={(done) => { setOrdering(null); if (done) { products.refresh(); onOrdered?.() } }} />}
     </div>
   )
 }

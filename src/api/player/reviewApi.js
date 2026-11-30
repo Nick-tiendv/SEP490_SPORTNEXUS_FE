@@ -131,8 +131,7 @@ export async function getMyFacilityReviews(params = {}) {
     if (Array.isArray(data)) return { items: data, totalItems: data.length }
     return { items: [], totalItems: 0 }
   } catch (error) {
-    console.warn('[reviewApi] Lỗi lấy đánh giá sân của tôi:', error)
-    return { items: [], totalItems: 0 }
+    throw normalizeApiError(error)
   }
 }
 

@@ -4,7 +4,8 @@ import { useApi } from '../../hooks/useApi.js'
 import { getTournamentDocumentTemplates, templateDownloadUrl } from '../../api/player/tournamentApi.js'
 import { uploadDocumentFile } from '../../api/player/uploadApi.js'
 
-// Hồ sơ giải theo ô (GET /tournaments/document-templates): Điều lệ, Ban tổ chức / trọng tài, Kế hoạch, Hợp đồng thuê sân.
+// Hồ sơ giải theo ô (GET /tournaments/document-templates): Điều lệ, Ban tổ chức / trọng tài, Kế hoạch, Hợp đồng thuê sân
+// (ô hợp đồng chỉ hiện khi contractRequired, tức Ban tổ chức không phải chủ sân).
 // Mỗi ô 1 file PDF ≤ maxSizeMb, có link tải file mẫu. value = { [type]: { url, fileName, size } }.
 
 const sizeText = (bytes) => (Number(bytes) > 0 ? `${(Number(bytes) / 1024 / 1024).toLocaleString('vi-VN', { maximumFractionDigits: 2 })} MB` : '')
@@ -42,7 +43,8 @@ export default function TournamentDocumentsField({ value, onChange, contractRequ
 
   return (
     <div style={{ display: 'grid', gap: 10 }}>
-      {templates.data.map((template) => {
+      {/* Hợp đồng thuê sân chỉ dành cho Ban tổ chức không phải chủ sân: chủ sân tổ chức tại cơ sở mình thì ẩn ô này */}
+      {templates.data.filter((template) => template.type !== 'CONTRACT' || contractRequired).map((template) => {
         const required = template.required || (template.type === 'CONTRACT' && contractRequired)
         const doc = docs[template.type]
         const busy = uploading === template.type
