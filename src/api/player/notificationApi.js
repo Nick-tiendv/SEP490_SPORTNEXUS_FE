@@ -30,9 +30,31 @@ export const markAllNotificationsRead = () => put(`${ENDPOINT}/read-all`)
 export const deleteNotification = id => del(`${ENDPOINT}/${encodeURIComponent(id)}`)
 // BE chỉ xóa các thông báo đã đọc
 export const deleteReadNotifications = () => del(ENDPOINT)
-// GET/PUT /api/v1/notifications/settings
-export const getNotificationSettings = () => get(`${ENDPOINT}/settings`)
-export const updateNotificationSettings = settings => put(`${ENDPOINT}/settings`, settings)
+// Tên hiển thị cho mã nhóm thông báo BE trả về. Mã lạ thì hiện nguyên mã.
+const NOTIFICATION_TYPE_LABELS = {
+  BOOKING: 'Đặt sân & lịch chơi',
+  LFG: 'Kèo ghép trận (LFG)',
+  TEAM: 'Đội',
+  TOURNAMENT: 'Giải đấu',
+  REVIEW: 'Đánh giá & Fair Play',
+  COMMUNITY: 'Cộng đồng',
+  WALLET: 'Ví & giao dịch',
+  REPORT: 'Báo cáo & khiếu nại',
+  SYSTEM: 'Thông báo hệ thống',
+}
+// NotificationSettingsResponse: { types: [{ type, enabled, mandatory }] }
+const toSettingTypes = data => (Array.isArray(data?.types) ? data.types : [])
+  .filter(item => item?.type)
+  .map(item => {
+    const type = String(item.type).toUpperCase()
+    return { type, label: NOTIFICATION_TYPE_LABELS[type] || type, enabled: item.enabled !== false, mandatory: Boolean(item.mandatory) }
+  })
+// GET /api/v1/notifications/settings → danh sách nhóm kèm trạng thái bật / tắt
+export const getNotificationSettings = async () => toSettingTypes(await get(`${ENDPOINT}/settings`))
+// PUT /api/v1/notifications/settings { disabledTypes }: gửi các nhóm đang tắt (trừ nhóm bắt buộc)
+export const updateNotificationSettings = async types => toSettingTypes(await put(`${ENDPOINT}/settings`, {
+  disabledTypes: types.filter(item => !item.enabled && !item.mandatory).map(item => item.type),
+}))
 
 // ---------- Thiết bị nhận thông báo đẩy: /api/v1/notifications/devices ----------
 // RegisterDeviceRequest: token (FCM), platform (web | android | ios)

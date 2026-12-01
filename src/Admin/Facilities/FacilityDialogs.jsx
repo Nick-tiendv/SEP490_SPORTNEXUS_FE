@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { DemoDialog } from '../Users/UserDialogs.jsx'
 import FacilityAddressFields from '../../components/common/FacilityAddressFields.jsx'
 import { approveFacility, getAmenityOptions, lockFacility, rejectFacility, unlockFacility, updateFacility } from '../../api/admin/facilityApi.js'
-import { composeFacilityAddress, isValidProvince, isValidWard, parseFacilityAddress, validateFacilityAddress } from '../../utils/vnAddress.js'
+import { composeFacilityAddress, parseFacilityAddress, validateFacilityAddress } from '../../utils/vnAddress.js'
 import { facilityActions } from './facilityData.js'
 
 const noop = () => { }
@@ -44,8 +44,8 @@ export function FacilityFormDialog({ facility, onClose, onDone }) {
   const toggleAmenity = id => setAmenityIds(previous => { const next = new Set(previous); if (next.has(id)) next.delete(id); else next.add(id); return next })
   const addressErrors = submitted
     ? {
-      province: !isValidProvince(values.province),
-      district: !isValidWard(values.province, values.district),
+      province: !values.province,
+      district: !values.district,
       street: !values.street.trim(),
     }
     : {}

@@ -113,13 +113,18 @@ test('giải đấu: giới hạn số đấu thủ theo thể thức', () => {
 test('giải đấu: kiểm tra lịch sân yêu cầu', () => {
   const range = { startDate: '2026-12-10', endDate: '2026-12-12' }
   assert.equal(validateSchedule([], range), '')
-  assert.equal(validateSchedule([{ date: '2026-12-10', session: 'MORNING', courtCount: 2 }, { date: '2026-12-10', session: 'EVENING', courtCount: 1 }], range), '')
-  assert.match(validateSchedule([{ date: '2026-12-13', session: 'MORNING', courtCount: 1 }], range), /ngoài thời gian/)
-  assert.match(validateSchedule([{ date: '2026-12-10', session: 'MORNING', courtCount: 0 }], range), /từ 1/)
-  assert.match(validateSchedule([{ date: '2026-12-11', session: 'FULL_DAY', courtCount: 1 }, { date: '2026-12-11', session: 'EVENING', courtCount: 1 }], range), /trùng buổi/)
-  assert.match(validateSchedule([{ date: '', session: 'MORNING', courtCount: 1 }], range), /Chọn ngày/)
-  assert.match(validateSchedule([{ date: '2026-12-10', session: 'MORNING', courtCount: 1 }], { startDate: '' }), /ngày bắt đầu/)
-  assert.equal(validateSchedule([{ date: '2026-12-10', session: 'FULL_DAY', courtCount: 3 }], { startDate: '2026-12-10', endDate: '' }), '', 'giải 1 ngày')
+  const today = '2026-12-01'
+  assert.equal(validateSchedule([{ date: '2026-12-10', session: 'MORNING', courtIds: ['c1', 'c2'] }, { date: '2026-12-10', session: 'EVENING', courtIds: ['c1'] }], range, today), '')
+  assert.match(validateSchedule([{ date: '2026-12-13', session: 'MORNING', courtIds: ['c1'] }], range, today), /ngoài thời gian/)
+  assert.match(validateSchedule([{ date: '2026-12-10', session: 'MORNING', courtIds: [] }], range, today), /chọn ít nhất 1 sân/)
+  assert.match(validateSchedule([{ date: '2026-12-11', session: 'FULL_DAY', courtIds: ['c1'] }, { date: '2026-12-11', session: 'EVENING', courtIds: ['c2'] }], range, today), /trùng buổi/)
+  assert.match(validateSchedule([{ date: '', session: 'MORNING', courtIds: ['c1'] }], range, today), /Chọn ngày/)
+  assert.match(validateSchedule([{ date: '2026-12-10', session: 'MORNING', courtIds: ['c1'] }], { startDate: '' }, today), /ngày bắt đầu/)
+  assert.equal(validateSchedule([{ date: '2026-12-10', session: 'FULL_DAY', courtIds: ['c1', 'c2', 'c3'] }], { startDate: '2026-12-10', endDate: '' }, today), '', 'giải 1 ngày')
+  // Có chọn sân: ngày phải cách hôm nay ít nhất 48 giờ (hôm nay + 2), kể cả khi chế độ test cho giải bắt đầu ngày mai
+  const soon = { startDate: '2026-12-02', endDate: '2026-12-05' }
+  assert.match(validateSchedule([{ date: '2026-12-02', session: 'MORNING', courtIds: ['c1'] }], soon, today), /quá gần/)
+  assert.equal(validateSchedule([{ date: '2026-12-03', session: 'MORNING', courtIds: ['c1'] }], soon, today), '')
 })
 
 test('giải đấu: dựng body nhập tỉ số', () => {

@@ -1,4 +1,5 @@
 import apiClient, { normalizeApiError } from '../apiClient.js'
+import { getFacilityById } from './facilityApi.js'
 
 /* ============================================================
  * HẰNG SỐ & TIỆN ÍCH LUỒNG NẠP TIỀN (PayOS)
@@ -304,7 +305,7 @@ export function normalizeVoucherStatus(raw) {
 }
 
 // Nhãn nguồn cấp voucher (VoucherResponse.source)
-export const VOUCHER_SOURCE_LABELS = { OWNER_CANCEL: 'Đền bù chủ sân hủy đơn', FORCE_MAJEURE: 'Bù đắp do thời tiết', ADMIN: 'Quà tặng từ SportNexus' }
+export const VOUCHER_SOURCE_LABELS = { OWNER_CANCEL: 'Đền bù chủ sân hủy đơn', FORCE_MAJEURE: 'Bù đắp do thời tiết', ADMIN: 'Quà tặng từ SportNexus', LFG_HOST_CANCEL: 'Bù đắp chủ kèo hủy kèo' }
 
 export function toWalletVoucher(raw = {}) {
   const id = String(raw.id ?? raw.voucherId ?? raw.userVoucherId ?? '')
@@ -335,6 +336,8 @@ export function toWalletVoucher(raw = {}) {
     discountAmount,
     maxDiscountAmount,
     status: normalizeVoucherStatus(raw),
+    // facilityId có giá trị: voucher chỉ dùng được tại cơ sở đó; null: dùng ở mọi cơ sở
+    facilityId: raw.facilityId ? String(raw.facilityId) : null,
     facilityName: raw.facilityName || raw.facility?.name || '',
     bookingCode: raw.bookingCode || raw.sourceBookingCode || '',
     createdAt: raw.createdAt || raw.issuedAt || raw.createdDate || null,
@@ -357,9 +360,19 @@ export async function getWalletVouchers({ status } = {}) {
     const list = Array.isArray(raw)
       ? raw
       : raw?.items || raw?.vouchers || raw?.data || raw?.results || []
-    return (Array.isArray(list) ? list : []).map(toWalletVoucher)
+    return withVoucherFacilityNames((Array.isArray(list) ? list : []).map(toWalletVoucher))
   } catch (error) {
     console.warn('[walletApi] Lỗi lấy danh sách voucher:', error)
     throw normalizeApiError(error)
   }
+}
+
+// Voucher có facilityId (chỉ dùng tại 1 cơ sở) nhưng BE không gửi tên cơ sở: tra tên qua GET /facilities/{id}.
+// Tra không được thì để trống tên (vẫn giữ facilityId để chặn dùng ở cơ sở khác).
+async function withVoucherFacilityNames(vouchers) {
+  const ids = [...new Set(vouchers.filter((v) => v.facilityId && !v.facilityName).map((v) => v.facilityId))]
+  if (ids.length === 0) return vouchers
+  const names = new Map(await Promise.all(ids.map((id) =>
+    getFacilityById(id).then((f) => [id, f?.name || f?.facilityName || '']).catch(() => [id, '']))))
+  return vouchers.map((v) => (v.facilityId && !v.facilityName ? { ...v, facilityName: names.get(v.facilityId) || '' } : v))
 }

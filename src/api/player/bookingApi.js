@@ -86,6 +86,29 @@ export async function createBooking(payload) {
 }
 
 /**
+ * Giữ chỗ tạm khi sang trang thanh toán (~5 phút). Body giống POST /bookings: courtSlotId, numberOfSlots, courtSlotIds.
+ * POST /api/v1/bookings/hold → { heldUntil, holdSeconds }. 409: ca đã có người giữ hoặc đặt.
+ */
+export async function holdBookingSlots({ courtSlotId, numberOfSlots, courtSlotIds }) {
+  try {
+    const response = await apiClient.post(`${BOOKINGS_ENDPOINT}/hold`, { courtSlotId, numberOfSlots, courtSlotIds })
+    return response.data?.data || {}
+  } catch (error) {
+    throw normalizeApiError(error)
+  }
+}
+
+/**
+ * Nhả chỗ đang giữ: DELETE /api/v1/bookings/hold.
+ * keepalive: dùng fetch keepalive để request vẫn gửi đi khi trang đang đóng. Lỗi thì bỏ qua (BE tự nhả sau ~5,5 phút).
+ */
+export function releaseBookingHold({ keepalive = false } = {}) {
+  return apiClient
+    .delete(`${BOOKINGS_ENDPOINT}/hold`, keepalive ? { adapter: 'fetch', fetchOptions: { keepalive: true } } : undefined)
+    .catch(() => {})
+}
+
+/**
  * Kiểm tra trùng giờ trước khi đặt sân (không đặt, không giữ ca)
  * POST /api/v1/bookings/schedule-conflicts — body giống POST /bookings
  * @returns {Promise<{ hasConflict: boolean, message: string, conflicts: Array }>}

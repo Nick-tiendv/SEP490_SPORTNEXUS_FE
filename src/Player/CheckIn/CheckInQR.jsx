@@ -6,26 +6,16 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { getCancellationReasons, cancelBooking, getBookingQrTicket, getBookingById, getMyBookings, getUpcomingBookings } from '../../api/player/bookingApi.js'
 import { getLfgQrTicket } from '../../api/player/lfgApi.js'
 import { getPendingFairPlayRatings } from '../../api/player/reviewApi.js'
-import { getMyCheckInHistory } from '../../api/player/checkInApi.js'
+import { getMyCheckInHistory, getMyTickets } from '../../api/player/checkInApi.js'
+import { TICKET_TABS, TICKET_TYPE_LABEL, defaultTicketOf, isOfflineError, readTicketCache, ticketSearchParams, ticketStatusOf, ticketsOfTab, writeTicketCache } from './myTickets.js'
 import { getTournamentQrTicket } from '../../api/player/tournamentApi.js'
 import { LIVE_REFRESH_EVENT } from '../../hooks/useLiveRefresh.js'
 import { getFacilityById } from '../../api/player/facilityApi.js'
-import { enrichPlayerBookings, resolveBookingPlayWindow } from '../../api/player/bookingApi.js'
+import { resolveBookingPlayWindow } from '../../api/player/bookingApi.js'
 import { vnDateKey } from '../../utils/vnTime.js'
 import { isValidEmail } from '../../utils/email.js'
 import { RECURRING_CANCEL_LOCKED_TEXT, isRecurringCancelLocked } from '../Booking/Recurring/recurringBooking.js'
 import FacilityShop from '../Shop/FacilityShop.jsx'
-
-const formatBookingStatusLabel = (rawStatus) => {
-  const upper = String(rawStatus || '').toUpperCase()
-  if (upper === 'PAID' || upper === 'CONFIRMED') return 'ĐÃ THANH TOÁN'
-  if (upper === 'CHECKED_IN') return 'ĐÃ CHECK-IN'
-  if (upper === 'PENDING') return 'CHỜ GÓP TIỀN'
-  if (upper === 'CANCELLED') return 'ĐÃ HỦY'
-  if (upper === 'COMPLETED') return 'HOÀN THÀNH'
-  if (upper === 'NO_SHOW' || upper === 'EXPIRED') return 'QUÁ GIỜ (VÔ HIỆU)'
-  return upper || 'ĐÃ XÁC NHẬN'
-}
 
 const clockVN = (value) => (value ? new Date(value).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '—')
 
@@ -169,15 +159,8 @@ function CheckInQR() {
           // Đặt sân: GET /api/v1/bookings/{bookingId}/qr-ticket
           let bookingId = searchParams.get('bookingId') || localStorage.getItem('sportnexus_last_booking_id')
           if (!bookingId) {
-            // Không có mã đơn trên URL: lấy đơn sắp tới gần nhất của người dùng (hoặc đơn đặt sân gần nhất nếu không còn đơn sắp tới)
-            const upcoming = await getUpcomingBookings().catch(() => [])
-            const enrichedUpcoming = await enrichPlayerBookings(upcoming)
-            bookingId = enrichedUpcoming[0]?.id || enrichedUpcoming[0]?.bookingId || upcoming[0]?.id || upcoming[0]?.bookingId || null
-          }
-          if (!bookingId) {
-            const myList = await getMyBookings().catch(() => [])
-            const enrichedMy = await enrichPlayerBookings(myList)
-            bookingId = enrichedMy[0]?.id || enrichedMy[0]?.bookingId || myList[0]?.id || myList[0]?.bookingId || null
+            // Không có mã đơn trên URL: vé đặt sân dùng được sớm nhất trong GET /checkin/my-tickets
+            bookingId = defaultTicketOf(await getMyTickets().catch(() => []), 'BOOKING')?.refId || null
           }
           if (!bookingId) throw new Error('Bạn chưa có đơn đặt sân sắp tới nào.')
           const cacheKey = `booking:${bookingId}`
@@ -255,6 +238,7 @@ function CheckInQR() {
         } else if (ticketType === 'lfg') {
           // Kèo LFG: GET /api/v1/lfgs/{cardId}/qr-ticket
           const cardId = searchParams.get('cardId') || searchParams.get('lfgId') || localStorage.getItem('sportnexus_current_lfg_id')
+            || defaultTicketOf(await getMyTickets().catch(() => []), 'LFG')?.refId
           if (!cardId) throw new Error('Bạn chưa tham gia kèo LFG nào có vé check-in.')
           const res = await getLfgQrTicket(cardId)
 
@@ -282,6 +266,7 @@ function CheckInQR() {
         } else if (ticketType === 'tournament') {
           // Giải đấu: GET /api/v1/tournaments/{id}/qr-ticket
           const tournamentId = searchParams.get('tournamentId') || localStorage.getItem('sportnexus_current_tournament_id')
+            || defaultTicketOf(await getMyTickets().catch(() => []), 'TOURNAMENT')?.refId
           if (!tournamentId) throw new Error('Bạn chưa đăng ký giải đấu nào có vé check-in.')
           const res = await getTournamentQrTicket(tournamentId)
 
@@ -325,60 +310,49 @@ function CheckInQR() {
           return ticket
         })
         setTicketLoad({ key: loadKey, error: null })
+        if (ticket) writeTicketCache(loadKey, ticket)
       })
       .catch((err) => {
         if (!isMounted) return
-        setTicketData(null)
-        setTicketLoad({ key: loadKey, error: err?.message || 'Không tải được vé check-in.' })
+        // Mất mạng: mở vé đã lưu lần trước (mã QR không đổi nên vẫn quét được)
+        const cached = isOfflineError(err) ? readTicketCache(loadKey) : null
+        setTicketData(cached)
+        setTicketLoad(cached ? { key: loadKey, error: null, offline: true } : { key: loadKey, error: err?.message || 'Không tải được vé check-in.' })
       })
     return () => { isMounted = false }
   }, [fetchTicket, loadKey])
 
-  // Danh sách vé của tôi: GET /api/v1/bookings/my-bookings và GET /api/v1/bookings/upcoming
-  const [myBookingsList, setMyBookingsList] = useState([])
-  const [upcomingBookingsList, setUpcomingBookingsList] = useState([])
-  const [isLoadingBookings, setIsLoadingBookings] = useState(false)
+  // Mọi vé QR của tôi (đặt sân, kèo, giải): gọi GET /api/v1/checkin/my-tickets một lần rồi chia tab theo status
+  const [myTickets, setMyTickets] = useState({ loading: true, items: [], error: '' })
   const [showTicketsModal, setShowTicketsModal] = useState(false)
-  const [ticketTab, setTicketTab] = useState('upcoming') // 'upcoming' | 'all'
+  const [ticketTab, setTicketTab] = useState('upcoming') // 'upcoming' | 'used' | 'expired'
+  const upcomingTickets = ticketsOfTab(myTickets.items, 'upcoming')
 
   useEffect(() => {
     let isMounted = true
-    const fetchUserTickets = async () => {
-      setIsLoadingBookings(true)
-      try {
-        const [myRes, upcomingRes] = await Promise.allSettled([
-          getMyBookings(),
-          getUpcomingBookings(),
-        ])
-        if (isMounted) {
-          if (myRes.status === 'fulfilled' && Array.isArray(myRes.value)) {
-            const enrichedMy = await enrichPlayerBookings(myRes.value)
-            if (isMounted) setMyBookingsList(enrichedMy)
-          }
-          if (upcomingRes.status === 'fulfilled' && Array.isArray(upcomingRes.value)) {
-            const enrichedUp = await enrichPlayerBookings(upcomingRes.value)
-            if (isMounted) setUpcomingBookingsList(enrichedUp)
-          }
-        }
-      } catch (err) {
-        console.warn('[CheckInQR] Không thể tải danh sách vé của tôi:', err)
-      } finally {
-        if (isMounted) setIsLoadingBookings(false)
-      }
-    }
-    fetchUserTickets()
+    const cacheKey = `list|${currentUser.id || 'anon'}`
+    getMyTickets()
+      .then((items) => {
+        if (!isMounted) return
+        setMyTickets({ loading: false, items, error: '' })
+        writeTicketCache(cacheKey, items)
+      })
+      .catch((err) => {
+        if (!isMounted) return
+        const cached = isOfflineError(err) ? readTicketCache(cacheKey) : null
+        setMyTickets(cached
+          ? { loading: false, items: cached, error: '', offline: true }
+          : { loading: false, items: [], error: err?.message || 'Không tải được danh sách vé.' })
+      })
     return () => { isMounted = false }
-  }, [])
+  }, [currentUser.id])
 
-  const handleSelectBookingTicket = (booking) => {
-    const bId = booking.id || booking.bookingId || booking._id
-    setSearchParams((prev) => {
-      const next = new URLSearchParams(prev)
-      next.set('type', 'booking')
-      next.set('bookingId', bId)
-      return next
-    })
-    setTicketType('booking')
+  // Mở 1 vé trong danh sách: trang chi tiết đọc type + id (đơn / kèo / giải) trên URL
+  const handleSelectTicket = (ticket) => {
+    const next = ticketSearchParams(ticket, searchParams)
+    if (!next) return
+    setSearchParams(next)
+    setTicketType(next.get('type'))
     setShowTicketsModal(false)
   }
 
@@ -1081,7 +1055,7 @@ function CheckInQR() {
           </button>
         </div>
 
-        {/* Nút mở danh sách vé của tôi: GET /api/v1/bookings/my-bookings & upcoming */}
+        {/* Nút mở danh sách vé của tôi: GET /api/v1/checkin/my-tickets */}
         <button
           type="button"
           onClick={() => setShowTicketsModal(true)}
@@ -1102,12 +1076,12 @@ function CheckInQR() {
           }}
         >
           <span className="material-symbols-outlined" style={{ fontSize: '18px', color: '#10B981' }}>confirmation_number</span>
-          <span>Danh Sách Vé Của Tôi ({upcomingBookingsList.length > 0 ? upcomingBookingsList.length : myBookingsList.length})</span>
+          <span>Danh Sách Vé Của Tôi ({upcomingTickets.length})</span>
         </button>
       </div>
 
-      {/* Dải gợi ý nhanh các trận sắp tới nếu có */}
-      {upcomingBookingsList.length > 0 && (
+      {/* Dải gợi ý nhanh các vé sắp tới (đặt sân / kèo / giải) */}
+      {upcomingTickets.length > 0 && (
         <div
           style={{
             marginBottom: '20px',
@@ -1125,16 +1099,15 @@ function CheckInQR() {
             <span>⚡</span> Trận sắp tới của bạn:
           </span>
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'nowrap' }}>
-            {upcomingBookingsList.slice(0, 5).map((b, idx) => {
-              const bId = b.id || b.bookingId || idx
-              const cName = b.courtName || b.court?.courtName || 'Sân đấu'
-              const fName = b.facilityName || b.facility?.name || 'SportNexus'
-              const time = b.startTime && b.endTime ? `${clockVN(b.startTime)} - ${clockVN(b.endTime)} ${dateVN(b.startTime)}` : (b.timeSlot || 'Hôm nay')
+            {upcomingTickets.slice(0, 5).map((b) => {
+              const cName = b.title || b.courtName || TICKET_TYPE_LABEL[b.ticketType] || 'Vé'
+              const fName = b.facilityName || '—'
+              const time = b.startTime && b.endTime ? `${clockVN(b.startTime)} - ${clockVN(b.endTime)} ${dateVN(b.startTime)}` : '—'
               return (
                 <button
-                  key={bId}
+                  key={`${b.ticketType}-${b.refId}`}
                   type="button"
-                  onClick={() => handleSelectBookingTicket(b)}
+                  onClick={() => handleSelectTicket(b)}
                   style={{
                     padding: '5px 12px',
                     borderRadius: '8px',
@@ -1623,6 +1596,12 @@ function CheckInQR() {
               )}
             </div>
 
+            {ticketLoad.offline && (
+              <div role="status" style={{ marginTop: 12, padding: '6px 12px', borderRadius: 8, background: '#F1F5F9', border: '1px solid #CBD5E1', color: '#334155', fontSize: 12, fontWeight: 700, textAlign: 'center' }}>
+                Đang mất mạng: hiện vé đã lưu, trạng thái check-in có thể chưa mới nhất.
+              </div>
+            )}
+
             {/* Chưa tới khung check-in: BE chỉ nhận từ checkInOpensAt */}
             {!checkInDone && !isCancelled && checkInWindow === 'early' && (
               <div role="status" style={{ marginTop: 12, padding: '6px 12px', borderRadius: 8, background: '#FFFBEB', border: '1px solid #FDE68A', color: '#92400E', fontSize: 12, fontWeight: 700, textAlign: 'center' }}>
@@ -1670,10 +1649,14 @@ function CheckInQR() {
                 >
                   {isQrDisabled ? 'block' : 'verified'}
                 </span>
-                <span style={{ wordBreak: 'break-all', overflowWrap: 'anywhere' }}>
-                  Mã QR Check-in: #{ticketData?.ticketCode || '—'}
-                  {isQrDisabled ? ' (Đã vô hiệu hóa)' : ''}
+                {/* Trạng thái vé hiện bằng chữ, không nằm trong mã QR (mã cố định, không đổi theo trạng thái) */}
+                <span role="status">
+                  {checkInDone ? 'Đã check-in' : isCancelled ? 'Đã hủy' : isExpiredNoCheckIn ? 'Quá giờ, không check-in' : 'Chưa check-in'}
                 </span>
+              </div>
+
+              <div style={{ fontSize: '11.5px', fontWeight: 600, color: '#64748B' }}>
+                Không chia sẻ mã QR, mỗi vé chỉ check-in được 1 lần.
               </div>
 
               {/* Tên cơ sở & địa chỉ sân */}
@@ -3314,7 +3297,7 @@ function CheckInQR() {
         </div>
       )}
 
-      {/* ===================== MODAL: DANH SÁCH VÉ CỦA TÔI (MY-BOOKINGS & UPCOMING) ===================== */}
+      {/* ===================== MODAL: DANH SÁCH VÉ CỦA TÔI (GET /checkin/my-tickets) ===================== */}
       {showTicketsModal && (
         <div
           style={{
@@ -3389,137 +3372,79 @@ function CheckInQR() {
               </button>
             </div>
 
-            {/* Tabs filter: Upcoming vs All */}
+            {/* Tab theo status của GET /checkin/my-tickets */}
             <div
               style={{
                 display: 'flex',
+                flexWrap: 'wrap',
                 gap: '8px',
                 padding: '12px 24px',
                 background: '#F9FAFB',
                 borderBottom: '1px solid #E5E7EB',
               }}
             >
-              <button
-                type="button"
-                onClick={() => setTicketTab('upcoming')}
-                style={{
-                  padding: '7px 16px',
-                  borderRadius: '10px',
-                  border: 'none',
-                  background: ticketTab === 'upcoming' ? '#10B981' : '#E5E7EB',
-                  color: ticketTab === 'upcoming' ? '#ffffff' : '#374151',
-                  fontWeight: 700,
-                  fontSize: '13px',
-                  cursor: 'pointer',
-                }}
-              >
-                Trận Sắp Tới ({upcomingBookingsList.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setTicketTab('all')}
-                style={{
-                  padding: '7px 16px',
-                  borderRadius: '10px',
-                  border: 'none',
-                  background: ticketTab === 'all' ? '#10B981' : '#E5E7EB',
-                  color: ticketTab === 'all' ? '#ffffff' : '#374151',
-                  fontWeight: 700,
-                  fontSize: '13px',
-                  cursor: 'pointer',
-                }}
-              >
-                Tất Cả Vé Đặt ({myBookingsList.length})
-              </button>
+              {TICKET_TABS.map(([tab, label]) => (
+                <button
+                  key={tab}
+                  type="button"
+                  onClick={() => setTicketTab(tab)}
+                  style={{
+                    padding: '7px 16px',
+                    borderRadius: '10px',
+                    border: 'none',
+                    background: ticketTab === tab ? '#10B981' : '#E5E7EB',
+                    color: ticketTab === tab ? '#ffffff' : '#374151',
+                    fontWeight: 700,
+                    fontSize: '13px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {label} ({ticketsOfTab(myTickets.items, tab).length})
+                </button>
+              ))}
             </div>
 
             {/* List Content */}
             <div style={{ padding: '20px 24px', overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              {isLoadingBookings ? (
+              {myTickets.loading ? (
                 <div style={{ textAlign: 'center', padding: '36px', color: '#6B7280' }}>
                   <span className="material-symbols-outlined" style={{ fontSize: '32px', animation: 'spinSlow 1.5s linear infinite' }}>
                     sync
                   </span>
                   <div style={{ marginTop: '8px', fontSize: '13px' }}>Đang tải danh sách vé...</div>
                 </div>
+              ) : myTickets.error ? (
+                <div style={{ textAlign: 'center', padding: '36px', color: '#B91C1C', fontSize: '13px', fontWeight: 600 }}>{myTickets.error}</div>
               ) : (
                 (() => {
-                  const currentList = ticketTab === 'upcoming' ? upcomingBookingsList : myBookingsList
-                  if (!currentList || currentList.length === 0) {
+                  const currentList = ticketsOfTab(myTickets.items, ticketTab)
+                  if (currentList.length === 0) {
                     return (
                       <div style={{ textAlign: 'center', padding: '40px 20px', color: '#9CA3AF' }}>
                         <span className="material-symbols-outlined" style={{ fontSize: '48px', color: '#D1D5DB' }}>
                           event_busy
                         </span>
                         <div style={{ marginTop: '12px', fontSize: '14px', fontWeight: 600 }}>
-                          {ticketTab === 'upcoming' ? 'Bạn chưa có trận đấu nào sắp tới' : 'Chưa có lịch sử đặt sân nào'}
+                          {ticketTab === 'upcoming' ? 'Bạn chưa có vé nào sắp tới' : ticketTab === 'used' ? 'Chưa có vé nào đã dùng' : 'Không có vé hết hạn hoặc bị hủy'}
                         </div>
-                        <p style={{ fontSize: '12px', color: '#9CA3AF', marginTop: '4px' }}>
-                          Hãy đặt sân mới hoặc tham gia kèo LFG trên SportNexus ngay!
-                        </p>
-                        <div className="snx-row" style={{ justifyContent: 'center', marginTop: 12 }}>
-                          <Link to="/court-finder" className="snx-btn snx-btn--primary snx-btn--sm">Đặt sân</Link>
-                          <Link to="/community" className="snx-btn snx-btn--secondary snx-btn--sm">Tìm kèo LFG</Link>
-                        </div>
+                        {ticketTab === 'upcoming' && (
+                          <div className="snx-row" style={{ justifyContent: 'center', marginTop: 12 }}>
+                            <Link to="/court-finder" className="snx-btn snx-btn--primary snx-btn--sm">Đặt sân</Link>
+                            <Link to="/community" className="snx-btn snx-btn--secondary snx-btn--sm">Tìm kèo LFG</Link>
+                          </div>
+                        )}
                       </div>
                     )
                   }
 
-                  return currentList.map((item, index) => {
-                    const id = item.id || item.bookingId || index
-                    const courtName = item.courtName || item.court?.courtName || 'Sân thể thao'
-                    const facilityName = item.facilityName || item.facility?.name || 'SportNexus Arena'
-                    const date = item.playDate || item.bookingDate || item.date || 'Hôm nay'
-                    const time = item.startTime && item.endTime ? `${item.startTime} - ${item.endTime}` : (item.timeSlot || '19:30 - 21:00')
-                    const amount = item.totalAmount || item.totalPrice || item.price || 0
-                    const status = item.status || 'CONFIRMED'
-                    const rawStatusUpper = String(item.bookingStatus || status || 'CONFIRMED').toUpperCase()
-                    const itemCheckedIn =
-                      rawStatusUpper === 'CHECKED_IN' ||
-                      rawStatusUpper === 'COMPLETED' ||
-                      Boolean(item.isCheckedIn) ||
-                      Number(item.checkedInCount) > 0 ||
-                      (Array.isArray(item.participants) &&
-                        item.participants.some((p) => Boolean(p?.isCheckedIn)))
-                    const itemEndMs = item.endTime ? new Date(item.endTime).getTime() : NaN
-                    const itemPastEnd = Number.isFinite(itemEndMs) && nowMs > itemEndMs
-                    const itemExpiredNoCheckIn =
-                      !itemCheckedIn &&
-                      rawStatusUpper !== 'CANCELLED' &&
-                      (rawStatusUpper === 'NO_SHOW' || rawStatusUpper === 'EXPIRED' || itemPastEnd)
-                    const itemQrDisabled =
-                      itemCheckedIn || itemExpiredNoCheckIn || rawStatusUpper === 'CANCELLED'
-
-                    const isGreenStatus =
-                      !itemExpiredNoCheckIn &&
-                      (rawStatusUpper === 'CONFIRMED' ||
-                        rawStatusUpper === 'PAID' ||
-                        itemCheckedIn)
-                    const badgeStyleOverride = itemExpiredNoCheckIn
-                      ? { background: '#FEF3C7', color: '#B45309' }
-                      : {
-                          background: isGreenStatus
-                            ? '#DCFCE7'
-                            : rawStatusUpper === 'CANCELLED'
-                              ? '#FEE2E2'
-                              : '#EFF6FF',
-                          color: isGreenStatus
-                            ? '#15803D'
-                            : rawStatusUpper === 'CANCELLED'
-                              ? '#B91C1C'
-                              : '#1D4ED8',
-                        }
-                    const badgeLabel = itemCheckedIn
-                      ? 'ĐÃ CHECK-IN (MÃ QR ĐÃ VÔ HIỆU)'
-                      : itemExpiredNoCheckIn
-                        ? 'QUÁ GIỜ CHƯA CHECK-IN (VÔ HIỆU)'
-                        : formatBookingStatusLabel(rawStatusUpper)
-                    const formattedDate = item.playDate || (item.startTime ? dateVN(item.startTime) : '') || date
-                    const formattedTime = item.displayTimeRange || (item.startTime && item.endTime ? `${clockVN(item.startTime)} - ${clockVN(item.endTime)}` : time)
-
+                  return currentList.map((item) => {
+                    const state = ticketStatusOf(item)
+                    const active = state.qr === 'clear'
+                    const formattedDate = item.startTime ? dateVN(item.startTime) : '—'
+                    const formattedTime = item.startTime && item.endTime ? `${clockVN(item.startTime)} - ${clockVN(item.endTime)}` : '—'
                     return (
                       <div
-                        key={id}
+                        key={`${item.ticketType}-${item.refId}`}
                         style={{
                           border: '1px solid #E5E7EB',
                           borderRadius: '14px',
@@ -3528,48 +3453,53 @@ function CheckInQR() {
                           alignItems: 'center',
                           justifyContent: 'space-between',
                           gap: '16px',
-                          background: itemQrDisabled ? '#F8FAFC' : '#ffffff',
-                          transition: 'all 0.15s',
+                          background: active ? '#ffffff' : '#F8FAFC',
                         }}
                       >
-                        <div style={{ flex: 1 }}>
+                        {/* Mã QR nhỏ từ chính danh sách (không gọi qr-ticket từng vé); hết dùng được thì làm mờ / ẩn */}
+                        {state.qr !== 'none' && item.qrCode && (
+                          <div style={{ flexShrink: 0, padding: 4, background: '#ffffff', borderRadius: 8, border: '1px solid #E5E7EB', filter: state.qr === 'blur' ? 'blur(3px) grayscale(100%)' : 'none', opacity: state.qr === 'blur' ? 0.35 : 1 }}>
+                            <QRCodeSVG value={item.qrCode} size={64} level="M" />
+                          </div>
+                        )}
+                        <div style={{ flex: 1, minWidth: 0 }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px', flexWrap: 'wrap' }}>
+                            <span style={{ fontSize: '11px', fontWeight: 800, padding: '2px 8px', borderRadius: '6px', background: '#EFF6FF', color: '#1D4ED8' }}>
+                              {TICKET_TYPE_LABEL[item.ticketType] || item.ticketType}
+                            </span>
                             <span
                               style={{
                                 fontSize: '11px',
                                 fontWeight: 800,
                                 padding: '2px 8px',
                                 borderRadius: '6px',
-                                background: status === 'CONFIRMED' ? '#DCFCE7' : status === 'CANCELLED' ? '#FEE2E2' : '#EFF6FF',
-                                color: status === 'CONFIRMED' ? '#15803D' : status === 'CANCELLED' ? '#B91C1C' : '#1D4ED8',
-                                ...badgeStyleOverride,
+                                background: active ? '#DCFCE7' : item.status === 'PENDING_PAYMENT' ? '#FEF3C7' : item.status === 'CANCELLED' ? '#FEE2E2' : '#F1F5F9',
+                                color: active ? '#15803D' : item.status === 'PENDING_PAYMENT' ? '#B45309' : item.status === 'CANCELLED' ? '#B91C1C' : '#475569',
                               }}
                             >
-                              {badgeLabel}
+                              {state.label}
                             </span>
                             <span style={{ fontSize: '12px', color: '#6B7280', fontWeight: 600 }}>
                               📅 {formattedDate} • ⏰ {formattedTime}
                             </span>
                           </div>
                           <div style={{ fontSize: '15px', fontWeight: 800, color: '#111827' }}>
-                            {courtName}
+                            {item.title || item.courtName || '—'}
                           </div>
                           <div style={{ fontSize: '12px', color: '#6B7280', marginTop: '2px' }}>
-                            📍 {facilityName}
+                            📍 {[item.title ? item.courtName : null, item.facilityName].filter(Boolean).join(' • ') || '—'}
                           </div>
-                          {amount > 0 && (
-                            <div style={{ fontSize: '12.5px', color: '#047857', fontWeight: 700, marginTop: '4px' }}>
-                              {Number(amount).toLocaleString('vi-VN')} Điểm
-                            </div>
+                          {item.qrCode && state.qr !== 'none' && (
+                            <div style={{ fontSize: '12px', color: '#334155', fontFamily: 'monospace', fontWeight: 700, marginTop: '4px' }}>{item.qrCode}</div>
                           )}
                         </div>
 
                         <button
                           type="button"
-                          onClick={() => handleSelectBookingTicket(item)}
+                          onClick={() => handleSelectTicket(item)}
                           style={{
                             padding: '8px 16px',
-                            background: itemQrDisabled ? '#64748B' : '#10B981',
+                            background: active ? '#10B981' : '#64748B',
                             color: '#ffffff',
                             fontWeight: 700,
                             fontSize: '12.5px',
@@ -3580,13 +3510,12 @@ function CheckInQR() {
                             alignItems: 'center',
                             gap: '6px',
                             whiteSpace: 'nowrap',
-                            boxShadow: itemQrDisabled ? 'none' : '0 2px 6px rgba(16,185,129,0.3)',
                           }}
                         >
                           <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>
-                            {itemQrDisabled ? 'block' : 'qr_code_2'}
+                            {active ? 'qr_code_2' : 'confirmation_number'}
                           </span>
-                          <span>{itemQrDisabled ? 'Xem Vé (Đã Vô Hiệu)' : 'Xem Mã QR'}</span>
+                          <span>Xem vé</span>
                         </button>
                       </div>
                     )

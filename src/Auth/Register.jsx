@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import './auth-pages.css'
 
@@ -13,6 +13,57 @@ const ROLE_OPTIONS = [
   { value: 'court_owner', label: 'Chủ sân (Court Owner)', hint: 'Quản lý cụm sân, biểu phí, lịch đặt sân & doanh thu.' },
 ]
 
+const PHONE_RE = /^(0|\+84)(3|5|7|8|9)[0-9]{8}$/
+const OTP_COOLDOWN_SECONDS = 60
+const PHONE_TAKEN_MESSAGE = 'Số điện thoại này đã được sử dụng. Vui lòng đăng nhập hoặc dùng "Quên mật khẩu".'
+// Thứ tự kiểm tra các ô; nút "Tạo tài khoản" chỉ bật khi tất cả đều hợp lệ.
+const FIELDS = ['username', 'fullName', 'phone', 'otp', 'email', 'password', 'confirmPassword', 'terms']
+
+// Cùng luật với BE (AccountRules): tên đăng nhập 3-30 ký tự, họ tên tối đa 100, SĐT Việt Nam 10 số, email tối đa 254, mật khẩu 6-64
+function validateField(name, v) {
+  const required = 'Vui lòng điền thông tin này.'
+  switch (name) {
+    case 'username':
+      if (!v.username.trim()) return required
+      if (!/^[a-zA-Z0-9._]{3,30}$/.test(v.username.trim())) return 'Tên đăng nhập phải từ 3-30 ký tự, viết liền không dấu, chỉ gồm chữ, số, dấu chấm (.) hoặc gạch dưới (_).'
+      return ''
+    case 'fullName': {
+      const value = v.fullName.trim()
+      if (!value) return required
+      if (!/^[\p{L}\p{M}\s]+$/u.test(value)) return 'Họ và tên chỉ được chứa chữ cái và khoảng trắng.'
+      if (value.length < 2 || value.length > 100) return 'Họ và tên phải từ 2 đến 100 ký tự.'
+      return ''
+    }
+    case 'phone':
+      if (!v.phone.trim()) return required
+      if (!PHONE_RE.test(v.phone.trim())) return 'Số điện thoại không đúng định dạng Việt Nam (10 chữ số, ví dụ: 0912345678).'
+      return ''
+    case 'otp':
+      if (!v.otpSent) return 'Vui lòng bấm "Gửi mã OTP" để xác thực số điện thoại.'
+      if (!v.otpCode) return 'Vui lòng nhập mã OTP đã gửi tới số điện thoại.'
+      if (!/^\d{6}$/.test(v.otpCode)) return 'Mã OTP gồm 6 chữ số.'
+      return ''
+    case 'email': {
+      const value = v.email.trim()
+      if (!value) return required
+      if (value.length > 254 || !/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(value)) return 'Email không hợp lệ (ví dụ: ten@gmail.com).'
+      return ''
+    }
+    case 'password':
+      if (!v.password.trim()) return 'Vui lòng nhập mật khẩu.'
+      if (v.password.length < 6 || v.password.length > 64) return 'Mật khẩu phải từ 6 đến 64 ký tự.'
+      return ''
+    case 'confirmPassword':
+      if (!v.confirmPassword) return 'Vui lòng nhập lại mật khẩu.'
+      if (v.password !== v.confirmPassword) return 'Mật khẩu xác nhận không khớp.'
+      return ''
+    case 'terms':
+      return v.terms ? '' : 'Vui lòng đồng ý với điều khoản dịch vụ.'
+    default:
+      return ''
+  }
+}
+
 function Register() {
   const [role, setRole] = useState('player') // 'player' | 'court_owner'
   const [username, setUsername] = useState('')
@@ -24,8 +75,12 @@ function Register() {
   const [otpCode, setOtpCode] = useState('')
   const [otpSent, setOtpSent] = useState(false)
   const [otpBusy, setOtpBusy] = useState(false)
+  const [otpCooldown, setOtpCooldown] = useState(0) // số giây còn lại trước khi được gửi lại OTP
   const [loading, setLoading] = useState(false)
-  const [errors, setErrors] = useState({})
+  // Ô đã rời (blur) thì mới hiện lỗi; sau đó lỗi cập nhật theo từng lần gõ.
+  const [touched, setTouched] = useState({})
+  const [phoneTaken, setPhoneTaken] = useState(false)
+  const [termsAccepted, setTermsAccepted] = useState(false)
   const submitting = useRef(false)
   const [passwordVisible, setPasswordVisible] = useState(false)
   const [confirmPasswordVisible, setConfirmPasswordVisible] = useState(false)
@@ -34,54 +89,38 @@ function Register() {
   const [confirmPassword, setConfirmPassword] = useState('')
   const navigate = useNavigate()
 
+  useEffect(() => {
+    if (otpCooldown <= 0) return undefined
+    const timer = setTimeout(() => setOtpCooldown((s) => s - 1), 1000)
+    return () => clearTimeout(timer)
+  }, [otpCooldown])
+
+  const values = { username, fullName, phone, otpSent, otpCode, email, password, confirmPassword, terms: termsAccepted }
+  const fieldErrors = Object.fromEntries(FIELDS.map((name) => [name, validateField(name, values)]))
+  if (!fieldErrors.phone && phoneTaken) fieldErrors.phone = PHONE_TAKEN_MESSAGE
+  const canSubmit = FIELDS.every((name) => !fieldErrors[name])
+  const errors = Object.fromEntries(FIELDS.map((name) => [name, touched[name] ? fieldErrors[name] : '']))
+  const touch = (name) => setTouched((prev) => (prev[name] ? prev : { ...prev, [name]: true }))
+  const borderClass = (name) => (errors[name] ? 'border-red-500' : 'border-gray-300')
+
   const handleSubmit = async (event) => {
     event.preventDefault()
     if (submitting.current) return
+    if (!canSubmit) {
+      setTouched(Object.fromEntries(FIELDS.map((name) => [name, true])))
+      return
+    }
 
     const payload = {
       username: username.trim(),
-      fullName: fullName.trim(),
+      fullName: fullName.trim().replace(/\s+/g, ' '),
       phone: phone.trim(),
       email: email.trim().toLowerCase(),
       password,
       // Vai trò theo BE: Player | Owner
       role: role === 'court_owner' ? 'Owner' : 'Player',
-      otpCode: otpCode.trim() || undefined,
+      otpCode: otpCode.trim(),
     }
-
-    const nextErrors = {}
-    for (const key of ['username', 'fullName', 'phone', 'email']) {
-      if (!payload[key]) nextErrors[key] = 'Vui lòng điền thông tin này.'
-    }
-    // Cùng luật với BE (AccountRules): tên đăng nhập 3-30 ký tự, họ tên tối đa 100, SĐT Việt Nam 10 số, email tối đa 254, mật khẩu 6-64
-    if (payload.username && !/^[a-zA-Z0-9._]{3,30}$/.test(payload.username)) {
-      nextErrors.username = 'Tên đăng nhập phải từ 3-30 ký tự, viết liền không dấu, chỉ gồm chữ, số, dấu chấm (.) hoặc gạch dưới (_).'
-    }
-    if (payload.fullName && (payload.fullName.length < 2 || payload.fullName.length > 100)) {
-      nextErrors.fullName = 'Họ và tên phải từ 2 đến 100 ký tự.'
-    } else if (payload.fullName && !/^[\p{L}\s.'-]+$/u.test(payload.fullName)) {
-      nextErrors.fullName = 'Họ và tên chỉ được chứa chữ cái và khoảng trắng.'
-    }
-    if (payload.phone && !/^(0|\+84)(3|5|7|8|9)[0-9]{8}$/.test(payload.phone.replace(/[\s.-]/g, ''))) {
-      nextErrors.phone = 'Số điện thoại không đúng định dạng Việt Nam (10 chữ số, ví dụ: 0912345678).'
-    }
-    if (payload.email && (payload.email.length > 254 || !/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(payload.email))) {
-      nextErrors.email = 'Email không hợp lệ.'
-    }
-    if (!payload.otpCode) {
-      nextErrors.otp = otpSent ? 'Vui lòng nhập mã OTP đã gửi tới số điện thoại.' : 'Vui lòng bấm "Gửi mã OTP" để xác thực số điện thoại.'
-    }
-    if (!password.trim()) nextErrors.password = 'Vui lòng nhập mật khẩu.'
-    else if (password.length < 6 || password.length > 64) nextErrors.password = 'Mật khẩu phải từ 6 đến 64 ký tự.'
-    if (!confirmPassword || password !== confirmPassword) {
-      nextErrors.confirmPassword = 'Mật khẩu xác nhận không khớp.'
-    }
-    if (!event.currentTarget.elements.terms?.checked) {
-      nextErrors.terms = 'Vui lòng đồng ý với điều khoản dịch vụ.'
-    }
-
-    setErrors(nextErrors)
-    if (Object.keys(nextErrors).length) return
 
     submitting.current = true
     setLoading(true)
@@ -119,24 +158,29 @@ function Register() {
 
   // Rời ô SĐT: kiểm tra trước SĐT đã có tài khoản chưa (lỗi mạng / 429 thì bỏ qua, BE vẫn kiểm tra khi đăng ký)
   const handlePhoneBlur = async () => {
+    touch('phone')
     const value = phone.trim()
-    if (!/^(0|\+84)(3|5|7|8|9)[0-9]{8}$/.test(value)) return
+    if (!PHONE_RE.test(value)) return
     try {
-      if (await checkPhone(value)) setErrors((prev) => ({ ...prev, phone: 'Số điện thoại này đã được sử dụng. Vui lòng đăng nhập hoặc dùng "Quên mật khẩu".' }))
+      if (await checkPhone(value)) setPhoneTaken(true)
     } catch { /* bỏ qua */ }
   }
 
+  const handlePhoneChange = (event) => {
+    setPhone(event.target.value.replace(/[^\d+]/g, '').replace(/(?!^)\+/g, ''))
+    setPhoneTaken(false)
+    // Đổi SĐT thì mã OTP cũ không còn dùng được
+    if (otpSent) { setOtpSent(false); setOtpCode('') }
+  }
+
   const handleSendOtp = async () => {
-    if (!phone.trim()) { toast.error('Vui lòng nhập số điện thoại trước.'); return }
-    if (!/^(0|\+84)(3|5|7|8|9)[0-9]{8}$/.test(phone.replace(/[\s.-]/g, ''))) {
-      setErrors((prev) => ({ ...prev, phone: 'Số điện thoại không đúng định dạng Việt Nam (10 chữ số, ví dụ: 0912345678).' }))
-      return
-    }
+    if (fieldErrors.phone) { touch('phone'); return }
     setOtpBusy(true)
     try {
       // GET /api/auth/check-phone: SĐT đã có tài khoản → báo ngay, không gửi SMS
       if (await checkPhone(phone.trim())) {
-        setErrors((prev) => ({ ...prev, phone: 'Số điện thoại này đã được sử dụng. Vui lòng đăng nhập hoặc dùng "Quên mật khẩu".' }))
+        setPhoneTaken(true)
+        touch('phone')
         return
       }
       let devOtp = null
@@ -145,7 +189,8 @@ function Register() {
       else devOtp = (await sendOtp(phone.trim(), 'REGISTER'))?.devOtp
       setOtpSent(true)
       setOtpCode('')
-      setErrors((prev) => ({ ...prev, otp: undefined }))
+      setOtpCooldown(OTP_COOLDOWN_SECONDS)
+      setTouched((prev) => ({ ...prev, otp: false }))
       toast.success(devOtp ? `Đã gửi mã OTP (môi trường thử nghiệm: ${devOtp}).` : 'Đã gửi mã OTP tới số điện thoại.')
     } catch (error) {
       toast.error(error?.message || 'Không gửi được mã OTP.')
@@ -217,19 +262,25 @@ function Register() {
                 <label htmlFor="register-role" className="block text-sm font-medium text-[#2D5F3F] mb-2">
                   Vai trò đăng ký <span className="text-red-500">*</span>
                 </label>
-                <select
-                  id="register-role"
-                  name="role"
-                  value={role}
-                  onChange={(event) => setRole(event.target.value)}
-                  required
-                  aria-describedby="register-role-hint"
-                  className="w-full px-4 py-3 rounded-lg border border-gray-300 bg-white focus:border-[#4A7C59] focus:ring-2 focus:ring-[#4A7C59]/20 outline-none cursor-pointer"
-                >
-                  {ROLE_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>{option.label}</option>
-                  ))}
-                </select>
+                {/* appearance-none: bỏ padding riêng của select trình duyệt để chữ thẳng hàng với các ô nhập */}
+                <div className="relative">
+                  <select
+                    id="register-role"
+                    name="role"
+                    value={role}
+                    onChange={(event) => setRole(event.target.value)}
+                    required
+                    aria-describedby="register-role-hint"
+                    className="w-full appearance-none pl-4 pr-10 py-3 rounded-lg border border-gray-300 bg-white focus:border-[#4A7C59] focus:ring-2 focus:ring-[#4A7C59]/20 outline-none cursor-pointer"
+                  >
+                    {ROLE_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>{option.label}</option>
+                    ))}
+                  </select>
+                  <svg className="w-5 h-5 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                  </svg>
+                </div>
                 <p id="register-role-hint" className="mt-1 text-xs text-gray-500">
                   {ROLE_OPTIONS.find((option) => option.value === role)?.hint}
                 </p>
@@ -244,13 +295,14 @@ function Register() {
                   id="username"
                   name="username"
                   value={username}
-                  onChange={(event) => setUsername(event.target.value.replace(/\s/g, ''))}
+                  onChange={(event) => setUsername(event.target.value.replace(/[^a-zA-Z0-9._]/g, ''))}
+                  onBlur={() => touch('username')}
                   autoComplete="username"
                   maxLength={30}
                   required
                   aria-invalid={!!errors.username}
                   aria-describedby="username-error"
-                  className="w-full px-4 py-3 rounded-lg border border-gray-300 focus:border-[#4A7C59] focus:ring-2 focus:ring-[#4A7C59]/20 outline-none"
+                  className={`w-full px-4 py-3 rounded-lg border ${borderClass('username')} focus:border-[#4A7C59] focus:ring-2 focus:ring-[#4A7C59]/20 outline-none`}
                   placeholder="Nhập tên đăng nhập"
                 />
                 {errors.username && <p id="username-error" role="alert" className="mt-1 text-sm text-red-600">{errors.username}</p>}
@@ -266,22 +318,24 @@ function Register() {
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                     </svg>
                   </div>
-                  <input 
-                    className="w-full pl-10 pr-4 py-3 rounded-lg border border-gray-300 focus:border-[#4A7C59] focus:ring-2 focus:ring-[#4A7C59]/20 outline-none transition-all" 
+                  <input
+                    className={`w-full pl-10 pr-4 py-3 rounded-lg border ${borderClass('fullName')} focus:border-[#4A7C59] focus:ring-2 focus:ring-[#4A7C59]/20 outline-none transition-all`}
                     id="full-name"
                     name="fullName"
                     value={fullName}
-                    onChange={(event) => setFullName(event.target.value)}
+                    // Chặn số và ký tự đặc biệt (@, !, #...): chỉ giữ chữ cái (kể cả dấu tiếng Việt) và khoảng trắng
+                    onChange={(event) => setFullName(event.target.value.replace(/[^\p{L}\p{M}\s]/gu, ''))}
+                    onBlur={() => touch('fullName')}
                     autoComplete="name"
                     maxLength={100}
                     aria-invalid={!!errors.fullName}
                     aria-describedby="fullName-error"
                     placeholder="Ví dụ: Nguyễn Văn A"
                     required 
-                    type="text" 
+                    type="text"
                   />
-                    {errors.fullName && <p id="fullName-error" role="alert" className="mt-1 text-sm text-red-600">{errors.fullName}</p>}
                 </div>
+                {errors.fullName && <p id="fullName-error" role="alert" className="mt-1 text-sm text-red-600">{errors.fullName}</p>}
               </div>
               
               {/* Phone & Email Row */}
@@ -295,12 +349,12 @@ function Register() {
                     <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                       <span className="text-gray-600 text-sm font-medium">+84</span>
                     </div>
-                    <input 
-                      className="w-full pl-12 pr-4 py-3 rounded-lg border border-gray-300 focus:border-[#4A7C59] focus:ring-2 focus:ring-[#4A7C59]/20 outline-none transition-all" 
+                    <input
+                      className={`w-full pl-12 pr-4 py-3 rounded-lg border ${borderClass('phone')} focus:border-[#4A7C59] focus:ring-2 focus:ring-[#4A7C59]/20 outline-none transition-all`}
                       id="phone"
                       name="phone"
                       value={phone}
-                      onChange={(event) => { setPhone(event.target.value.replace(/[^\d+]/g, '').replace(/(?!^)\+/g, '')); setErrors((prev) => (prev.phone ? { ...prev, phone: undefined } : prev)) }}
+                      onChange={handlePhoneChange}
                       onBlur={handlePhoneBlur}
                       autoComplete="tel"
                       inputMode="numeric"
@@ -309,16 +363,16 @@ function Register() {
                       aria-describedby="phone-error"
                       placeholder="0912 345 678"
                       required 
-                      type="tel" 
+                      type="tel"
                     />
-                    {errors.phone && <p id="phone-error" role="alert" className="mt-1 text-sm text-red-600">{errors.phone}</p>}
                   </div>
+                  {errors.phone && <p id="phone-error" role="alert" className="mt-1 text-sm text-red-600">{errors.phone}</p>}
                   <div className="snx-row" style={{ marginTop: 8 }}>
-                    <button type="button" className="snx-btn snx-btn--secondary snx-btn--sm" disabled={otpBusy || !phone.trim()} onClick={handleSendOtp}>
-                      {otpSent ? 'Gửi lại mã OTP' : 'Gửi mã OTP'}
+                    <button type="button" className="snx-btn snx-btn--secondary snx-btn--sm" disabled={otpBusy || otpCooldown > 0 || !!fieldErrors.phone} onClick={handleSendOtp}>
+                      {otpBusy ? 'Đang gửi...' : otpCooldown > 0 ? `Gửi lại sau ${otpCooldown}s` : otpSent ? 'Gửi lại mã OTP' : 'Gửi mã OTP'}
                     </button>
                     {otpSent && (
-                        <input className="snx-input" style={{ flex: '1 1 110px', minHeight: 32, height: 32 }} inputMode="numeric" maxLength={6} placeholder="Mã OTP" aria-label="Mã OTP" value={otpCode} aria-invalid={!!errors.otp} onChange={(e) => { setOtpCode(e.target.value.replace(/\D/g, '')); setErrors((prev) => ({ ...prev, otp: undefined })) }} />
+                        <input className="snx-input" style={{ flex: '1 1 110px', minHeight: 32, height: 32 }} inputMode="numeric" maxLength={6} placeholder="Mã OTP (6 số)" aria-label="Mã OTP" value={otpCode} aria-invalid={!!errors.otp} onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ''))} onBlur={() => touch('otp')} />
                     )}
                   </div>
                   {errors.otp && <p role="alert" className="mt-1 text-sm text-red-600">{errors.otp}</p>}
@@ -335,22 +389,23 @@ function Register() {
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
                       </svg>
                     </div>
-                    <input 
-                      className="w-full pl-10 pr-4 py-3 rounded-lg border border-gray-300 focus:border-[#4A7C59] focus:ring-2 focus:ring-[#4A7C59]/20 outline-none transition-all" 
+                    <input
+                      className={`w-full pl-10 pr-4 py-3 rounded-lg border ${borderClass('email')} focus:border-[#4A7C59] focus:ring-2 focus:ring-[#4A7C59]/20 outline-none transition-all`}
                       id="email"
                       name="email"
                       value={email}
-                      onChange={(event) => setEmail(event.target.value)}
+                      onChange={(event) => setEmail(event.target.value.replace(/\s/g, ''))}
+                      onBlur={() => touch('email')}
                       autoComplete="email"
                       maxLength={254}
                       aria-invalid={!!errors.email}
                       aria-describedby="email-error"
                       placeholder="email@example.com"
                       required 
-                      type="email" 
+                      type="email"
                     />
-                    {errors.email && <p id="email-error" role="alert" className="mt-1 text-sm text-red-600">{errors.email}</p>}
                   </div>
+                  {errors.email && <p id="email-error" role="alert" className="mt-1 text-sm text-red-600">{errors.email}</p>}
                 </div>
               </div>
 
@@ -365,7 +420,9 @@ function Register() {
                     name="registeredAddress"
                     type="text"
                     value={registeredAddress}
-                    onChange={(e) => setRegisteredAddress(e.target.value)}
+                    // Chặn ký tự đặc biệt: giữ chữ, số, khoảng trắng và , . / -
+                    onChange={(e) => setRegisteredAddress(e.target.value.replace(/[^\p{L}\p{M}\p{N}\s,./-]/gu, ''))}
+                    maxLength={255}
                     placeholder="Tên đường, phường, tỉnh..."
                     className="w-full px-4 py-3 rounded-lg border border-gray-300 focus:border-[#4A7C59] focus:ring-2 focus:ring-[#4A7C59]/20 outline-none transition-all text-sm"
                   />
@@ -399,8 +456,8 @@ function Register() {
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
                       </svg>
                     </div>
-                    <input 
-                      className="w-full pl-10 pr-10 py-3 rounded-lg border border-gray-300 focus:border-[#4A7C59] focus:ring-2 focus:ring-[#4A7C59]/20 outline-none transition-all" 
+                    <input
+                      className={`w-full pl-10 pr-10 py-3 rounded-lg border ${borderClass('password')} focus:border-[#4A7C59] focus:ring-2 focus:ring-[#4A7C59]/20 outline-none transition-all`}
                       id="password"
                       name="password"
                       autoComplete="new-password"
@@ -412,9 +469,9 @@ function Register() {
                       value={password}
                       maxLength={64}
                       onChange={(e) => setPassword(e.target.value)}
+                      onBlur={() => touch('password')}
                     />
-                    {errors.password && <p id="password-error" role="alert" className="mt-1 text-sm text-red-600">{errors.password}</p>}
-                    <button 
+                    <button
                       aria-label="Toggle password visibility" 
                       className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-[#4A7C59]" 
                       onClick={(e) => { e.preventDefault(); setPasswordVisible(!passwordVisible) }} 
@@ -429,6 +486,7 @@ function Register() {
                       </svg>
                     </button>
                   </div>
+                  {errors.password && <p id="password-error" role="alert" className="mt-1 text-sm text-red-600">{errors.password}</p>}
                   {/* Password Strength Indicator */}
                   {password.length > 0 && (
                     <div className="mt-2">
@@ -484,9 +542,9 @@ function Register() {
                       value={confirmPassword}
                       maxLength={64}
                       onChange={(e) => setConfirmPassword(e.target.value)}
+                      onBlur={() => touch('confirmPassword')}
                     />
-                    {errors.confirmPassword && <p id="confirmPassword-error" role="alert" className="mt-1 text-sm text-red-600">{errors.confirmPassword}</p>}
-                    <button 
+                    <button
                       aria-label="Toggle confirm password visibility" 
                       className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-[#4A7C59]" 
                       onClick={(e) => { e.preventDefault(); setConfirmPasswordVisible(!confirmPasswordVisible) }} 
@@ -501,16 +559,19 @@ function Register() {
                       </svg>
                     </button>
                   </div>
+                  {errors.confirmPassword && <p id="confirmPassword-error" role="alert" className="mt-1 text-sm text-red-600">{errors.confirmPassword}</p>}
                 </div>
               </div>
-              
+
               {/* Agreement Checkbox */}
               <div className="flex items-start gap-3 pt-2">
-                <input 
-                  className="w-4 h-4 mt-1 rounded border-gray-300 text-[#4A7C59] focus:ring-[#4A7C59] cursor-pointer" 
-                  id="terms" 
-                  name="terms" 
-                  type="checkbox" 
+                <input
+                  className="w-4 h-4 mt-1 rounded border-gray-300 text-[#4A7C59] focus:ring-[#4A7C59] cursor-pointer"
+                  id="terms"
+                  name="terms"
+                  type="checkbox"
+                  checked={termsAccepted}
+                  onChange={(e) => { setTermsAccepted(e.target.checked); touch('terms') }}
                   required
                 />
                 <label className="text-sm text-gray-600 leading-relaxed cursor-pointer" htmlFor="terms">
@@ -526,11 +587,14 @@ function Register() {
               {/* Primary Create Account Button */}
               <div className="pt-2">
                 <button 
-                  className="w-full py-4 px-6 rounded-xl font-bold text-base text-white bg-[#4A7C59] hover:bg-[#3D6549] transition-all duration-200 transform hover:-translate-y-0.5 active:translate-y-0 shadow-lg hover:shadow-xl" 
-                  type="submit" disabled={loading}
+                  className="w-full py-4 px-6 rounded-xl font-bold text-base text-white bg-[#4A7C59] hover:bg-[#3D6549] transition-all duration-200 transform hover:-translate-y-0.5 active:translate-y-0 shadow-lg hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-[#4A7C59] disabled:hover:translate-y-0 disabled:shadow-none"
+                  type="submit" disabled={loading || !canSubmit}
                 >
                   {loading ? 'Đang đăng ký...' : 'TẠO TÀI KHOẢN NGAY'}
                 </button>
+                {!canSubmit && !loading && (
+                  <p className="mt-2 text-xs text-center text-gray-500">Điền đủ và đúng các thông tin bắt buộc (*) và xác thực OTP để tạo tài khoản.</p>
+                )}
               </div>
             </form>
             

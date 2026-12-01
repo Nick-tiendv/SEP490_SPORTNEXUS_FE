@@ -934,10 +934,10 @@ export default function WalletEscrow() {
                             )}
 
                             <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#64748B]">
-                              {v.facilityName && (
+                              {(v.facilityId || v.facilityName) && (
                                 <span className="inline-flex items-center gap-1">
                                   <span className="material-symbols-outlined text-[13px] text-[#15803D]">stadium</span>
-                                  {v.facilityName}
+                                  {v.facilityId ? `Chỉ áp dụng tại ${v.facilityName || 'cơ sở đã cấp mã'}` : v.facilityName}
                                 </span>
                               )}
                               {v.bookingCode && (

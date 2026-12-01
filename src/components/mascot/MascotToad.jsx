@@ -22,7 +22,7 @@ const CrewShirt = ({ color, number }) => (
     <path d="M62 120 Q110 106 158 120 L164 178 Q110 192 56 178 Z" fill={color} />
     <path d="M62 120 Q110 106 158 120 L156 130 Q110 118 64 130 Z" fill="#fff" />
     <path d="M94 112 Q110 126 126 112" fill="none" stroke={color} strokeWidth="5" strokeLinecap="round" />
-    <text className="snx-m-number" x="110" y="162" textAnchor="middle" fontFamily="Arial, Helvetica, sans-serif" fontSize="30" fontWeight="800" fill="#fff">{number}</text>
+    <text className="snx-m-number" x="110" y="162" textAnchor="middle" fontFamily="Calibri, Carlito, Arial, sans-serif" fontSize="30" fontWeight="800" fill="#fff">{number}</text>
   </>
 )
 // Áo polo (cầu lông, tennis)
@@ -42,7 +42,7 @@ const TankKit = () => (
     <path d="M72 114 Q110 106 148 114 Q140 138 162 152 L164 178 Q110 192 56 178 L58 152 Q80 138 72 114 Z" fill={PINK} />
     <path d="M72 114 Q110 106 148 114 Q110 128 72 114 Z" fill="#fff" />
     <path d="M72 114 Q80 138 58 152 M148 114 Q140 138 162 152" fill="none" stroke="#fff" strokeWidth="4" />
-    <text className="snx-m-number" x="110" y="164" textAnchor="middle" fontFamily="Arial, Helvetica, sans-serif" fontSize="28" fontWeight="800" fill="#fff">23</text>
+    <text className="snx-m-number" x="110" y="164" textAnchor="middle" fontFamily="Calibri, Carlito, Arial, sans-serif" fontSize="28" fontWeight="800" fill="#fff">23</text>
     <path d="M54 176 Q110 192 166 176 L174 208 L116 206 L110 198 L104 206 L46 208 Z" fill={NAVY} stroke="#0f2238" strokeWidth="1.5" strokeLinejoin="round" />
     <path d="M110 188 L110 198" stroke="#0f2238" strokeWidth="2" />
     <path d="M56 182 L50 205 M164 182 L170 205" stroke={PINK} strokeWidth="4" strokeLinecap="round" />

@@ -47,15 +47,6 @@ import {
   updateNotificationSettings,
 } from '../../api/player/notificationApi.js'
 
-// Danh mục loại thông báo đồng bộ với GET/PUT /api/v1/notifications/settings (NotificationBell)
-const NOTIFICATION_TYPES_CATALOG = [
-  { code: 'BOOKING', label: 'Đặt sân & Lịch thi đấu', desc: 'Xác nhận đặt sân, đổi lịch và thông báo giờ chơi' },
-  { code: 'PAYMENT', label: 'Giao dịch ví & Nạp rút Escrow', desc: 'Biến động số dư, hoàn tiền cọc và thanh toán chia tiền' },
-  { code: 'CHECK_IN', label: 'Vé điện tử & Check-in QR', desc: 'Mã QR check-in, vé chia sẻ nhóm và cảnh báo giờ vào sân' },
-  { code: 'FEEDBACK', label: 'Đánh giá & Điểm Fair Play', desc: 'Lời khen bạn chơi, cập nhật uy tín và mời đánh giá sau trận' },
-  { code: 'COMMUNITY', label: 'Cộng đồng & Kèo LFG', desc: 'Lời mời ghép trận, bình luận bài viết và tương tác nhóm' },
-  { code: 'SYSTEM', label: 'Thông báo hệ thống & Bảo trì', desc: 'Cập nhật tính năng mới, bảo trì cụm sân và cảnh báo bảo mật' },
-]
 
 // Kiểm tra mật khẩu theo AccountRules của BE (6-64 ký tự, khác mật khẩu cũ, xác nhận khớp)
 const validateChangePasswordForm = (form) => {
@@ -245,7 +236,8 @@ export default function Profile() {
   // Lịch sử cộng / trừ điểm Fair Play của tôi (GET /api/v1/fair-play/me)
   const [fairPlayHistory, setFairPlayHistory] = useState([])
   const [showNotificationModal, setShowNotificationModal] = useState(false)
-  const [disabledNotifTypes, setDisabledNotifTypes] = useState([])
+  const [notifSettingTypes, setNotifSettingTypes] = useState([])
+  const [notifSettingsError, setNotifSettingsError] = useState('')
   const [loadingNotifSettings, setLoadingNotifSettings] = useState(false)
   const [savingNotifSettings, setSavingNotifSettings] = useState(false)
   const [showHelpModal, setShowHelpModal] = useState(false)
@@ -485,20 +477,12 @@ export default function Profile() {
   const handleOpenNotificationModal = async () => {
     setShowNotificationModal(true)
     setLoadingNotifSettings(true)
+    setNotifSettingsError('')
     try {
-      const data = await getNotificationSettings()
-      if (data && Array.isArray(data.disabledTypes)) {
-        setDisabledNotifTypes(data.disabledTypes)
-      } else {
-        const saved = localStorage.getItem('sportnexus_disabled_notif_types')
-        if (saved) setDisabledNotifTypes(JSON.parse(saved))
-      }
+      setNotifSettingTypes(await getNotificationSettings())
     } catch (err) {
-      console.warn('[Profile] getNotificationSettings error:', err)
-      try {
-        const saved = localStorage.getItem('sportnexus_disabled_notif_types')
-        if (saved) setDisabledNotifTypes(JSON.parse(saved))
-      } catch { /* bỏ qua */ }
+      setNotifSettingTypes([])
+      setNotifSettingsError(err?.message || 'Không tải được cài đặt thông báo.')
     } finally {
       setLoadingNotifSettings(false)
     }
@@ -508,8 +492,7 @@ export default function Profile() {
   const handleSaveNotificationSettings = async () => {
     setSavingNotifSettings(true)
     try {
-      await updateNotificationSettings({ disabledTypes: disabledNotifTypes })
-      localStorage.setItem('sportnexus_disabled_notif_types', JSON.stringify(disabledNotifTypes))
+      await updateNotificationSettings(notifSettingTypes)
       triggerToast('✅ Đã lưu cài đặt thông báo!')
       setShowNotificationModal(false)
     } catch (err) {
@@ -819,12 +802,11 @@ export default function Profile() {
       triggerToast('⚠️ Vui lòng nhập họ tên.')
       return
     }
-    // Họ tên, tên định danh (tên đăng nhập) và giới thiệu lưu lên backend (PUT /api/auth/me).
-    // SĐT đổi ở "Bảo mật tài khoản" (xác thực OTP), tổng số trận do hệ thống đếm, khu vực lấy từ khảo sát.
-    const username = (editForm.username || '').trim().replace(/^@/, '')
+    // Họ tên và giới thiệu lưu lên backend (PUT /api/auth/me). Tên đăng nhập (handle) bị khóa, không gửi.
+    // SĐT đổi ở "Bảo mật tài khoản" (xác thực OTP), khu vực lấy từ khảo sát.
     let saved
     try {
-      saved = await updateMyProfile({ fullName: editForm.name.trim(), avatarUrl: profile.avatarUrl ?? null, username: username || undefined, bio: editForm.bio ?? '' })
+      saved = await updateMyProfile({ fullName: editForm.name.trim(), avatarUrl: profile.avatarUrl ?? null, bio: editForm.bio ?? '' })
     } catch (error) {
       triggerToast(`⚠️ ${error?.message || 'Không cập nhật được hồ sơ.'}`)
       return
@@ -837,10 +819,7 @@ export default function Profile() {
     }))
     window.dispatchEvent(new CustomEvent('player-profile-updated', { detail: { name: saved?.fullName || editForm.name.trim() } }))
     setShowEditModal(false)
-    const usernameChanged = saved?.username && `@${saved.username}` !== profile.username
-    triggerToast(usernameChanged
-      ? `✅ Đã lưu hồ sơ. Từ nay đăng nhập bằng tên đăng nhập mới: ${saved.username}`
-      : '✅ Cập nhật thông tin hồ sơ người chơi thành công!')
+    triggerToast('✅ Cập nhật thông tin hồ sơ người chơi thành công!')
   }
 
   return (
@@ -2177,16 +2156,23 @@ export default function Profile() {
                 <input
                   type="text"
                   value={editForm.username}
-                  onChange={(e) => setEditForm({ ...editForm, username: e.target.value })}
+                  readOnly
+                  disabled
                   style={{
                     width: '100%',
                     padding: '10px 14px',
                     borderRadius: '12px',
-                    border: '1px solid #D1D5DB',
+                    border: '1px solid #E5E7EB',
                     fontSize: '14px',
                     outline: 'none',
+                    background: '#F9FAFB',
+                    color: '#4B5563',
+                    cursor: 'not-allowed',
                   }}
                 />
+                <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#6B7280' }}>
+                  Tên đăng nhập không thể thay đổi.
+                </p>
               </div>
 
               <div>
@@ -2208,28 +2194,6 @@ export default function Profile() {
                 </div>
                 <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#6B7280' }}>
                   Đổi số trong mục "Bảo mật tài khoản" (cần xác thực mã OTP gửi tới số mới).
-                </p>
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#374151', marginBottom: '6px' }}>
-                  Tổng số trận đã đấu
-                </label>
-                <div
-                  style={{
-                    width: '100%',
-                    padding: '10px 14px',
-                    borderRadius: '12px',
-                    border: '1px solid #E5E7EB',
-                    fontSize: '14px',
-                    background: '#F9FAFB',
-                    color: '#4B5563',
-                  }}
-                >
-                  {profile.matchesPlayed ?? 0}
-                </div>
-                <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#6B7280' }}>
-                  Hệ thống tự đếm theo số lần check-in (đặt sân, kèo, giải đấu).
                 </p>
               </div>
 
@@ -3240,11 +3204,14 @@ export default function Profile() {
                   Chọn các loại thông báo bạn muốn nhận qua hệ thống:
                 </p>
 
-                {NOTIFICATION_TYPES_CATALOG.map((item) => {
-                  const isEnabled = !disabledNotifTypes.includes(item.code)
+                {notifSettingsError && (
+                  <p role="alert" style={{ margin: 0, fontSize: '13px', color: '#B91C1C' }}>{notifSettingsError}</p>
+                )}
+                {notifSettingTypes.map((item) => {
+                  const isEnabled = item.enabled
                   return (
                     <label
-                      key={item.code}
+                      key={item.type}
                       style={{
                         display: 'flex',
                         alignItems: 'flex-start',
@@ -3254,35 +3221,35 @@ export default function Profile() {
                         border: '1px solid',
                         borderColor: isEnabled ? '#BBF7D0' : '#E5E7EB',
                         background: isEnabled ? '#F0FDF4' : '#F9FAFB',
-                        cursor: 'pointer',
+                        cursor: item.mandatory ? 'not-allowed' : 'pointer',
                         transition: 'all 0.2s',
                       }}
                     >
                       <input
                         type="checkbox"
                         checked={isEnabled}
+                        disabled={item.mandatory}
                         onChange={(e) => {
-                          if (e.target.checked) {
-                            setDisabledNotifTypes(disabledNotifTypes.filter((t) => t !== item.code))
-                          } else {
-                            setDisabledNotifTypes([...disabledNotifTypes, item.code])
-                          }
+                          const enabled = e.target.checked
+                          setNotifSettingTypes((list) => list.map((t) => (t.type === item.type ? { ...t, enabled } : t)))
                         }}
                         style={{
                           marginTop: '3px',
                           width: '18px',
                           height: '18px',
                           accentColor: '#15803D',
-                          cursor: 'pointer',
+                          cursor: item.mandatory ? 'not-allowed' : 'pointer',
                         }}
                       />
                       <div style={{ flex: 1 }}>
                         <div style={{ fontSize: '13.5px', fontWeight: 700, color: isEnabled ? '#1C3524' : '#9CA3AF' }}>
                           {item.label}
                         </div>
-                        <div style={{ fontSize: '12px', color: '#6B7280', marginTop: '2px', lineHeight: 1.4 }}>
-                          {item.desc}
-                        </div>
+                        {item.mandatory && (
+                          <div style={{ fontSize: '12px', color: '#6B7280', marginTop: '2px', lineHeight: 1.4 }}>
+                            Bắt buộc, không tắt được
+                          </div>
+                        )}
                       </div>
                     </label>
                   )
@@ -3307,17 +3274,17 @@ export default function Profile() {
                   </button>
                   <button
                     type="button"
-                    disabled={savingNotifSettings}
+                    disabled={savingNotifSettings || notifSettingTypes.length === 0}
                     onClick={handleSaveNotificationSettings}
                     style={{
                       padding: '9px 20px',
                       borderRadius: '10px',
                       border: 'none',
-                      background: savingNotifSettings ? '#9CA3AF' : '#15803D',
+                      background: savingNotifSettings || notifSettingTypes.length === 0 ? '#9CA3AF' : '#15803D',
                       color: '#FFFFFF',
                       fontWeight: 700,
                       fontSize: '13px',
-                      cursor: savingNotifSettings ? 'not-allowed' : 'pointer',
+                      cursor: savingNotifSettings || notifSettingTypes.length === 0 ? 'not-allowed' : 'pointer',
                       display: 'flex',
                       alignItems: 'center',
                       gap: '6px',
@@ -3527,22 +3494,14 @@ export default function Profile() {
                       background: '#FFFFFF',
                     }}
                   >
-                    <option value="">-- Chọn lý do phản ánh --</option>
-                    {reportReasons.length > 0 ? (
-                      reportReasons.map((r) => (
-                        <option key={r.code || r.id} value={r.code || r.id}>
-                          {r.title || r.name || r.label || r.code}
-                        </option>
-                      ))
-                    ) : (
-                      <>
-                        <option value="SERVICE_QUALITY">Chất lượng dịch vụ sân (Mặt sân xấu, ánh sáng yếu)</option>
-                        <option value="UNAUTHORIZED_CANCEL">Chủ sân hủy lịch đột ngột / Trùng giờ</option>
-                        <option value="UNSPORTSMANLIKE">Người chơi cùng sân có hành vi thiếu chuẩn mực</option>
-                        <option value="PAYMENT_ISSUE">Sự cố thanh toán cọc / Hoàn tiền ví Escrow</option>
-                        <option value="OTHER">Lý do khác</option>
-                      </>
-                    )}
+                    <option value="">
+                      {reportReasons.length > 0 ? '-- Chọn lý do phản ánh --' : 'Không tải được danh sách lý do, vui lòng thử lại sau'}
+                    </option>
+                    {reportReasons.map((r) => (
+                      <option key={r.code || r.id} value={r.code || r.id}>
+                        {r.title || r.name || r.label || r.code}
+                      </option>
+                    ))}
                   </select>
                 </div>
 

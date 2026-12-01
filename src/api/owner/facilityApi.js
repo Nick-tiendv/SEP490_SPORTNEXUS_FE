@@ -6,10 +6,13 @@ export const getMyFacilities = async () => (await getList('/api/v1/facilities/my
 export const getFacility = async id => withLegacyAddress(await get(`/api/v1/facilities/${path(id)}`))
 // CreateFacilityRequest: name, streetAddress, provinceCode, wardCode, latitude, longitude, description, phone, openTime, closeTime, amenityIds, imageUrls.
 export const createFacility = payload => post('/api/v1/facilities', payload)
-// Mã tỉnh / phường theo tên đã chọn trong form: GET /api/v1/master-data/provinces và /provinces/{code}/wards
+// Danh mục tỉnh / phường: GET /api/v1/master-data/provinces và /provinces/{code}/wards → [{ code, name }]
+export const getProvinces = async () => (await getList('/api/v1/master-data/provinces')).items
+export const getWards = async provinceCode => (await getList(`/api/v1/master-data/provinces/${path(provinceCode)}/wards`)).items
+// Mã tỉnh / phường theo tên đã chọn trong form
 export async function resolveAreaCodes(provinceName, wardName) {
-  const province = (await getList('/api/v1/master-data/provinces')).items.find(p => p.name === provinceName)
-  const ward = province && (await getList(`/api/v1/master-data/provinces/${path(province.code)}/wards`)).items.find(w => w.name === wardName)
+  const province = (await getProvinces()).find(p => p.name === provinceName)
+  const ward = province && (await getWards(province.code)).find(w => w.name === wardName)
   if (!ward) throw new Error('Không tìm thấy mã tỉnh / phường đã chọn, vui lòng chọn lại.')
   return { provinceCode: province.code, wardCode: ward.code }
 }

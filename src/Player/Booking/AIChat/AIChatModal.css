@@ -40,7 +40,7 @@
               max-width 0.3s ease,
               max-height 0.3s ease,
               box-shadow 0.25s ease;
-  font-family: 'Inter', sans-serif;
+  font-family: var(--snx-font-sans);
   z-index: 1001;
 }
 

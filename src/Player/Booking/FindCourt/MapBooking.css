@@ -16,7 +16,7 @@
   --mb-amber: #a86b00;
   --mb-av-bg: #f1faf0;
   --mb-av-line: #9fd89a;
-  font-family: 'Inter', sans-serif;
+  font-family: var(--snx-font-sans);
   color: var(--mb-ink);
   padding: 24px 28px 48px;
   max-width: 1200px;
@@ -1546,6 +1546,16 @@
   pointer-events: none;
   user-select: none;
 }
+/* Ca đang có người giữ chỗ để thanh toán: xám mờ (vẫn nhận hover để hiện tooltip) */
+.mb-slot--booked.mb-slot--locking {
+  background: #f3f4f6;
+  border-color: #d1d5db;
+  opacity: 0.6;
+  pointer-events: auto;
+}
+.mb-slot--locking .mb-slot-time,
+.mb-slot--locking .mb-slot-lock,
+.mb-slot--locking .mb-slot-note { color: #6b7280 !important; }
 .mb-slot--booked .mb-slot-time {
   font-size: 11.5px !important;
   font-weight: 700;
