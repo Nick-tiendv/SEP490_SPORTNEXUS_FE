@@ -1,5 +1,5 @@
 // SplitPayment.jsx — Xác Nhận Đặt Sân, Thanh Toán Ví / PayOS VietQR & Xuất Vé QR Check-In Cố Định
-import { useEffect, useEffectEvent, useMemo, useState } from 'react'
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { uid, nowMs } from '../../../utils/ids.js'
 import { vnClock } from '../../../utils/vnTime.js'
 import { confirmDialog } from '../../../components/common/confirm.js'
@@ -18,8 +18,11 @@ import {
   cancelBooking,
   getBookingById,
   saveBookingSessionWindow,
+  holdBookingSlots,
+  releaseBookingHold,
 } from '../../../api/player/bookingApi.js'
 import { cancelLfg, describeLfgCancelResult } from '../../../api/player/lfgApi.js'
+import { LFG_POLICY, lfgRefundTier } from '../../LFG/lfgPolicy.js'
 import {
   getWallet,
   getWalletVouchers,
@@ -290,8 +293,19 @@ function SplitPayment() {
       .catch((err) => { if (!cancelled) setVoucherList({ loaded: true, items: [], error: err?.message || 'Không tải được voucher.' }) })
     return () => { cancelled = true }
   }, [])
-  // Gói định kỳ (≥ 4 đơn) không dùng được voucher: không tính giảm dự kiến
-  const selectedVoucher = isPackage ? null : voucherList.items.find((v) => v.id === selectedVoucherId) || null
+  // Voucher chỉ dùng khi đặt đúng 1 ca lẻ: nhiều ca (kể cả liền nhau), đặt định kỳ / gói thì không dùng được (BE trả 400).
+  // Chia tiền cũng không dùng được (xử lý ở chỗ chọn chế độ thanh toán).
+  const bookingSlotCount = resolvedSlotIds.length || (Array.isArray(state.courtSlotIds) ? state.courtSlotIds.length : 0) || Number(state.numberOfSlots) || 1
+  const voucherBlockedReason = isPackage || state.recurring
+    ? 'Voucher không áp dụng cho đặt định kỳ / gói (chỉ dùng khi đặt 1 ca lẻ).'
+    : bookingSlotCount > 1
+    ? 'Voucher chỉ áp dụng khi đặt 1 ca lẻ.'
+    : ''
+  // facilityId của voucher: chỉ dùng tại cơ sở đó; null: mọi cơ sở
+  const voucherFitsFacility = (v) => !v.facilityId || String(v.facilityId) === String(state.facilityId || '')
+  const selectedVoucher = voucherBlockedReason
+    ? null
+    : voucherList.items.find((v) => v.id === selectedVoucherId && voucherFitsFacility(v)) || null
   const voucherDiscount = selectedVoucher ? Math.round((packageAmount * Number(selectedVoucher.discountPercent)) / 100) : 0
   const orderAmount = Math.max(0, packageAmount - voucherDiscount)
   const recurring = state.recurring || null
@@ -330,7 +344,6 @@ function SplitPayment() {
   const [paymentMode, setPaymentMode] = useState('full') // 'full' | 'split'
   const [paymentChannel, setPaymentChannel] = useState('escrow') // 'escrow' | 'bank'
   const [note, setNote] = useState('')
-  const [countdown, setCountdown] = useState(581) // 09:41
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [bookingResult, setBookingResult] = useState(null)
   const [qrTicketData, setQrTicketData] = useState(null)
@@ -422,15 +435,6 @@ function SplitPayment() {
   const [customReasonText, setCustomReasonText] = useState('')
   const [isCanceling, setIsCanceling] = useState(false)
   const [cancelError, setCancelError] = useState(null)
-
-  // Countdown timer for booking hold (Step: confirm)
-  useEffect(() => {
-    if (step !== 'confirm') return
-    const timer = setInterval(() => {
-      setCountdown((prev) => (prev > 0 ? prev - 1 : 0))
-    }, 1000)
-    return () => clearInterval(timer)
-  }, [step])
 
   // Lắng nghe cập nhật số dư ví & số dư đóng băng
   useEffect(() => {
@@ -791,7 +795,7 @@ function SplitPayment() {
       // Số tiền hoàn lấy từ kết quả BE (BE áp dụng quy định 48h), không tự đoán ở FE
       const isLfg = Boolean(state.isLfg || state.cardId)
       let refundAmount = 0
-      let lfgSummary = '' // hủy kèo: số tiền hoàn / bồi thường / điểm Fair Play do BE tính
+      let lfgSummary = '' // hủy kèo: số tiền hoàn / mã giảm giá / điểm Fair Play do BE tính
       if (isLfg && state.cardId) {
         const result = await cancelLfg(state.cardId, { reason: finalReason })
         refundAmount = Number(result?.hostRefund) || 0
@@ -968,6 +972,97 @@ function SplitPayment() {
       isRecurring: isPackage,
     }
   }
+
+  // ===== Giữ chỗ tạm (POST /api/v1/bookings/hold, ~5 phút) =====
+  // Giữ sau khi đã kiểm tra ca còn trống; 409 → quay lại chọn ca. Rời trang (quay lại, đóng tab, đổi route) → DELETE /hold.
+  // hold = { until: mốc hết hạn (ms) } khi đang giữ; 'pending' khi đang gửi yêu cầu.
+  const [hold, setHold] = useState(null)
+  const [holdClock, setHoldClock] = useState(() => nowMs())
+  const holdKeyRef = useRef('') // body đã giữ, tránh gửi lặp
+  const holdActiveRef = useRef(false) // đang giữ và chưa tạo đơn → cần nhả khi rời trang
+  const slotsResolved = resolvedSlotIds.length > 0 || !findSubCourtId(state)
+
+  const leaveToSlotPicker = useEffectEvent(() => {
+    if (location.key !== 'default') navigate(-1)
+    else navigate('/court-finder')
+  })
+
+  const requestHold = useEffectEvent(async () => {
+    const payload = buildBookingPayload()
+    if (!payload) return
+    const body = { courtSlotId: payload.courtSlotId, numberOfSlots: payload.numberOfSlots, courtSlotIds: payload.courtSlotIds }
+    const key = JSON.stringify(body)
+    if (holdKeyRef.current === key) return
+    holdKeyRef.current = key
+    setHold('pending')
+    try {
+      const data = await holdBookingSlots(body)
+      const until = parseVnTime(data?.heldUntil)
+      holdActiveRef.current = true
+      setHoldClock(nowMs())
+      setHold({ until: Number.isFinite(until) ? until : nowMs() + (Number(data?.holdSeconds) || 300) * 1000 })
+    } catch (err) {
+      setHold(null)
+      if (err?.status === 409) {
+        toast.error('Ca đã có người giữ hoặc đặt. Vui lòng chọn ca khác.')
+        leaveToSlotPicker()
+        return
+      }
+      toast.warning(err?.message || 'Không giữ được chỗ tạm cho ca này.')
+    }
+  })
+
+  useEffect(() => {
+    if (step === 'confirm' && slotsResolved && !slotError) Promise.resolve().then(() => requestHold())
+  }, [step, slotsResolved, slotError])
+
+  const handleHoldExpired = useEffectEvent(() => {
+    if (!holdActiveRef.current) return
+    holdActiveRef.current = false
+    holdKeyRef.current = ''
+    setHold(null)
+    if (isSubmitting) return
+    if (step === 'confirm') {
+      toast.error('Hết thời gian giữ chỗ. Vui lòng chọn lại ca.')
+      leaveToSlotPicker()
+    } else {
+      toast.warning('Hết thời gian giữ chỗ: ca có thể bị người khác đặt trước khi bạn thanh toán xong.')
+    }
+  })
+
+  useEffect(() => {
+    if (!hold || hold === 'pending') return undefined
+    const timer = setInterval(() => {
+      const t = nowMs()
+      setHoldClock(t)
+      if (t >= hold.until) {
+        clearInterval(timer)
+        handleHoldExpired()
+      }
+    }, 1000)
+    return () => clearInterval(timer)
+  }, [hold])
+
+  // Đã tạo đơn: chỗ giữ được BE chuyển thành đơn, không nhả nữa
+  useEffect(() => {
+    if (bookingResult) holdActiveRef.current = false
+  }, [bookingResult])
+
+  // Nhả chỗ khi rời trang: đóng tab / tải lại (pagehide) hoặc chuyển route (unmount)
+  useEffect(() => {
+    const onPageHide = () => {
+      if (holdActiveRef.current) releaseBookingHold({ keepalive: true })
+    }
+    window.addEventListener('pagehide', onPageHide)
+    return () => {
+      window.removeEventListener('pagehide', onPageHide)
+      if (holdActiveRef.current) releaseBookingHold({ keepalive: true })
+      holdActiveRef.current = false
+      holdKeyRef.current = ''
+    }
+  }, [])
+
+  const holdSecondsLeft = hold && hold !== 'pending' ? Math.max(0, Math.ceil((hold.until - holdClock) / 1000)) : 0
 
   // Trích xuất chuỗi mã vé QR an toàn từ phản hồi GET /api/v1/bookings/{id}/qr-ticket
   const extractQrToken = (ticketRes) => {
@@ -1512,20 +1607,22 @@ Xem vé QR: ${window.location.origin}/qr-pass`
                 : 'Xác Nhận Đặt Sân'}
             </h1>
 
-            {step === 'confirm' && (
+            {(step === 'confirm' || step === 'bank_qr') && hold && (
               <div className="sp-lock-bar sp-lock-bar--highlight">
                 <div className="sp-lock-timer">
                   <div className="sp-timer-icon-wrap">
                     <span className="material-symbols-outlined sp-timer-icon">schedule</span>
                   </div>
                   <div className="sp-lock-info">
-                    <span className="sp-lock-label">SÂN ĐÃ TẠM KHÓA GIỮ CHỖ</span>
-                    <span className="sp-lock-subtext">Hệ thống đang giữ chỗ độc quyền cho bạn</span>
+                    <span className="sp-lock-label">{hold === 'pending' ? 'ĐANG GIỮ CHỖ…' : 'SÂN ĐÃ TẠM KHÓA GIỮ CHỖ'}</span>
+                    <span className="sp-lock-subtext">Hoàn tất thanh toán trước khi hết giờ, quá hạn ca sẽ được nhả cho người khác</span>
                   </div>
-                  <div className="sp-timer-digits-badge">
-                    <span className="sp-timer-pulse-dot" />
-                    <span className="sp-timer-digits">{formatTimer(countdown)}</span>
-                  </div>
+                  {hold !== 'pending' && (
+                    <div className="sp-timer-digits-badge">
+                      <span className="sp-timer-pulse-dot" />
+                      <span className="sp-timer-digits">{formatTimer(holdSecondsLeft)}</span>
+                    </div>
+                  )}
                 </div>
                 <div className="sp-lock-guarantee">
                   <span className="material-symbols-outlined">verified_user</span>
@@ -2030,8 +2127,8 @@ Xem vé QR: ${window.location.origin}/qr-pass`
                   <p className="sp-voucher-hint">Bạn chưa có voucher nào dùng được.</p>
                 ) : paymentMode === 'split' ? (
                   <p className="sp-voucher-hint">Voucher không áp dụng cho đơn chia tiền.</p>
-                ) : isPackage ? (
-                  <p className="sp-voucher-hint">Voucher không áp dụng cho gói định kỳ (chỉ dùng cho 1 đơn sân).</p>
+                ) : voucherBlockedReason ? (
+                  <p className="sp-voucher-hint">{voucherBlockedReason}</p>
                 ) : (
                   <>
                     <select
@@ -2042,8 +2139,10 @@ Xem vé QR: ${window.location.origin}/qr-pass`
                     >
                       <option value="">Không dùng voucher</option>
                       {voucherList.items.map((v) => (
-                        <option key={v.id} value={v.id}>
+                        // Mã chỉ dùng tại cơ sở khác: hiện mờ, không chọn được
+                        <option key={v.id} value={v.id} disabled={!voucherFitsFacility(v)}>
                           Giảm {v.discountPercent}%{v.expiresAt ? ` · HSD ${new Date(v.expiresAt).toLocaleDateString('vi-VN')}` : ''}
+                          {v.facilityId ? ` · Chỉ áp dụng tại ${v.facilityName || 'cơ sở khác'}` : ''}
                         </option>
                       ))}
                     </select>
@@ -2990,9 +3089,7 @@ Xem vé QR: ${window.location.origin}/qr-pass`
             {(state.isLfg || state.cardId) && (
               <div style={{ padding: '10px 14px', background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: 10, fontSize: 12, color: '#1e40af', lineHeight: 1.5 }}>
                 ℹ️ <strong>Đơn gắn kèm kèo ghép LFG:</strong> hủy đơn sẽ hủy luôn kèo ghép.
-                {getHoursUntilMatch() >= 48
-                  ? <> Còn từ 48 giờ trở lên trước giờ chơi: mọi người được hoàn 100% Điểm, bạn bị trừ <strong>10 điểm Fair Play</strong>.</>
-                  : <> Còn dưới 48 giờ trước giờ chơi: người tham gia được hoàn 100%; bạn bị trừ <strong>50% tiền sân</strong> (chia đều bồi thường cho người tham gia) và <strong>20 điểm Fair Play</strong>. Nếu chưa có ai vào kèo, bạn được hoàn đủ tiền sân nhưng vẫn bị trừ 20 điểm.</>}
+                {` Người tham gia được hoàn 100% và nhận mã giảm ${LFG_POLICY.hostCancelVoucherPercent}%; tiền sân của bạn hoàn ${lfgRefundTier(getHoursUntilMatch())?.percent ?? 0}% (từ 7 ngày 100%, từ 3 ngày 80%, từ 48 giờ 50%, dưới 48 giờ 0%) và bạn bị trừ ${LFG_POLICY.hostCancelFairPlay} điểm Fair Play.`}
               </div>
             )}
 

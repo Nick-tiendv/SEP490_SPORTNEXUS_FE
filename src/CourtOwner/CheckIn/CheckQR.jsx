@@ -47,7 +47,7 @@ function PreviewCard({ preview }) {
         ...(type === 'LFG' ? [['Bên', t.side], ['Tiền giữ', t.amountHeld != null ? `${new Intl.NumberFormat('vi-VN').format(Number(t.amountHeld) || 0)} Điểm` : null]] : []),
         ...(type === 'BOOKING' && t.isHost != null ? [['Vai trò', t.isHost ? 'Người đặt' : 'Người cùng chơi']] : []),
       ]
-  ).filter(([, value]) => value)
+  ).concat(t.isCheckedIn != null ? [['Trạng thái', t.isCheckedIn ? 'Đã check-in' : 'Chưa check-in']] : []).filter(([, value]) => value)
   return (
     <div style={{ marginBottom: '16px' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '14px', marginBottom: '12px' }}>
@@ -230,9 +230,8 @@ export default function CheckQR() {
       refreshWallet().catch(() => {})
       reloadToday()
     } catch (error) {
-      // Mã động đổi mỗi 30 giây: hết hạn giữa 2 bước thì nhắc người chơi mở lại vé
-      const expired = /hết hạn|expired/i.test(error.message || '')
-      const message = expired ? `${error.message} Nhờ người chơi mở lại vé QR rồi quét lại.` : error.message
+      // 400: hiện message BE (mã không hợp lệ, vé đã điểm danh...); 403: mã của cơ sở khác
+      const message = error.message
       const entry = { ok: false, code, message, data: null, time: nowClock() }
       setResult(entry)
       setSessionLogs((prev) => [entry, ...prev].slice(0, 20))
@@ -467,7 +466,7 @@ export default function CheckQR() {
               <input
                 ref={inputRef}
                 type="text"
-                placeholder="Mã QR trên vé của người chơi..."
+                placeholder="Mã trên vé: BK-… / LFG-… / TN-…"
                 value={manualCode}
                 onChange={(e) => setManualCode(e.target.value)}
                 style={{

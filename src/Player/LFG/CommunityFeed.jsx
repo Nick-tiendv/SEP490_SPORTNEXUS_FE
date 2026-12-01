@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useEffectEvent } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import { confirmDialog } from '../../components/common/confirm.js'
 import { toast } from 'sonner'
@@ -29,18 +29,48 @@ import { RecommendedLfgSection } from './RecommendedLfg.jsx'
 import LfgDetailModal from './LfgDetailModal.jsx'
 import LfgReasonPicker from './LfgReasonPicker.jsx'
 import { finalReason } from './lfgReason.js'
-import { LFG_POLICY } from './lfgPolicy.js'
+import { LFG_POLICY, lfgRefundTier } from './lfgPolicy.js'
+import { parseVnTime } from '../Booking/splitBooking.js'
 
 const TEAM_ONLY_CLAIM_TEXT = 'Kèo đội (Team vs Team): chỉ đội trưởng của một đội mới nhận được kèo này.'
 // Số liệu chính sách chỉ để hiển thị chữ (xem lfgPolicy.js)
-const { lockHours: LOCK_H, earlyHostFairPlay: EARLY_FP, lateHostPenaltyPercent: LATE_PCT, lateHostFairPlay: LATE_FP, leaveBlockHours: LEAVE_BLOCK_H, checkInGraceMinutes: GRACE_MIN, noShowFairPlay: NO_SHOW_FP } = LFG_POLICY
+const { lockHours: LOCK_H, refundTiers: REFUND_TIERS, lateLeaveFairPlay: LATE_LEAVE_FP, hostCancelFairPlay: HOST_CANCEL_FP, hostCancelVoucherPercent: HOST_VOUCHER_PCT, leaveBlockHours: LEAVE_BLOCK_H, checkInGraceMinutes: GRACE_MIN, noShowFairPlay: NO_SHOW_FP } = LFG_POLICY
+
+// Bảng tỉ lệ hoàn theo thời gian còn lại tới giờ chơi; tô đậm bậc đang áp dụng (hoursLeft)
+function RefundTierTable({ hoursLeft, lateNote }) {
+  const current = lfgRefundTier(hoursLeft)
+  return (
+    <table className="w-full text-xs border-collapse">
+      <thead>
+        <tr className="text-left text-gray-500">
+          <th className="py-1 pr-2 font-semibold">Thời gian còn lại</th>
+          <th className="py-1 pr-2 font-semibold">Hoàn tiền</th>
+          <th className="py-1 font-semibold">Ghi chú</th>
+        </tr>
+      </thead>
+      <tbody>
+        {REFUND_TIERS.map((tier) => {
+          const active = current === tier
+          return (
+            <tr key={tier.label} className={`border-t border-gray-100 ${active ? 'bg-amber-100 font-bold text-amber-900' : 'text-gray-700'}`}>
+              <td className="py-1 pr-2">{tier.label}{active ? ' (hiện tại)' : ''}</td>
+              <td className="py-1 pr-2">{tier.percent}%</td>
+              <td className="py-1">{tier.percent === 0 ? lateNote : ''}</td>
+            </tr>
+          )
+        })}
+      </tbody>
+    </table>
+  )
+}
 
 import { eloText, fairPlayScoreOf, usePlayerStanding } from '../../hooks/usePlayerStanding.js'
 import { useSport } from '../Context/sportContext.js'
 import { getWallet } from '../../api/player/walletApi.js'
 import { handleInsufficientBalance } from '../Wallet/insufficientBalance.js'
 import { initialsOf, useCurrentUser } from '../../hooks/useCurrentUser.js'
-import { getBookingQrTicket } from '../../api/player/bookingApi.js'
+import { getBookingById, getBookingQrTicket } from '../../api/player/bookingApi.js'
+import { LIVE_REFRESH_EVENT } from '../../hooks/useLiveRefresh.js'
 import { vnClock } from '../../utils/vnTime.js'
 import { getFacilities, transformFacilityToCourt } from '../../api/player/facilityApi.js'
 import { getMySports, getSportCategories } from '../../api/player/profileApi.js'
@@ -316,8 +346,10 @@ function CommunityFeed() {
   const [customCancelReason, setCustomCancelReason] = useState('')
   const [actionLoadingId, setActionLoadingId] = useState(null)
 
-  // Mốc T − 48 giờ (QĐ-D): dưới 48h trước giờ chơi (isLocked = true), hủy đơn phương qua POST /lfgs/{id}/cancel sẽ bị phạt 50% tiền sân bồi thường và -20 điểm FairPlay.
+  // Mốc T − 48 giờ: dưới 48h trước giờ chơi (isLocked = true) chủ kèo hủy thì tiền sân hoàn 0%, người rời kèo không được hoàn.
   const [nowMs, setNowMs] = useState(() => Date.now())
+  // Số giờ còn lại tới giờ chơi (để chọn bậc hoàn trong bảng chính sách); không rõ giờ chơi thì NaN
+  const hoursLeftOf = (card) => (card?.startTime ? (parseVnTime(card.startTime) - nowMs) / 3600000 : NaN)
   useEffect(() => {
     const timer = setInterval(() => setNowMs(Date.now()), 15000)
     return () => clearInterval(timer)
@@ -585,7 +617,6 @@ function CommunityFeed() {
         isLocked: typeof detail?.isLocked === 'boolean' ? detail.isLocked : card?.isLocked,
         hostCancelUntil: detail?.hostCancelUntil ?? card?.hostCancelUntil,
         bookingTotalAmount: detail?.bookingTotalAmount ?? card?.bookingTotalAmount,
-        compensationTotal: detail?.compensationTotal ?? card?.compensationTotal,
         acceptedCount: detail?.acceptedCount,
         pendingCount: detail?.pendingCount,
         participants: (detail?.participants || []).map((p) => ({
@@ -889,30 +920,11 @@ function CommunityFeed() {
     }
   }
 
-  // Chủ kèo: Mở modal hủy kèo - 2.6 Bước 5 (không còn bỏ phiếu; nếu isLocked = true thì hiện cảnh báo phạt dưới 48h)
+  // Chủ kèo: Mở modal hủy kèo - 2.6 Bước 5 (không còn bỏ phiếu; hộp xác nhận hiện bảng hoàn tiền sân theo thời gian còn lại)
   const handleOpenCancelModal = (card) => {
-    const isLocked = isCardLocked(card)
-    setCancelMatchModal({ ...card, isLocked })
+    setCancelMatchModal(card)
     setSelectedCancelReason('')
     setCustomCancelReason('')
-    if (card?.id && card?.compensationTotal == null) {
-      getLfgById(card.id)
-        .then((detail) => {
-          if (!detail) return
-          setCancelMatchModal((prev) =>
-            prev && String(prev.id) === String(card.id)
-              ? {
-                  ...prev,
-                  isLocked: typeof detail.isLocked === 'boolean' ? detail.isLocked : prev.isLocked,
-                  hostCancelUntil: detail.hostCancelUntil ?? prev.hostCancelUntil,
-                  bookingTotalAmount: detail.bookingTotalAmount ?? prev.bookingTotalAmount,
-                  compensationTotal: detail.compensationTotal ?? prev.compensationTotal,
-                }
-              : prev
-          )
-        })
-        .catch(() => {})
-    }
   }
 
   // Chủ kèo: Xác nhận hủy kèo - 2.6 Bước 5 (POST /api/v1/lfgs/{cardId}/cancel)
@@ -927,35 +939,12 @@ function CommunityFeed() {
     setActionLoadingId(cancelMatchModal.id)
     try {
       const res = await cancelLfg(cancelMatchModal.id, { reason })
-      const isLockedCancel =
-        typeof res?.isLocked === 'boolean' ? res.isLocked : Boolean(cancelMatchModal.isLocked)
-      const compValue = res?.compensationTotal ?? cancelMatchModal.compensationTotal
-      const compFormatted =
-        compValue != null && compValue !== '' && Number.isFinite(Number(compValue))
-          ? new Intl.NumberFormat('vi-VN').format(Number(compValue))
-          : null
-
-      if (isLockedCancel) {
-        const extraSummary = describeLfgCancelResult(res)
-        setToastMessage({
-          title: `Đã Hủy Kèo Sát Giờ (< ${LOCK_H}h)`,
-          desc: compFormatted != null
-            ? `Hủy kèo sát giờ: Bạn bị trừ ${compFormatted} Điểm (${LATE_PCT}% tiền sân) bồi thường và -${LATE_FP} điểm FairPlay.`
-            : extraSummary
-              ? `Hủy kèo sát giờ: Bạn bị trừ ${LATE_PCT}% tiền sân bồi thường và -${LATE_FP} điểm FairPlay. ${extraSummary}`
-              : `Hủy kèo sát giờ: Bạn bị trừ ${LATE_PCT}% tiền sân bồi thường và -${LATE_FP} điểm FairPlay.`,
-          type: 'error',
-        })
-      } else {
-        const summary = describeLfgCancelResult(res)
-        setToastMessage({
-          title: 'Hủy Kèo Ghép Thành Công',
-          desc: summary
-            ? `Đã hủy kèo. ${summary}`
-            : 'Đã hủy kèo. Hoàn 100% Điểm cho người tham gia; tiền sân của chủ kèo hoàn theo chính sách hủy đặt sân.',
-          type: 'success',
-        })
-      }
+      // data mới: refundPercent, policyTier, vouchersIssued, hostRefund, fairPlayPenalty, refundedParticipants, totalRefundedToParticipants
+      setToastMessage({
+        title: 'Hủy Kèo Ghép Thành Công',
+        desc: `Đã hủy kèo. ${describeLfgCancelResult(res)}`,
+        type: Number(res?.refundPercent) === 0 ? 'error' : 'success',
+      })
       setCancelMatchModal(null)
       getWallet().then((w) => setWalletBalance(w.balance)).catch(() => {})
       window.dispatchEvent(new Event('escrow_balance_updated'))
@@ -997,12 +986,16 @@ function CommunityFeed() {
 
     setActionLoadingId(leaveMatchModal.id)
     try {
-      await leaveLfg(leaveMatchModal.id, { reason: finalReason(leaveReasonPick, leaveReason) || undefined })
+      const res = await leaveLfg(leaveMatchModal.id, { reason: finalReason(leaveReasonPick, leaveReason) || undefined })
+      // Câu thông báo của BE đã có số tiền và tỉ lệ được hoàn
       setToastMessage({
         title: 'Rời Kèo Thành Công',
-        desc: 'Đã rời kèo (hoàn 100% tiền) hoặc rút yêu cầu đang chờ.',
+        desc: res?.message || 'Đã rời kèo hoặc rút yêu cầu đang chờ.',
         type: 'success',
       })
+      getWallet().then((w) => setWalletBalance(w.balance)).catch(() => {})
+      window.dispatchEvent(new Event('escrow_balance_updated'))
+      window.dispatchEvent(new Event('player-ratings-updated'))
       setLeaveMatchModal(null)
       loadJoinedCards()
       setLfgReload((value) => value + 1) // mở lại 1 suất trên sàn
@@ -1017,6 +1010,18 @@ function CommunityFeed() {
     }
   }
 
+  // Vé đang mở mà có thông báo mới (vd "Bạn đã được check-in…"): tải lại vé để cập nhật trạng thái
+  const reloadOpenTicket = useEffectEvent(() => {
+    if (qrTicketModal?.reopen && !qrTicketModal.isCheckedIn && !qrTicketModal.isCancelled) qrTicketModal.reopen()
+  })
+  const ticketOpen = Boolean(qrTicketModal)
+  useEffect(() => {
+    if (!ticketOpen) return undefined
+    const onRefresh = () => reloadOpenTicket()
+    window.addEventListener(LIVE_REFRESH_EVENT, onRefresh)
+    return () => window.removeEventListener(LIVE_REFRESH_EVENT, onRefresh)
+  }, [ticketOpen])
+
   // Mở vé QR Check-in - 2.6 Bước 3 & 2.7 Bước 1
   // Người tham gia: GET /lfgs/{cardId}/qr-ticket. Chủ kèo: BE trả 400, phải dùng vé của đơn đặt sân
   // GET /bookings/{bookingId}/qr-ticket. Sân / giờ lấy từ vé BE trả về, không dùng giá trị mẫu.
@@ -1030,13 +1035,19 @@ function CommunityFeed() {
       title: card.description || card.title || `Kèo ${card.sportName || 'ghép trận'}`,
       courtName: [card.courtName, card.facilityName].filter(Boolean).join(' • ') || '—',
       time: timeOf(card.startTime, card.endTime),
-      ticketCode: `LFG-${String(cardId).slice(0, 8).toUpperCase()}`,
       isCheckedIn: false,
+      isCancelled: false,
       qrCode: null,
+      reopen: () => handleOpenQrTicket(cardId, card, { asHost }),
     })
 
     try {
-      const res = asHost && card.bookingId ? await getBookingQrTicket(card.bookingId) : await getLfgQrTicket(cardId)
+      // Vé đặt sân chỉ trả chuỗi mã: trạng thái lấy từ chi tiết đơn (PAID / CHECKED_IN / CANCELLED)
+      const useBooking = asHost && card.bookingId
+      const [res, booking] = useBooking
+        ? await Promise.all([getBookingQrTicket(card.bookingId), getBookingById(card.bookingId).catch(() => null)])
+        : [await getLfgQrTicket(cardId), null]
+      const bookingStatus = String(booking?.status || booking?.bookingStatus || '').toUpperCase()
       setQrTicketModal((prev) => ({
         ...prev,
         isLoading: false,
@@ -1044,7 +1055,8 @@ function CommunityFeed() {
         qrCode: res?.qrCode || res?.code || (typeof res === 'string' ? res : null),
         courtName: [res?.courtName, res?.facilityName].filter(Boolean).join(' • ') || prev.courtName,
         time: res?.startTime ? timeOf(res.startTime, res.endTime) : prev.time,
-        isCheckedIn: Boolean(res?.isCheckedIn),
+        isCheckedIn: useBooking ? bookingStatus === 'CHECKED_IN' : Boolean(res?.isCheckedIn),
+        isCancelled: useBooking && bookingStatus === 'CANCELLED',
         // Khung check-in theo cài đặt hệ thống (mặc định 30 phút trước giờ chơi)
         checkInOpenBeforeMinutes: Number(res?.checkInOpenBeforeMinutes) || 30,
         checkInOpensAt: res?.checkInOpensAt || null,
@@ -1735,7 +1747,7 @@ function CommunityFeed() {
                 <div className="bg-[#FAFBF9] rounded-2xl border border-gray-200 p-4 text-xs text-gray-600 flex items-start gap-2.5">
                   <span className="material-symbols-outlined text-[#3B6817] text-[18px] shrink-0 mt-0.5">info</span>
                   <div>
-                    <span className="font-bold text-[#111827]">Quy chế Chủ Kèo (2.6):</span> Hệ thống tự đặt ca sân và trừ 100% tiền sân từ ví chủ kèo. Khi hủy kèo trước giờ chơi từ {LOCK_H} giờ trở lên: mọi người được hoàn 100% Điểm, chủ kèo bị trừ {EARLY_FP} điểm FairPlay. Nếu hủy dưới {LOCK_H} giờ trước giờ chơi: người tham gia được hoàn 100% Điểm và chủ kèo bị trừ {LATE_PCT}% tiền sân bồi thường cùng -{LATE_FP} điểm FairPlay.
+                    <span className="font-bold text-[#111827]">Quy chế Chủ Kèo (2.6):</span> Hệ thống tự đặt ca sân và trừ 100% tiền sân từ ví chủ kèo. Khi chủ kèo hủy kèo: người tham gia được hoàn 100% Điểm và nhận mã giảm {HOST_VOUCHER_PCT}%; tiền sân của chủ kèo hoàn theo thời gian còn lại (từ 7 ngày 100%, từ 3 ngày 80%, từ {LOCK_H} giờ 50%, dưới {LOCK_H} giờ 0%) và chủ kèo bị trừ {HOST_CANCEL_FP} điểm FairPlay.
                   </div>
                 </div>
 
@@ -1971,7 +1983,7 @@ function CommunityFeed() {
                             </button>
                             )}
 
-                            {/* Hủy kèo đơn phương (POST /lfgs/{id}/cancel): dưới 48h (isLocked = true) chịu phạt bồi thường & Fair Play; BE chặn khi đã có người check-in */}
+                            {/* Hủy kèo đơn phương (POST /lfgs/{id}/cancel): dưới 48h (isLocked = true) tiền sân hoàn 0%; BE chặn khi đã có người check-in */}
                             {cardActive && (
                               <button
                                 onClick={() => handleOpenCancelModal(card)}
@@ -2001,7 +2013,7 @@ function CommunityFeed() {
                 <div className="bg-[#EAF7EE] rounded-2xl border border-[#C6E7BE] p-4 text-xs text-[#1C3524] flex items-start gap-2.5">
                   <span className="material-symbols-outlined text-[#15803D] text-[18px] shrink-0 mt-0.5">verified_user</span>
                   <div>
-                    <span className="font-bold">Quy chế Người Tham Gia (2.6):</span> Tiền cọc được giữ an toàn trong ví Escrow của bạn và chỉ giải ngân cho chủ kèo khi check-in QR tại sân hoặc sau giờ chơi. Rời kèo trước giờ chơi từ {LOCK_H} giờ trở lên được hoàn 100% Điểm, sau mốc này không được hoàn (Lưu ý: Không được rời trong vòng {LEAVE_BLOCK_H} giờ trước giờ chơi).
+                    <span className="font-bold">Quy chế Người Tham Gia (2.6):</span> Tiền cọc được giữ an toàn trong ví Escrow của bạn và chỉ giải ngân cho chủ kèo khi check-in QR tại sân hoặc sau giờ chơi. Rời kèo được hoàn theo thời gian còn lại tới giờ chơi: từ 7 ngày 100%, từ 3 ngày 80%, từ {LOCK_H} giờ 50%, dưới {LOCK_H} giờ 0% và bị trừ {LATE_LEAVE_FP} điểm FairPlay; phần không được hoàn chuyển cho chủ kèo (Lưu ý: Không được rời trong vòng {LEAVE_BLOCK_H} giờ trước giờ chơi).
                   </div>
                 </div>
 
@@ -3080,15 +3092,22 @@ function CommunityFeed() {
                   <div className="w-52 h-52 bg-white rounded-xl p-3 border-2 border-[#15803D] shadow-sm flex items-center justify-center relative overflow-hidden">
                     {/* Mã QR thật từ GET /lfgs/{id}/qr-ticket; chủ sân quét mã này để check-in */}
                     {qrTicketModal.qrCode ? (
-                      <QRCodeSVG value={qrTicketModal.qrCode} size={180} level="M" style={{ width: '100%', height: '100%' }} />
+                      <QRCodeSVG value={qrTicketModal.qrCode} size={180} level="M" style={{ width: '100%', height: '100%', ...(qrTicketModal.isCheckedIn || qrTicketModal.isCancelled ? { filter: 'blur(5px) grayscale(100%)', opacity: 0.28 } : {}) }} />
                     ) : (
                       <span className="text-xs text-gray-500 font-bold text-center">Chưa lấy được mã vé. Vui lòng thử lại.</span>
                     )}
                     <div className="absolute top-0 left-0 right-0 h-0.5 bg-[#16A34A] animate-pulse"></div>
                   </div>
-                  <span className="font-mono text-xs font-black px-3 py-1 rounded-md bg-gray-200 text-gray-800 tracking-wider">
-                    {qrTicketModal.ticketCode}{qrTicketModal.isCheckedIn ? ' • Đã check-in' : ''}
+                  {/* Mã cố định, đủ ngắn để chủ sân nhập tay nếu camera lỗi */}
+                  {qrTicketModal.qrCode && (
+                    <span className="font-mono text-xs font-black px-3 py-1 rounded-md bg-gray-200 text-gray-800 tracking-wider">
+                      {qrTicketModal.qrCode}
+                    </span>
+                  )}
+                  <span role="status" className={`text-xs font-black ${qrTicketModal.isCheckedIn ? 'text-[#15803D]' : qrTicketModal.isCancelled ? 'text-gray-500' : 'text-amber-700'}`}>
+                    {qrTicketModal.isCheckedIn ? 'Đã check-in' : qrTicketModal.isCancelled ? 'Đã hủy' : 'Chưa check-in'}
                   </span>
+                  <span className="text-[11px] text-gray-500 font-semibold">Không chia sẻ mã QR, mỗi vé chỉ check-in được 1 lần.</span>
                 </div>
               )}
             </div>
@@ -3126,16 +3145,10 @@ function CommunityFeed() {
 
       {/* ================= MODAL: HỦY KÈO GHÉP (POST /api/v1/lfgs/{id}/cancel) ================= */}
       {cancelMatchModal && (() => {
-        const isLocked = typeof cancelMatchModal.isLocked === 'boolean'
-          ? cancelMatchModal.isLocked
-          : isCardLocked(cancelMatchModal)
-        const rawComp = cancelMatchModal.compensationTotal
-          ?? (Number(cancelMatchModal.bookingTotalAmount) > 0
-            ? Math.round(Number(cancelMatchModal.bookingTotalAmount) * 0.5)
-            : null)
-        const compensationText = rawComp != null
-          ? `${Number(rawComp).toLocaleString('vi-VN')} Điểm (${LATE_PCT}% tiền sân)`
-          : `${LATE_PCT}% tiền sân`
+        const hoursLeft = hoursLeftOf(cancelMatchModal)
+        const tier = lfgRefundTier(hoursLeft)
+        // Dưới 48 giờ: tiền sân không được hoàn → viền đỏ cảnh báo
+        const isLocked = tier ? tier.percent === 0 : isCardLocked(cancelMatchModal)
 
         return (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fadeIn">
@@ -3162,7 +3175,7 @@ function CommunityFeed() {
                 >
                   <span className="material-symbols-outlined text-[20px] shrink-0 mt-0.5">report</span>
                   <div>
-                    <strong>Hủy kèo sát giờ:</strong> Bạn sẽ bị trừ <strong>{compensationText}</strong> bồi thường và <strong>-{LATE_FP} điểm FairPlay</strong>.
+                    <strong>Hủy kèo dưới {LOCK_H} giờ:</strong> Tiền sân của bạn <strong>không được hoàn (0%)</strong> và bạn bị trừ <strong>{HOST_CANCEL_FP} điểm FairPlay</strong>.
                   </div>
                 </div>
               )}
@@ -3181,21 +3194,21 @@ function CommunityFeed() {
                 custom={customCancelReason}
                 onCustom={setCustomCancelReason}
               />
-              <p className={`text-[11px] m-0 ${isLocked ? 'text-rose-600 font-semibold' : 'text-gray-500'}`}>
-                {isLocked
-                  ? `Kèo đã qua mốc khóa ${LOCK_H} tiếng trước giờ chơi. Nếu vẫn hủy đơn phương, hệ thống sẽ trừ tiền bồi thường và điểm FairPlay ngay khi xác nhận.`
-                  : `Chủ kèo hủy trước giờ chơi từ ${LOCK_H} tiếng trở lên không bị phạt tiền sát giờ (chỉ trừ ${EARLY_FP} điểm FairPlay); không hủy được khi đã có người check-in.`}
+              <p className="text-[11px] m-0 text-gray-500">
+                Không hủy được khi đã có người check-in.
               </p>
 
-              {/* Refund policy note */}
+              {/* Chính sách hủy kèo: tiền sân hoàn theo bậc thời gian còn lại */}
               <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-900 text-xs leading-relaxed flex items-start gap-2">
                 <span className="material-symbols-outlined text-[18px] text-blue-600 shrink-0 mt-0.5">policy</span>
-                <div>
-                  <strong>Chính sách hủy kèo (2.6 Bước 5):</strong>
-                  <ul className="list-disc pl-4 mt-1 space-y-0.5">
-                    <li>Trước giờ chơi từ {LOCK_H} giờ trở lên: hoàn 100% Điểm cho các thành viên tham gia, hoàn tiền sân cho chủ kèo; chủ kèo bị trừ <strong>{EARLY_FP} điểm FairPlay</strong>.</li>
-                    <li>Dưới {LOCK_H} giờ (sát giờ): người tham gia được hoàn 100% Điểm; chủ kèo bị trừ <strong>{LATE_PCT}% tiền sân bồi thường</strong> và <strong>-{LATE_FP} điểm FairPlay</strong>.</li>
+                <div className="flex-1 min-w-0">
+                  <strong>Chính sách hủy kèo:</strong>
+                  <ul className="list-disc pl-4 mt-1 mb-2 space-y-0.5">
+                    <li>Tiền sân của bạn được hoàn theo thời gian còn lại tới giờ chơi (bảng dưới).</li>
+                    <li>Bạn bị trừ <strong>{HOST_CANCEL_FP} điểm FairPlay</strong>.</li>
+                    <li>Người tham gia được hoàn <strong>100%</strong> và nhận <strong>mã giảm {HOST_VOUCHER_PCT}%</strong>.</li>
                   </ul>
+                  <RefundTierTable hoursLeft={hoursLeft} lateNote="" />
                 </div>
               </div>
 
@@ -3213,7 +3226,7 @@ function CommunityFeed() {
                   onClick={handleConfirmCancelMatch}
                   className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-md cursor-pointer disabled:opacity-50"
                 >
-                  {actionLoadingId === cancelMatchModal.id ? 'Đang hủy...' : (isLocked ? 'Chấp Nhận Phạt & Hủy Kèo' : 'Xác Nhận Hủy Kèo')}
+                  {actionLoadingId === cancelMatchModal.id ? 'Đang hủy...' : (isLocked ? 'Chấp Nhận Mất Tiền Sân & Hủy' : 'Xác Nhận Hủy Kèo')}
                 </button>
               </div>
             </div>
@@ -3252,11 +3265,15 @@ function CommunityFeed() {
               placeholder="Nhập lý do rút khỏi trận..."
             />
 
-            {/* 2-hour window rule (2.6 Bước 4) */}
+            {/* Tỉ lệ hoàn theo thời gian còn lại (2.6 Bước 4) */}
             <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs leading-relaxed flex items-start gap-2">
               <span className="material-symbols-outlined text-[18px] text-amber-600 shrink-0 mt-0.5">timer</span>
-              <div>
-                <strong>Quy định hoàn Điểm:</strong> Rời kèo trước giờ chơi từ {LOCK_H} giờ trở lên được hoàn 100% Điểm, sau mốc này không được hoàn (rút yêu cầu đang chờ thì không mất Điểm). <em>Lưu ý: Hệ thống không cho phép rời kèo trong vòng {LEAVE_BLOCK_H} giờ trước giờ chơi để bảo vệ các vận động viên khác.</em>
+              <div className="flex-1 min-w-0">
+                <strong>Quy định hoàn Điểm khi rời kèo:</strong>
+                <div className="mt-1 mb-1.5">
+                  <RefundTierTable hoursLeft={hoursLeftOf(leaveMatchModal)} lateNote={`Bị trừ ${LATE_LEAVE_FP} Fair Play`} />
+                </div>
+                Phần không được hoàn chuyển cho chủ kèo. Rút yêu cầu đang chờ duyệt thì không mất Điểm. <em>Lưu ý: Hệ thống không cho phép rời kèo trong vòng {LEAVE_BLOCK_H} giờ trước giờ chơi.</em>
               </div>
             </div>
 
@@ -3312,9 +3329,9 @@ function CommunityFeed() {
                 <strong className="text-gray-900 block mb-1">
                   2. Cơ chế xử phạt huỷ slot &amp; No-show
                 </strong>
-                - Rời kèo trước giờ chơi từ {LOCK_H} giờ trở lên: Hoàn 100% Điểm về Ví Escrow.<br />
-                - Rời kèo trong vòng {LOCK_H} giờ trước giờ chơi hoặc vắng mặt: Không được hoàn Điểm.<br />
-                - Chủ kèo hủy kèo: người tham gia luôn được hoàn 100% (trong vòng {LOCK_H} giờ còn được bồi thường thêm).
+                - Rời kèo: hoàn theo thời gian còn lại tới giờ chơi (từ 7 ngày 100%, từ 3 ngày 80%, từ {LOCK_H} giờ 50%, dưới {LOCK_H} giờ 0% và trừ {LATE_LEAVE_FP} điểm Fair Play).<br />
+                - Vắng mặt: Không được hoàn Điểm.<br />
+                - Chủ kèo hủy kèo: người tham gia luôn được hoàn 100% và nhận mã giảm {HOST_VOUCHER_PCT}%.
               </div>
               <div className="p-3 rounded-xl bg-gray-50 border border-gray-200">
                 <strong className="text-gray-900 block mb-1">
@@ -3791,13 +3808,13 @@ function CommunityFeed() {
                 </div>
                 <ul className="space-y-1.5 list-disc pl-5 text-gray-600 leading-relaxed">
                   <li>
-                    <strong className="text-gray-900 font-bold">Người tham gia rời kèo:</strong> trước giờ chơi từ <strong>{LOCK_H} giờ</strong> trở lên được <strong>hoàn 100% Điểm</strong>; trong vòng {LOCK_H} giờ <strong>không được hoàn</strong>.
+                    <strong className="text-gray-900 font-bold">Bậc hoàn theo thời gian còn lại tới giờ chơi:</strong> từ 7 ngày <strong>100%</strong>, từ 3 ngày <strong>80%</strong>, từ {LOCK_H} giờ <strong>50%</strong>, dưới {LOCK_H} giờ <strong>0%</strong>.
                   </li>
                   <li>
-                    <strong className="text-gray-900 font-bold">Hủy kèo trước mốc {LOCK_H} giờ:</strong> Chủ kèo hủy kèo trước giờ chơi từ <strong>{LOCK_H} giờ</strong> trở lên chỉ bị <strong>trừ {EARLY_FP} điểm FairPlay</strong>, không mất tiền sân; tiền cọc của các thành viên tham gia được hoàn 100% Điểm từ Escrow.
+                    <strong className="text-gray-900 font-bold">Người tham gia rời kèo:</strong> hoàn tiền cọc theo bậc trên; rời dưới {LOCK_H} giờ còn bị <strong>trừ {LATE_LEAVE_FP} điểm FairPlay</strong>. Phần không được hoàn chuyển cho chủ kèo.
                   </li>
                   <li>
-                    <strong className="text-red-700 font-bold">Hủy kèo đơn phương dưới {LOCK_H} giờ (sát giờ):</strong> Sau mốc <strong>{LOCK_H} giờ</strong> trước giờ chơi (kèo đã khóa), nếu chủ kèo vẫn hủy đơn phương sẽ bị trừ <strong>{LATE_PCT}% tiền sân bồi thường</strong> (tính theo Điểm, chia bồi thường cho người tham gia) và <strong>-{LATE_FP} điểm FairPlay</strong>.
+                    <strong className="text-red-700 font-bold">Chủ kèo hủy kèo:</strong> tiền sân hoàn theo bậc trên và bị <strong>trừ {HOST_CANCEL_FP} điểm FairPlay</strong>; người tham gia được hoàn 100% Điểm và nhận <strong>mã giảm {HOST_VOUCHER_PCT}%</strong>.
                   </li>
                 </ul>
               </div>

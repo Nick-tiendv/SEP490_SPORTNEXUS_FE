@@ -8,7 +8,7 @@ export const VOUCHER_STATUSES = { ACTIVE: 'Còn hiệu lực', USED: 'Đã dùng
 // Admin tạo / sửa chỉ chọn được ACTIVE hoặc EXPIRED (thu hồi); USED do hệ thống đặt khi dùng cho đơn.
 export const VOUCHER_EDITABLE_STATUSES = { ACTIVE: 'Còn hiệu lực', EXPIRED: 'Hết hạn (thu hồi)' }
 // Nguồn cấp voucher (source)
-export const VOUCHER_SOURCES = { OWNER_CANCEL: 'Chủ sân hủy đơn', FORCE_MAJEURE: 'Bất khả kháng', ADMIN: 'Admin tặng' }
+export const VOUCHER_SOURCES = { OWNER_CANCEL: 'Chủ sân hủy đơn', FORCE_MAJEURE: 'Bất khả kháng', ADMIN: 'Admin tặng', LFG_HOST_CANCEL: 'Bù đắp chủ kèo hủy kèo' }
 
 // AdminVoucherResponse: id, userId, userName, userEmail, discountPercent, status, source, expiredDate, sourceBookingId, usedBookingId, createdAt
 export function toAdminVoucher(raw = {}) {

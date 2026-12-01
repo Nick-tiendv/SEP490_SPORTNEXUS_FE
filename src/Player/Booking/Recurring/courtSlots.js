@@ -9,6 +9,10 @@ const HOUR_MS = 60 * 60 * 1000
 export const FACILITY_SUSPENDED_TEXT = 'Sân đang tạm ngưng do có khiếu nại'
 export const isFacilitySuspended = (facility) => facility?.isSuspended === true
 
+// Ca đang có người giữ chỗ để thanh toán (BE status = "Locking"): xám mờ, không bấm được
+export const SLOT_LOCKING_TEXT = 'Đang có người thanh toán'
+export const isSlotLocking = (slot) => String(slot?.status || '').toLowerCase() === 'locking'
+
 // Ca còn đặt được
 export const isSlotOpen = (slot) =>
   Boolean(slot) && String(slot.status || '').toLowerCase() === 'available' && slot.isBookable !== false && !slot.isPast

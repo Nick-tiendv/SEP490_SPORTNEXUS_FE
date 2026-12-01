@@ -97,7 +97,7 @@
   background: #fff;
   box-shadow: 0 14px 32px -14px rgba(15, 23, 42, .4);
   color: #0f172a;
-  font: 13px/1.45 var(--snx-font-sans, system-ui, sans-serif);
+  font: 13px/1.45 var(--snx-font-sans, Calibri, sans-serif);
   animation: snx-m-pop .22s ease-out;
 }
 .snx-mascot-bubble::after {
@@ -149,7 +149,7 @@
   border-radius: 999px;
   background: var(--snx-green-50, #f0fdf4);
   color: var(--snx-green-700, #15803d);
-  font: 600 12px var(--snx-font-sans, system-ui, sans-serif);
+  font: 600 12px var(--snx-font-sans, Calibri, sans-serif);
   cursor: pointer;
 }
 .snx-mascot-bubble__actions button.is-muted { border-color: #cbd5e1; background: #fff; color: #475569; }
@@ -188,7 +188,7 @@
   padding: 6px 12px;
   border-radius: 999px;
   color: var(--snx-green-700, #15803d);
-  font: 600 12px var(--snx-font-sans, system-ui, sans-serif);
+  font: 600 12px var(--snx-font-sans, Calibri, sans-serif);
 }
 @media (max-width: 1023px) {
   .snx-mascot-restore, .snx-mascot-demo { left: 12px; }

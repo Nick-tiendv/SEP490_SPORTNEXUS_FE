@@ -31,6 +31,8 @@ const BULK_ACTIONS = [
 
 // Môn của sân: CourtResponse.categoryName (lịch tuần trả sportName)
 const sportOfCourt = (court) => court?.categoryName || court?.sportName || ''
+// Thời lượng 1 ca đang áp dụng cho sân (chủ sân chọn ở Sân & giá, chưa chọn thì theo môn)
+const slotMinutesOf = (court) => Number(court?.effectiveSlotMinutes) || null
 
 // Sân sẽ thao tác: sân đã chọn (trong danh sách đang hiện); không chọn sân nào thì
 // - đang lọc theo môn: mọi sân của môn đó (gửi rõ id, tránh BE hiểu "rỗng" là mọi sân của cơ sở)
@@ -167,7 +169,7 @@ function WeekDaySelector({ label = 'Áp dụng các thứ', value = [], onChange
   )
 }
 
-function CourtPicker({ courts, value, onChange, allLabel = 'Tất cả sân' }) {
+function CourtPicker({ courts, value, onChange, allLabel = 'Tất cả sân', showMinutes = false }) {
   const all = value.length === 0
   return (
     <div className="snx-row">
@@ -175,13 +177,13 @@ function CourtPicker({ courts, value, onChange, allLabel = 'Tất cả sân' }) 
       {courts.map((c) => {
         const id = String(c.id)
         const on = value.includes(id)
-        return <button key={id} type="button" className="snx-chip" aria-pressed={on} onClick={() => onChange(on ? value.filter((x) => x !== id) : [...value, id])}>{c.name}</button>
+        return <button key={id} type="button" className="snx-chip" aria-pressed={on} onClick={() => onChange(on ? value.filter((x) => x !== id) : [...value, id])}>{c.name}{showMinutes && slotMinutesOf(c) ? ` · ${slotMinutesOf(c)}′` : ''}</button>
       })}
     </div>
   )
 }
 
-function GenerateCard({ facilityId, courts, scoped, allLabel, onDone }) {
+function GenerateCard({ facilityId, courts, scoped, allLabel, sportNames, sport, onSportChange, onDone }) {
   const today = toDateKey()
   const [form, setForm] = useState({ courtIds: [], dateFrom: today, dateTo: addDays(today, 6), openTime: '', closeTime: '', durationMinutes: '', price: '' })
   const [priceRules, setPriceRules] = useState([])
@@ -193,11 +195,21 @@ function GenerateCard({ facilityId, courts, scoped, allLabel, onDone }) {
   const updateRule = (idx, patch) => setPriceRules((prev) => prev.map((r, i) => (i === idx ? { ...r, ...patch } : r)))
   const removeRule = (idx) => setPriceRules((prev) => prev.filter((_, i) => i !== idx))
 
+  // Thời lượng ca của các sân sẽ sinh: khác nhau (nhiều môn) thì không cho nhập chung 1 số
+  const pickedIds = targetCourtIds(form.courtIds, courts, scoped)
+  const pickedCourts = pickedIds.length ? courts.filter((c) => pickedIds.includes(String(c.id))) : courts
+  const pickedMinutes = [...new Set(pickedCourts.map(slotMinutesOf).filter(Boolean))]
+  const mixedMinutes = pickedMinutes.length > 1
+  const minutesBySport = [...new Set(pickedCourts.map(sportOfCourt))].map((name) => {
+    const mins = [...new Set(pickedCourts.filter((c) => sportOfCourt(c) === name).map(slotMinutesOf).filter(Boolean))]
+    return `${name || 'Chưa rõ môn'}: ${mins.join(' / ') || '?'} phút`
+  })
+
   const submit = async (event) => {
     event.preventDefault()
     if (form.dateTo < form.dateFrom) { toast.error('Ngày kết thúc phải sau ngày bắt đầu.'); return }
     if (form.openTime && form.closeTime && form.closeTime <= form.openTime) { toast.error('Giờ đóng phải sau giờ mở.'); return }
-    const duration = form.durationMinutes === '' ? null : Number(form.durationMinutes)
+    const duration = form.durationMinutes === '' || mixedMinutes ? null : Number(form.durationMinutes)
     if (duration !== null && (!Number.isInteger(duration) || duration < 15 || duration > 480)) {
       toast.error('Thời lượng mỗi ca phải là số nguyên từ 15 đến 480 phút.')
       return
@@ -277,13 +289,27 @@ function GenerateCard({ facilityId, courts, scoped, allLabel, onDone }) {
     <form className="snx-card" onSubmit={submit}>
       <h2 className="snx-card-title">Sinh ca hàng loạt</h2>
       <div className="snx-stack" style={{ gap: 12, marginTop: 12 }}>
-        <CourtPicker courts={courts} allLabel={allLabel} value={form.courtIds.filter((id) => courts.some((c) => String(c.id) === id))} onChange={(courtIds) => setForm({ ...form, courtIds })} />
+        {sportNames.length > 1 && (
+          <div className="snx-row" role="group" aria-label="Sinh ca theo môn">
+            <span className="snx-muted">Môn:</span>
+            <button type="button" className="snx-chip" aria-pressed={!sport} onClick={() => onSportChange('')}>Tất cả môn</button>
+            {sportNames.map((name) => (
+              <button key={name} type="button" className="snx-chip" aria-pressed={sport === name} onClick={() => onSportChange(name)}>{name}</button>
+            ))}
+          </div>
+        )}
+        <CourtPicker courts={courts} allLabel={allLabel} showMinutes value={form.courtIds.filter((id) => courts.some((c) => String(c.id) === id))} onChange={(courtIds) => setForm({ ...form, courtIds })} />
         <div className="snx-form-grid">
           <label className="snx-field">Từ ngày<input className="snx-input" type="date" min={today} value={form.dateFrom} onChange={set('dateFrom')} /></label>
           <label className="snx-field">Đến ngày<input className="snx-input" type="date" min={form.dateFrom} value={form.dateTo} onChange={set('dateTo')} /></label>
           <label className="snx-field">Giờ mở<input className="snx-input" type="time" value={form.openTime} onChange={set('openTime')} /></label>
           <label className="snx-field">Giờ đóng<input className="snx-input" type="time" value={form.closeTime} onChange={set('closeTime')} /></label>
-          <label className="snx-field">Mỗi ca (phút)<input className="snx-input" type="number" min={15} max={480} step={15} placeholder="Theo sân" value={form.durationMinutes} onChange={set('durationMinutes')} /></label>
+          <label className="snx-field">Mỗi ca (phút)
+            <input className="snx-input" type="number" min={15} max={480} step={15} disabled={mixedMinutes}
+              placeholder={mixedMinutes ? 'Theo từng sân' : pickedMinutes.length ? `${pickedMinutes[0]} (theo sân)` : 'Theo sân'}
+              value={mixedMinutes ? '' : form.durationMinutes} onChange={set('durationMinutes')} />
+            {mixedMinutes && <span className="snx-muted" style={{ fontSize: 12 }}>Mỗi sân sinh theo thời lượng ca riêng ({minutesBySport.join(' · ')}). Chọn 1 môn để nhập thời lượng chung.</span>}
+          </label>
           <label className="snx-field">Giá mỗi ca (đ)<input className="snx-input" type="number" min={0} step={1000} placeholder="Giá mặc định" value={form.price} onChange={set('price')} /></label>
         </div>
         <div className="snx-stack" style={{ gap: 8 }}>
@@ -588,7 +614,7 @@ export default function OwnerSlots() {
       <PricePeriodsCard facilityId={facilityId} courts={allCourts} onDone={refreshAll} />
 
       <div className="snx-grid snx-grid--2">
-        <GenerateCard facilityId={facilityId} courts={scopedCourts} scoped={Boolean(activeSport)} allLabel={allCourtsLabel} onDone={refreshAll} />
+        <GenerateCard facilityId={facilityId} courts={scopedCourts} scoped={Boolean(activeSport)} allLabel={allCourtsLabel} sportNames={sportNames} sport={activeSport} onSportChange={setSport} onDone={refreshAll} />
         <BulkCard facilityId={facilityId} courts={scopedCourts} scoped={Boolean(activeSport)} allLabel={allCourtsLabel} onDone={refreshAll} />
       </div>
 

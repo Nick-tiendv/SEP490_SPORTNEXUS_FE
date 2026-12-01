@@ -107,15 +107,6 @@ const FILTER_TABS = [
   { key: 'review', label: 'Đánh giá' },
 ]
 
-const NOTIFICATION_TYPES_CATALOG = [
-  { code: 'BOOKING', label: 'Đặt sân & Lịch thi đấu', desc: 'Xác nhận đặt sân, đổi lịch và thông báo giờ chơi' },
-  { code: 'PAYMENT', label: 'Giao dịch ví & Nạp rút Escrow', desc: 'Biến động số dư, hoàn tiền cọc và thanh toán chia tiền' },
-  { code: 'CHECK_IN', label: 'Vé điện tử & Check-in QR', desc: 'Mã QR check-in, vé chia sẻ nhóm và cảnh báo giờ vào sân' },
-  { code: 'FEEDBACK', label: 'Đánh giá & Điểm Fair Play', desc: 'Lời khen bạn chơi, cập nhật uy tín và mời đánh giá sau trận' },
-  { code: 'COMMUNITY', label: 'Cộng đồng & Kèo LFG', desc: 'Lời mời ghép trận, bình luận bài viết và tương tác nhóm' },
-  { code: 'SYSTEM', label: 'Thông báo hệ thống & Bảo trì', desc: 'Cập nhật tính năng mới, bảo trì cụm sân và cảnh báo bảo mật' },
-]
-
 // linkable = false: chỉ đánh dấu đã đọc, không chuyển trang (dùng cho Chủ sân vì link trong thông báo là trang Player)
 export default function NotificationBell({ linkable = true }) {
   const navigate = useNavigate()
@@ -138,7 +129,8 @@ export default function NotificationBell({ linkable = true }) {
   const [showSettingsModal, setShowSettingsModal] = useState(false)
   const [settingsLoading, setSettingsLoading] = useState(false)
   const [savingSettings, setSavingSettings] = useState(false)
-  const [disabledTypes, setDisabledTypes] = useState([])
+  const [settingTypes, setSettingTypes] = useState([])
+  const [settingsError, setSettingsError] = useState('')
   const [pushEnabled, setPushEnabled] = useState(() => {
     return localStorage.getItem('sportnexus_browser_push_enabled') === 'true'
   })
@@ -366,16 +358,12 @@ export default function NotificationBell({ linkable = true }) {
   const handleOpenSettingsModal = async () => {
     setShowSettingsModal(true)
     setSettingsLoading(true)
+    setSettingsError('')
     try {
-      const data = await getNotificationSettings()
-      if (data && Array.isArray(data.disabledTypes)) {
-        setDisabledTypes(data.disabledTypes)
-      } else {
-        const saved = localStorage.getItem('sportnexus_disabled_notif_types')
-        if (saved) setDisabledTypes(JSON.parse(saved))
-      }
+      setSettingTypes(await getNotificationSettings())
     } catch (err) {
-      console.warn('[NotificationBell] getNotificationSettings error:', err)
+      setSettingTypes([])
+      setSettingsError(err?.message || 'Không tải được cài đặt thông báo.')
     } finally {
       setSettingsLoading(false)
     }
@@ -385,8 +373,7 @@ export default function NotificationBell({ linkable = true }) {
   const handleSaveSettings = async () => {
     setSavingSettings(true)
     try {
-      await updateNotificationSettings({ disabledTypes })
-      localStorage.setItem('sportnexus_disabled_notif_types', JSON.stringify(disabledTypes))
+      await updateNotificationSettings(settingTypes)
       triggerToast('🎉 Đã cập nhật cài đặt thông báo thành công!')
       setShowSettingsModal(false)
     } catch (err) {
@@ -809,12 +796,15 @@ export default function NotificationBell({ linkable = true }) {
                   <h4 style={{ margin: '0 0 10px', fontSize: '13px', fontWeight: 800, color: '#1F2937' }}>
                     Chọn loại thông báo bạn muốn nhận:
                   </h4>
+                  {settingsError && (
+                    <p role="alert" style={{ margin: 0, fontSize: '12.5px', color: '#B91C1C' }}>{settingsError}</p>
+                  )}
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                    {NOTIFICATION_TYPES_CATALOG.map((cat) => {
-                      const isDisabled = disabledTypes.includes(cat.code)
+                    {settingTypes.map((cat) => {
+                      const isDisabled = !cat.enabled
                       return (
                         <label
-                          key={cat.code}
+                          key={cat.type}
                           style={{
                             display: 'flex',
                             alignItems: 'flex-start',
@@ -823,28 +813,28 @@ export default function NotificationBell({ linkable = true }) {
                             borderRadius: '12px',
                             border: '1px solid #E5E7EB',
                             background: isDisabled ? '#F9FAFB' : '#FFFFFF',
-                            cursor: 'pointer',
+                            cursor: cat.mandatory ? 'not-allowed' : 'pointer',
                           }}
                         >
                           <input
                             type="checkbox"
                             checked={!isDisabled}
+                            disabled={cat.mandatory}
                             onChange={(e) => {
-                              if (e.target.checked) {
-                                setDisabledTypes(disabledTypes.filter((t) => t !== cat.code))
-                              } else {
-                                setDisabledTypes([...disabledTypes, cat.code])
-                              }
+                              const enabled = e.target.checked
+                              setSettingTypes((list) => list.map((t) => (t.type === cat.type ? { ...t, enabled } : t)))
                             }}
-                            style={{ marginTop: '2px', width: '16px', height: '16px', accentColor: '#15803D', cursor: 'pointer' }}
+                            style={{ marginTop: '2px', width: '16px', height: '16px', accentColor: '#15803D', cursor: cat.mandatory ? 'not-allowed' : 'pointer' }}
                           />
                           <div>
                             <div style={{ fontSize: '13px', fontWeight: 700, color: isDisabled ? '#9CA3AF' : '#1F2937' }}>
                               {cat.label}
                             </div>
-                            <div style={{ fontSize: '11.5px', color: '#6B7280' }}>
-                              {cat.desc}
-                            </div>
+                            {cat.mandatory && (
+                              <div style={{ fontSize: '11.5px', color: '#6B7280' }}>
+                                Bắt buộc, không tắt được
+                              </div>
+                            )}
                           </div>
                         </label>
                       )
@@ -871,17 +861,17 @@ export default function NotificationBell({ linkable = true }) {
                   </button>
                   <button
                     type="button"
-                    disabled={savingSettings}
+                    disabled={savingSettings || settingTypes.length === 0}
                     onClick={handleSaveSettings}
                     style={{
                       padding: '9px 20px',
                       borderRadius: '10px',
                       border: 'none',
-                      background: savingSettings ? '#9CA3AF' : '#15803D',
+                      background: savingSettings || settingTypes.length === 0 ? '#9CA3AF' : '#15803D',
                       color: '#FFFFFF',
                       fontWeight: 700,
                       fontSize: '12.5px',
-                      cursor: savingSettings ? 'not-allowed' : 'pointer',
+                      cursor: savingSettings || settingTypes.length === 0 ? 'not-allowed' : 'pointer',
                       display: 'flex',
                       alignItems: 'center',
                       gap: '6px',

@@ -10,12 +10,19 @@ export const getMyTournaments = async (scope) => (await getList('/api/v1/tournam
 export const getFacilityTournaments = async facilityId => (await getList(`/api/v1/facilities/${path(facilityId)}/tournaments`)).items
 export const getTournament = id => get(url(id))
 // CreateTournamentRequest: facilityId, categoryId, name, startDate, endDate, registrationDeadline, rules, rulesFileUrl (PDF),
-// defaultBracketFormat (KNOCKOUT | ROUND_ROBIN | GROUP_KNOCKOUT), requestedSchedule[{ date, session, courtCount }],
+// defaultBracketFormat (KNOCKOUT | ROUND_ROBIN | GROUP_KNOCKOUT), requestedSchedule[{ date, session, courtIds }]
+// (BE gom mọi ca của các sân trong ngày / buổi và giữ ngay khi gửi; 409 kèm data.conflicts nếu có ca vừa bị đặt mất),
 // tier (AMATEUR | SEMI_PRO | PRO), purpose (EXCHANGE | COMMERCIAL | DEVELOPMENT | INTERNAL), minRating, maxRating, minRatedMatches,
 // categoryType (0 đơn | 1 đội | 2 đôi bốc thăm), maxParticipants, minParticipants, entryFee, prizes, minTeamSize, maxTeamSize (giải 1 tầng, BE 24/11).
 // Response: { tournamentId, approvalStatus }.
 // Giải thưởng chỉ để hiển thị (BTC trao ngoài hệ thống), không giữ quỹ trong ví. Owner hoặc Player tạo; mọi giải chờ Admin duyệt (nhóm chốt 23/11).
 export const createTournament = payload => post('/api/v1/tournaments', payload)
+// Cửa sổ chọn sân khi tạo giải: sân con cùng môn đang hoạt động của cơ sở trong ngày (yyyy-MM-dd) / buổi.
+// Mỗi sân: { courtId, courtName, available, reason, totalSlots, freeSlots, slots[{ slotId, startTime, endTime, available, reason }] }
+export const getCourtAvailability = async ({ facilityId, categoryId, date, session }) => {
+  const data = await get('/api/v1/tournaments/court-availability', { facilityId, categoryId, date, session })
+  return Array.isArray(data) ? data : []
+}
 // UpdateTournamentInfoRequest: name, startDate, endDate, registrationDeadline, imageUrl, rules (null = giữ nguyên). Mọi API giải đấu dùng id giải.
 // entryFee: chỉ sửa khi giải còn mở và chưa có ai đăng ký.
 export const updateTournamentInfo = (id, payload) => put(url(id), payload)

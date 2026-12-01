@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useEffectEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { FACILITY_SUSPENDED_TEXT, isFacilitySuspended, isSlotOpen, normalizeCourtSlots } from '../Recurring/courtSlots.js'
+import { FACILITY_SUSPENDED_TEXT, SLOT_LOCKING_TEXT, isFacilitySuspended, isSlotLocking, isSlotOpen, normalizeCourtSlots } from '../Recurring/courtSlots.js'
 import { useRepeatBooking } from '../Recurring/useRepeatBooking.js'
 import RepeatBookingPanel from '../Recurring/RepeatBookingPanel.jsx'
 import MonthCalendarPicker from './MonthCalendarPicker.jsx'
@@ -12,6 +12,7 @@ import { useSport } from '../../Context/sportContext.js'
 import { getFacilities, getFacilityLocations, searchFacilities, transformFacilityToCourt, getAmenityOptions } from '../../../api/player/facilityApi.js'
 import { getOnboarding } from '../../../api/player/ratingApi.js'
 import { getCourtSlots } from '../../../api/player/bookingApi.js'
+import { watchFacilitySlots } from '../../../api/realtimeHub.js'
 import { GEOCODE_DEBOUNCE_MS, geocodeAddress, reverseGeocode } from '../../../utils/geolocation.js'
 import { clearBookingOrigin, readSavedBookingOrigin, saveBookingOrigin } from '../../../utils/playerOrigin.js'
 import { vnClock } from '../../../utils/vnTime.js'
@@ -969,6 +970,8 @@ function MapBooking() {
   // Tải danh sách ca thật từ API cho sân con đang chọn
   const [liveCourtSlots, setLiveCourtSlots] = useState([])
   const [slotsError, setSlotsError] = useState('')
+  const [slotsReload, setSlotsReload] = useState(0)
+  const lastSlotsLoadKey = useRef('')
   const activeSubCourtId = (() => {
     const isGuid = (val) =>
       typeof val === 'string' &&
@@ -1017,8 +1020,12 @@ function MapBooking() {
         }
         return
       }
+      // Tải lại cùng sân / ngày (realtime) thì không hiện vòng xoay
+      const loadKey = `${activeSubCourtId}|${selectedDateStr}`
+      const silent = lastSlotsLoadKey.current === loadKey
+      lastSlotsLoadKey.current = loadKey
       try {
-        setIsLoadingSlots(true)
+        if (!silent) setIsLoadingSlots(true)
         if (isMounted) setSlotsError('')
         const apiSlots = await getCourtSlots(activeSubCourtId, selectedDateStr)
         if (isMounted && Array.isArray(apiSlots) && apiSlots.length > 0) {
@@ -1038,7 +1045,19 @@ function MapBooking() {
     }
     loadSubCourtSlots()
     return () => { isMounted = false }
-  }, [activeSubCourtId, selectedDateStr])
+  }, [activeSubCourtId, selectedDateStr, slotsReload])
+
+  // SignalR courtSlotsChanged (đặt, giữ chỗ, nhả chỗ, hết hạn giữ chỗ…): tải lại lưới ca ngay
+  const watchedFacilityId = selectedCourt?.id
+  useEffect(() => {
+    if (!watchedFacilityId) return undefined
+    return watchFacilitySlots(watchedFacilityId, {
+      onChange: (event) => {
+        if (!Array.isArray(event?.dates) || event.dates.includes(selectedDateStr)) setSlotsReload((n) => n + 1)
+      },
+      onReconnected: () => setSlotsReload((n) => n + 1),
+    })
+  }, [watchedFacilityId, selectedDateStr])
 
   // Đơn giá của sân con đang chọn (đồng bộ chính xác theo từng sân con hoặc cụm sân)
   const currentSubCourtPrice =
@@ -1064,7 +1083,9 @@ function MapBooking() {
     return grouped2h.filter(inWindow).map((s) => {
       const start = s.formattedStart || vnClock(s.startTime) || '00:00'
       const end = s.formattedEnd || vnClock(s.endTime) || '00:00'
-      const isAvail = s.isBookable || (s.status === 'Available' && !s.isPast)
+      // Ca "Locking" (có người đang giữ để thanh toán) hoặc isBookable = false: không đặt được
+      const isAvail = isSlotOpen(s)
+      const locking = isSlotLocking(s)
       return {
         id: s.id,
         slotIds: s.slotIds || [s.id],
@@ -1076,7 +1097,8 @@ function MapBooking() {
         pricePeriodName: s.pricePeriodName || null,
         basePrice: s.basePrice ?? null,
         status: isAvail ? 'available' : 'booked',
-        note: s.isPast ? 'Đã qua giờ' : (s.note || (s.status !== 'Available' ? 'Đã kín lịch' : null)),
+        locking: !isAvail && locking,
+        note: s.isPast ? 'Đã qua giờ' : locking ? SLOT_LOCKING_TEXT : (s.note || (s.status !== 'Available' ? 'Đã kín lịch' : null)),
         rawSlot: s.rawSlots ? s.rawSlots[0] : s,
         allRawSlots: s.rawSlots || [s],
       }
@@ -1977,10 +1999,10 @@ function MapBooking() {
                     return (
                       <div
                         key={slot.id}
-                        className="mb-slot mb-slot--booked"
-                        style={{ ...delay, pointerEvents: 'none', cursor: 'not-allowed' }}
+                        className={`mb-slot mb-slot--booked${slot.locking ? ' mb-slot--locking' : ''}`}
+                        style={{ ...delay, pointerEvents: slot.locking ? 'auto' : 'none', cursor: 'not-allowed' }}
                         aria-disabled="true"
-                        title={`Khung giờ ${slot.start} - ${slot.end} đã được đặt kín (${slot.note || 'Đã kín lịch'})`}
+                        title={slot.locking ? `Khung giờ ${slot.start} - ${slot.end}: ${SLOT_LOCKING_TEXT}` : `Khung giờ ${slot.start} - ${slot.end} đã được đặt kín (${slot.note || 'Đã kín lịch'})`}
                       >
                         <div className="mb-slot-compact-head">
                           <span className="mb-slot-time">{slot.start} - {slot.end}</span>

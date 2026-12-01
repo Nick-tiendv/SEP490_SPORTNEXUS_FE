@@ -24,7 +24,7 @@
   --sp-red: #dc2626;
   --sp-red-hover: #b91c1c;
 
-  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  font-family: var(--snx-font-sans);
   color: var(--sp-ink);
   max-width: 1200px;
   margin: 0 auto;

@@ -9,7 +9,8 @@ import { getFacilityTournaments } from '../../../api/player/tournamentApi.js'
 import { bulkDiscount, facilityDiscountPercent, isBulkPackage } from '../Recurring/recurringBooking.js'
 import { BulkDiscountBanner, BulkDiscountNote } from '../Recurring/BulkDiscount.jsx'
 import PricePeriodTag from '../Recurring/PricePeriodTag.jsx'
-import { FACILITY_SUSPENDED_TEXT, isFacilitySuspended, isSlotOpen, normalizeCourtSlots } from '../Recurring/courtSlots.js'
+import { FACILITY_SUSPENDED_TEXT, SLOT_LOCKING_TEXT, isFacilitySuspended, isSlotLocking, isSlotOpen, normalizeCourtSlots } from '../Recurring/courtSlots.js'
+import { watchFacilitySlots } from '../../../api/realtimeHub.js'
 import { useRepeatBooking } from '../Recurring/useRepeatBooking.js'
 import RepeatBookingPanel from '../Recurring/RepeatBookingPanel.jsx'
 
@@ -212,6 +213,18 @@ function CourtDetails() {
       window.removeEventListener('focus', refresh)
     }
   }, [loadSlots])
+
+  // SignalR courtSlotsChanged (đặt, giữ chỗ, nhả chỗ, hết hạn giữ chỗ…): tải lại lưới ca ngay
+  const watchedFacilityId = facility?.id
+  useEffect(() => {
+    if (!watchedFacilityId) return undefined
+    return watchFacilitySlots(watchedFacilityId, {
+      onChange: (event) => {
+        if (!Array.isArray(event?.dates) || event.dates.includes(selectedDateStr)) loadSlots({ silent: true })
+      },
+      onReconnected: () => loadSlots({ silent: true }),
+    })
+  }, [watchedFacilityId, selectedDateStr, loadSlots])
 
   // Format giờ từ ISO string "2026-10-19T06:00:00+07:00" -> "06:00"
 
@@ -868,6 +881,7 @@ function CourtDetails() {
                   const suspended = isFacilitySuspended(facility)
                   const isAvailable = isSlotOpen(slot) && !suspended
                   const isSelected = selectedSlots.some((s) => s.id === slot.id)
+                  const locking = isSlotLocking(slot)
                   const startStr = formatTimeSlot(slot.startTime)
                   const endStr = formatTimeSlot(slot.endTime)
 
@@ -877,7 +891,7 @@ function CourtDetails() {
                       type="button"
                       disabled={!isAvailable && !suspended}
                       aria-disabled={suspended || undefined}
-                      title={suspended ? FACILITY_SUSPENDED_TEXT : undefined}
+                      title={suspended ? FACILITY_SUSPENDED_TEXT : locking ? SLOT_LOCKING_TEXT : undefined}
                       onClick={() => handleToggleSlot(slot, activeCourt)}
                       className={`relative p-3.5 rounded-xl flex flex-col justify-between text-left transition-all border ${
                         isSelected
@@ -915,6 +929,8 @@ function CourtDetails() {
                             'Có thể đặt'
                           ) : slot.isPast ? (
                             'Đã qua'
+                          ) : locking ? (
+                            SLOT_LOCKING_TEXT
                           ) : slot.status === 'Maintenance' ? (
                             'Bảo trì'
                           ) : (

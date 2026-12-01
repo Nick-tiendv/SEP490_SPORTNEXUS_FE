@@ -3,11 +3,13 @@ import { toast } from 'sonner'
 import { checkInTournament, getTournamentParticipants, updateMatchScore } from '../../api/player/tournamentApi.js'
 import { useApi } from '../../hooks/useApi.js'
 import MatchScoreModal from '../../components/common/MatchScoreModal.jsx'
+import TournamentQrCheckIn from '../../components/common/TournamentQrCheckIn.jsx'
 
 const dateTime = (value) => (value ? new Date(value).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : 'Chưa xếp giờ')
 const ROLE_LABEL = { REFEREE: 'Trọng tài', SCORER: 'Người nhập điểm', OTHER: 'Nhân sự' }
 
-// Điểm danh thủ công của trọng tài (BE 25/11 mở quyền POST /tournaments/{id}/check-in cho trọng tài có tài khoản của giải)
+// Điểm danh của trọng tài: quét / nhập mã vé TN-… hoặc bấm theo danh sách
+// (BE 25/11 mở quyền POST /tournaments/{id}/check-in cho trọng tài có tài khoản của giải)
 function CheckInList({ tournamentId }) {
   const participants = useApi(() => getTournamentParticipants(tournamentId), [tournamentId], { initialData: [] })
   const [busyId, setBusyId] = useState('')
@@ -32,11 +34,25 @@ function CheckInList({ tournamentId }) {
     }
   }
 
+  // Quét / nhập mã vé TN-… của người chơi: gửi nguyên chuỗi, BE tự tìm người tham gia
+  const checkInByCode = async (qrCode) => {
+    try {
+      await checkInTournament(tournamentId, { qrCode })
+      toast.success('Đã điểm danh.')
+      participants.refresh()
+      return true
+    } catch (error) {
+      toast.error(error?.message || 'Không điểm danh được.')
+      return false
+    }
+  }
+
   if (participants.loading && !list.length) return <p className="snx-muted">Đang tải người tham gia…</p>
   if (participants.error) return <div className="snx-alert snx-alert--error">{participants.error}</div>
   if (!list.length) return <p className="snx-muted">Giải chưa có người tham gia.</p>
   return (
     <div className="snx-stack" style={{ gap: 10 }}>
+      <TournamentQrCheckIn onSubmit={checkInByCode} />
       <div className="snx-row">
         <span className="snx-muted">Đã điểm danh {done}/{list.length}. Người chưa đóng lệ phí không điểm danh được.</span>
         <span className="snx-spacer" />

@@ -23,7 +23,7 @@ import TimeInput24 from '../../components/common/TimeInput24.jsx'
 import FacilityAddressFields from '../../components/common/FacilityAddressFields.jsx'
 import LocationPickerMap from '../../components/common/LocationPickerMap.jsx'
 import { geocodeAddress } from '../../utils/geolocation.js'
-import { isValidProvince, isValidWard, parseFacilityAddress, validateFacilityAddress } from '../../utils/vnAddress.js'
+import { parseFacilityAddress, validateFacilityAddress } from '../../utils/vnAddress.js'
 
 const MAX_IMAGES = 10
 const APPROVAL = {
@@ -140,8 +140,8 @@ function FacilityForm({ form, setForm, showErrors = false }) {
 
   const addressErrors = showErrors
     ? {
-        province: !isValidProvince(form.province),
-        district: !isValidWard(form.province, form.district),
+        province: !form.province,
+        district: !form.district,
         street: !form.street.trim(),
       }
     : {}
@@ -269,7 +269,7 @@ function FacilityForm({ form, setForm, showErrors = false }) {
         />
         <small className="snx-muted">
           Từ 0 đến 50%, gợi ý 10%. Nhập 0 = không giảm. Áp dụng khi người chơi đặt cùng ca, cùng sân, cùng thứ từ 4 tuần liên tiếp.
-          Phần giảm do chủ sân chịu, phí nền tảng tính trên số tiền sau giảm.
+          Phần giảm do chủ sân chịu, phí nền tảng tính trên giá gốc của ca (trước giảm).
         </small>
       </label>
     </div>

@@ -36,7 +36,7 @@ export function ReportModal({
   const resolvedObjectId = targetObjectId ?? targetId
   const resolvedSubject = subject || targetName
   const reasons = useApi(() => getReportReasons(normalizedTargetType), [normalizedTargetType], { initialData: [] })
-  // getReportReasons trả danh sách mặc định (FACILITY) khi BE lỗi: giữ lý do đúng loại đối tượng hoặc ALL
+  // Chỉ giữ lý do đúng loại đối tượng hoặc ALL
   const options = (reasons.data || []).filter((r) => {
     if (!r.targetType) return true
     const rt = String(r.targetType).toUpperCase()
@@ -109,7 +109,8 @@ export function ReportModal({
                   </div>
                 </label>
               ))}
-              {!options.length && <p className="snx-muted">Không tải được danh sách lý do. Vui lòng thử lại sau.</p>}
+              {reasons.error && <p className="snx-muted" role="alert">{reasons.error}</p>}
+              {!reasons.error && !options.length && <p className="snx-muted">Chưa có lý do báo cáo cho mục này.</p>}
             </div>
           )}
           {picked?.code === 'SKILL_MISREPRESENTATION' && (
