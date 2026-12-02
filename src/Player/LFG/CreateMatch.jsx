@@ -11,7 +11,7 @@ import { searchFacilities } from '../../api/player/facilityApi.js'
 import { initialsOf, useCurrentUser } from '../../hooks/useCurrentUser.js'
 import { getFacilities, transformFacilityToCourt } from '../../api/player/facilityApi.js'
 import { eloText, fairPlayScoreOf, usePlayerStanding } from '../../hooks/usePlayerStanding.js'
-import { getCourtSlots } from '../../api/player/bookingApi.js'
+import { getCourtSlots, lookupAccountByPhone } from '../../api/player/bookingApi.js'
 import FacilityAreaMap from '../../components/common/FacilityAreaMap.jsx'
 import { reverseGeocode } from '../../utils/geolocation.js'
 import {
@@ -298,7 +298,12 @@ function CreateMatch() {
   const initialSlotId = location.state?.courtSlotId || location.state?.slotId || null
   const [courtSlotId, setCourtSlotId] = useState(initialSlotId)
   // Số người chủ kèo đã có (tính cả chủ kèo). Số suất cần tìm = tổng người của thể thức − số người đã có.
-  const [havePlayers, setHavePlayers] = useState(1)
+  // Sửa kèo: số người đã có suy ra từ kèo cũ. Tạo kèo: = bạn + tài khoản đi cùng (friendIds gửi BE)
+  const [editHavePlayers, setHavePlayers] = useState(1)
+  const [companions, setCompanions] = useState([]) // [{ id, fullName, phone }]
+  const [companionPhone, setCompanionPhone] = useState('')
+  const [companionLookup, setCompanionLookup] = useState({ loading: false, error: '' })
+  const havePlayers = isEditMode ? editHavePlayers : 1 + companions.length
   const [pricePerPerson, setPricePerPerson] = useState('')
   const [requireApproval, setRequireApproval] = useState(false)
   const [description, setDescription] = useState('')
@@ -474,6 +479,30 @@ function CreateMatch() {
   const totalPlayers = Number(validSideSize) > 0 ? Number(validSideSize) * 2 : null
   // slotsNeeded gửi BE (POST /lfgs: số người cần tìm, không tính chủ kèo, 1 - 20)
   const slotsNeeded = totalPlayers ? Math.max(0, totalPlayers - havePlayers) : 0
+  // Tối đa người đi cùng: phải còn ít nhất 1 suất để tìm
+  const maxCompanions = totalPlayers ? totalPlayers - 2 : 0
+
+  // Thêm người đi cùng bằng SĐT tài khoản SportNexus (GET /api/accounts/lookup)
+  const handleAddCompanion = async () => {
+    const phone = companionPhone.replace(/\s+/g, '')
+    if (!/^(0|\+84)[0-9]{9}$/.test(phone)) {
+      setCompanionLookup({ loading: false, error: 'Số điện thoại phải gồm 10 chữ số (ví dụ: 0912345678).' })
+      return
+    }
+    setCompanionLookup({ loading: true, error: '' })
+    try {
+      const data = await lookupAccountByPhone(phone)
+      const id = data?.id || data?.userId
+      if (!id) throw new Error('Không tìm thấy tài khoản với số điện thoại này trên hệ thống.')
+      if (String(id) === String(currentUser?.id)) throw new Error('Đây là tài khoản của bạn, bạn đã được tính là chủ kèo.')
+      if (companions.some((c) => String(c.id) === String(id))) throw new Error('Người này đã có trong danh sách đi cùng.')
+      setCompanions((prev) => [...prev, { id, fullName: data.fullName || data.name || data.userName || 'Bạn chơi', phone: data.phoneMasked || '' }])
+      setCompanionPhone('')
+      setCompanionLookup({ loading: false, error: '' })
+    } catch (err) {
+      setCompanionLookup({ loading: false, error: err?.message || 'Không tìm thấy tài khoản với số điện thoại này trên hệ thống.' })
+    }
+  }
 
   // Tính ngày theo định dạng YYYY-MM-DD
   const currentDateStr = useMemo(() => {
@@ -805,6 +834,9 @@ function CreateMatch() {
       description: description.trim() || undefined,
       sideSize: validSideSize || undefined,
       hostTeamId: hostTeam?.id || null,
+      // Người đi cùng (tài khoản thật): BE tính vào kèo, slotsNeeded = tổng người − chủ kèo − số người đi cùng.
+      // PAYER: chủ kèo trả phần của người đi cùng
+      ...(!isTeamMatch && companions.length > 0 ? { friendIds: companions.map((c) => c.id), friendPayMode: 'PAYER' } : {}),
     }
     try {
       await createLfg(lfgBody)
@@ -1583,7 +1615,8 @@ function CreateMatch() {
                         aria-pressed={validSideSize === fmt.value}
                         onClick={() => {
                           setSideSize(validSideSize === fmt.value ? undefined : fmt.value)
-                          if (fmt.value) setHavePlayers((prev) => Math.min(prev, fmt.value * 2 - 1))
+                          // Thể thức nhỏ hơn: bớt người đi cùng để còn ít nhất 1 suất cần tìm
+                          if (fmt.value) setCompanions((prev) => prev.slice(0, Math.max(0, fmt.value * 2 - 2)))
                         }}
                         className={`p-2.5 rounded-xl border text-xs font-bold text-center flex flex-col items-center justify-center gap-0.5 transition-all ${isEditMode ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'} ${
                           validSideSize === fmt.value
@@ -1793,7 +1826,59 @@ function CreateMatch() {
 
                 {/* Số người cần tìm & Giá mỗi người (kèo cá nhân) */}
                 {!isTeamMatch && <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {/* Số người đã có → hệ thống tự tính số suất còn thiếu (slotsNeeded gửi BE) */}
+                  {/* Tạo kèo: thêm tài khoản đi cùng (friendIds) → hệ thống tự tính số suất còn thiếu (slotsNeeded gửi BE) */}
+                  {!isEditMode && (
+                  <div>
+                    <label className="block text-xs font-bold text-gray-700 mb-1.5">
+                      Người đi cùng bạn (tài khoản SportNexus, không bắt buộc):
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="tel"
+                        value={companionPhone}
+                        onChange={(e) => setCompanionPhone(e.target.value)}
+                        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleAddCompanion() } }}
+                        placeholder={totalPlayers ? 'Số điện thoại tài khoản, vd 0912345678' : 'Chọn thể thức trước'}
+                        disabled={!totalPlayers || companions.length >= maxCompanions || companionLookup.loading}
+                        className="flex-1 h-10 px-3 bg-white border border-gray-300 rounded-xl text-xs text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#2D5F3F] disabled:bg-gray-100"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleAddCompanion}
+                        disabled={!totalPlayers || companions.length >= maxCompanions || companionLookup.loading || !companionPhone.trim()}
+                        className="h-10 px-3 rounded-xl bg-[#2D5F3F] text-white text-xs font-bold disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
+                      >
+                        {companionLookup.loading ? 'Đang tìm…' : 'Thêm'}
+                      </button>
+                    </div>
+                    {companionLookup.error && <span className="text-[10.5px] text-red-600 mt-1 block">{companionLookup.error}</span>}
+                    {companions.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 mt-2">
+                        {companions.map((c) => (
+                          <span key={c.id} className="inline-flex items-center gap-1 pl-2.5 pr-1 py-1 rounded-full bg-[#EAF7EE] border border-[#BBF7D0] text-[11px] font-bold text-[#15803D]">
+                            {c.fullName}{c.phone ? ` · ${c.phone}` : ''}
+                            <button
+                              type="button"
+                              aria-label={`Bỏ ${c.fullName}`}
+                              onClick={() => setCompanions((prev) => prev.filter((x) => x.id !== c.id))}
+                              className="w-5 h-5 rounded-full hover:bg-white/70 flex items-center justify-center cursor-pointer"
+                            >
+                              ×
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    <span className="text-[10.5px] text-gray-500 mt-1 block">
+                      {totalPlayers
+                        ? <>Thể thức cần <strong>{totalPlayers} người</strong> · bạn đã có {havePlayers} (gồm bạn) · <strong className="text-[#15803D]">cần tìm thêm {slotsNeeded} suất</strong></>
+                        : 'Chọn thể thức (đơn / đôi) ở mục 04 để hệ thống tính số suất còn thiếu.'}
+                    </span>
+                  </div>
+                  )}
+
+                  {/* Sửa kèo: số người đã có → số suất cần tìm (totalSlots gửi BE) */}
+                  {isEditMode && (
                   <div>
                     <label className="block text-xs font-bold text-gray-700 mb-1.5">
                       Số người bạn đã có (tính cả bạn):
@@ -1828,6 +1913,7 @@ function CreateMatch() {
                         : 'Chọn thể thức (đơn / đôi) ở mục 04 để hệ thống tính số suất còn thiếu.'}
                     </span>
                   </div>
+                  )}
 
                   {/* Giá mỗi người: chủ kèo không tự đặt, hệ thống tự chia đều tiền sân (BE tính pricePerPerson) */}
                   <div>
@@ -1836,12 +1922,12 @@ function CreateMatch() {
                       {isEditMode && pricePerPerson
                         ? `${new Intl.NumberFormat('vi-VN').format(Number(pricePerPerson))} Điểm / người`
                         : courtFee > 0 && slotsNeeded > 0
-                          ? `≈ ${new Intl.NumberFormat('vi-VN').format(Math.round(courtFee / (slotsNeeded + 1)))} Điểm / người`
+                          ? `≈ ${new Intl.NumberFormat('vi-VN').format(Math.round(courtFee / (slotsNeeded + havePlayers)))} Điểm / người`
                           : 'Hệ thống tự chia đều tiền sân'}
                     </div>
                     <span className="text-[10.5px] text-gray-500 mt-1 block">
-                      Hệ thống chia tiền sân cho số suất cần tìm + chủ kèo. Giá chính xác hiển thị trên kèo sau khi tạo.
-                      {havePlayers > 1 && <strong className="block text-amber-700 mt-0.5">Lưu ý: {havePlayers - 1} người bạn mang theo chưa được tính khi chia tiền, phần của họ do bạn trả.</strong>}
+                      Hệ thống chia đều tiền sân cho mọi người trong kèo. Giá chính xác hiển thị trên kèo sau khi tạo.
+                      {havePlayers > 1 && <strong className="block text-amber-700 mt-0.5">Lưu ý: phần tiền của {havePlayers - 1} người đi cùng do bạn trả.</strong>}
                     </span>
                   </div>
                 </div>}
