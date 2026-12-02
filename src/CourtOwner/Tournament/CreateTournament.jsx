@@ -17,6 +17,7 @@ import {
   getSports,
   getTournament,
   getTournamentInvitations,
+  previewCheckIn,
   removeParticipant,
   updateMatchScore,
   updateTournamentInfo,
@@ -120,7 +121,10 @@ const emptyForm = (categoryId = '') => ({
   categoryType: 0, maxParticipants: 8, format: '', entryFee: '', prizes: [{ position: 'Vô địch', rewardAmount: '' }],
   // Hồ sơ gửi Admin duyệt theo ô: { RULES | STAFF_LIST | PLAN | CONTRACT: { url, fileName, size } }
   documents: {}, schedule: [],
+  // Nhân sự gửi kèm khi tạo: [{ id, role, usernameOrEmail, fullName, phone }]
+  staffs: [],
 })
+const CREATE_STAFF_ROLES = [['CHECKIN', 'Điểm danh'], ['REFEREE', 'Trọng tài'], ['OTHER', 'Khác']]
 
 // Tải dữ liệu theo khóa: đổi khóa thì tải lại, giữ dữ liệu cũ trong lúc chờ.
 function useLoad(load, key, enabled = true) {
@@ -274,8 +278,19 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
   }
   const handleCheckIn = (participant) =>
     runAction(() => checkInParticipant(childId, { participantId: participant.participantId, qrCode: null }), `Đã điểm danh "${participant.teamName || participant.fullName}".`)
-  // Quét / nhập mã vé TN-…: gửi nguyên chuỗi, BE tự tìm người tham gia
-  const handleCheckInByCode = (qrCode) => runAction(() => checkInParticipant(childId, { participantId: null, qrCode }), 'Đã điểm danh.')
+  // Quét / nhập mã QR của trận (TM-…) hoặc mã vé cũ (TN-…): kiểm tra trước (preview) rồi mới điểm danh
+  const handlePreviewCode = (qrCode) => previewCheckIn(childId, { qrCode })
+  const handleCheckInByCode = (qrCode) =>
+    runAction(() => checkInParticipant(childId, { qrCode }), (res) => `Đã điểm danh${res?.fullName ? ` "${res.teamName || res.fullName}"` : ''}${res?.roundName ? ` (${res.roundName})` : ''}.`)
+  // Điểm danh tay từ sơ đồ: gửi kèm matchId của trận (GET /bracket chỉ có tên đấu thủ → tìm participantId theo tên)
+  const handleCheckInSide = (match, side) => {
+    const participant = participants.find((p) => (side.id ? String(p.participantId) === String(side.id) : (p.teamName || p.fullName) === side.name))
+    if (!participant) {
+      showToast(`Không tìm thấy "${side.name}" trong danh sách người tham gia.`, 'error')
+      return
+    }
+    runAction(() => checkInParticipant(childId, { participantId: participant.participantId, matchId: match.id }), `Đã điểm danh "${side.name}" cho trận này.`)
+  }
 
   // ---------- Bốc thăm & chốt nhánh ----------
   const handleRandomPairing = () => runAction(() => executeRandomPairing(childId), 'Bốc thăm ghép đôi hoàn tất, các cặp đấu đã được tạo.', { reloadList: true })
@@ -403,6 +418,10 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
   const updateScheduleRow = (rowId, changes) =>
     setForm((prev) => ({ ...prev, schedule: prev.schedule.map((row) => (row.id === rowId ? { ...row, ...changes } : row)) }))
   const scheduleMinDate = [form.startDate, minScheduleDate()].filter(Boolean).sort().pop()
+  const updateStaff = (staffId, changes) =>
+    setForm((prev) => ({ ...prev, staffs: prev.staffs.map((staff) => (staff.id === staffId ? { ...staff, ...changes } : staff)) }))
+  // Nhân sự điểm danh tối đa số sân × 2 (số sân = số sân nhiều nhất trong 1 buổi của lịch sân). Không có lịch sân thì để BE kiểm tra
+  const maxCheckInStaff = Math.max(0, ...form.schedule.map((row) => row.courtIds?.length || 0)) * 2
   const handleCreateTournament = (event) => {
     event.preventDefault()
     if (!form.name.trim()) {
@@ -439,6 +458,16 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
     const scheduleError = validateSchedule(form.schedule, form)
     if (scheduleError) {
       showToast(scheduleError, 'error')
+      return
+    }
+    const staffs = form.staffs.filter((staff) => (staff.role === 'OTHER' ? staff.fullName.trim() || staff.phone.trim() : staff.usernameOrEmail.trim()))
+    if (staffs.some((staff) => staff.role === 'OTHER' && (!staff.fullName.trim() || !staff.phone.trim()))) {
+      showToast('Nhân sự vai trò "Khác" cần họ tên và số điện thoại.', 'error')
+      return
+    }
+    const checkInCount = staffs.filter((staff) => staff.role === 'CHECKIN').length
+    if (maxCheckInStaff && checkInCount > maxCheckInStaff) {
+      showToast(`Tối đa ${maxCheckInStaff} nhân sự điểm danh (số sân × 2).`, 'error')
       return
     }
     // Hồ sơ: bắt buộc Điều lệ; người chơi tổ chức (không phải chủ sân) bắt buộc Hợp đồng thuê sân
@@ -485,6 +514,12 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
       prizes: form.prizes
         .filter((prize) => prize.position.trim() && parseAmount(prize.rewardAmount) > 0)
         .map((prize) => ({ position: prize.position.trim(), rewardAmount: parseAmount(prize.rewardAmount) })),
+      // Mỗi phần tử cùng dạng body POST /tournaments/{id}/staff
+      staffs: staffs.length
+        ? staffs.map((staff) => (staff.role === 'OTHER'
+          ? { role: 'OTHER', fullName: staff.fullName.trim(), phone: staff.phone.trim() }
+          : { role: staff.role, usernameOrEmail: staff.usernameOrEmail.trim() }))
+        : null,
     }
     runAction(
       () => createTournament(payload),
@@ -787,7 +822,19 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
                             >
                               <span style={{ fontSize: '13px', fontWeight: won ? 900 : 700, color: info.name ? '#0F172A' : '#94A3B8', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                                 {info.name || (match.isBye ? 'Miễn đấu' : 'Chờ xác định')}
-                                {childStatus === 'IN_PROGRESS' && info.name && gateOf(match)?.absent.includes(info) &&<span style={{ marginLeft: '6px', fontSize: '11px', fontWeight: 600, color: '#B45309' }}>chưa điểm danh</span>}
+                                {childStatus === 'IN_PROGRESS' && info.name && gateOf(match)?.absent.includes(info) && (
+                                  canManage ? (
+                                    <button
+                                      type="button"
+                                      disabled={busy}
+                                      title="Điểm danh bên này cho trận này"
+                                      onClick={(event) => { event.stopPropagation(); handleCheckInSide(match, info) }}
+                                      style={{ marginLeft: '6px', fontSize: '11px', fontWeight: 600, color: '#B45309', background: '#FEF3C7', border: '1px solid #FDE68A', borderRadius: '6px', padding: '0 6px', cursor: 'pointer' }}
+                                    >
+                                      chưa điểm danh · Điểm danh
+                                    </button>
+                                  ) : <span style={{ marginLeft: '6px', fontSize: '11px', fontWeight: 600, color: '#B45309' }}>chưa điểm danh</span>
+                                )}
                               </span>
                               <span style={{ fontSize: '13px', fontWeight: 700, color: '#0F172A' }}>{score ?? ''}</span>
                             </div>
@@ -884,7 +931,7 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
                   <>
                   {childStatus !== 'CANCELLED' && childStatus !== 'FINISHED' && (
                     <div style={{ marginBottom: '10px' }}>
-                      <TournamentQrCheckIn onSubmit={handleCheckInByCode} disabled={busy} />
+                      <TournamentQrCheckIn onPreview={handlePreviewCode} onSubmit={handleCheckInByCode} disabled={busy} />
                     </div>
                   )}
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '460px', overflowY: 'auto' }}>
@@ -908,7 +955,7 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
                           </div>
                         </div>
                         {participant.isCheckedIn ? (
-                          <span style={{ fontSize: '11.5px', fontWeight: 600, color: '#15803D' }}>✓ Đã điểm danh</span>
+                          <span style={{ fontSize: '11.5px', fontWeight: 600, color: '#15803D' }} title="Đã điểm danh trận sắp đá của người này">✓ Đã điểm danh trận hiện tại</span>
                         ) : (
                           childStatus !== 'CANCELLED' && childStatus !== 'FINISHED' && (
                             <button onClick={() => handleCheckIn(participant)} disabled={busy} style={smallButton('#F0FDF4', '#15803D', '1px solid #BBF7D0')}>Điểm danh</button>
@@ -1246,6 +1293,37 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
             >
               + Thêm giải thưởng
             </button>
+
+            {/* Nhân sự nhập ngay khi tạo giải (BE 01/12: trường staffs). Trọng tài / nhân sự điểm danh cần tài khoản SportNexus */}
+            <div style={{ fontSize: '13px', fontWeight: 600, color: '#0F172A', marginBottom: '6px' }}>Nhân sự giải (không bắt buộc, thêm sau cũng được)</div>
+            {form.staffs.map((staff) => (
+              <div key={staff.id} style={{ display: 'grid', gridTemplateColumns: staff.role === 'OTHER' ? '1fr 1.2fr 1fr 32px' : '1fr 2.2fr 32px', gap: '8px', marginBottom: '6px' }}>
+                <select aria-label="Vai trò nhân sự" value={staff.role} onChange={(event) => updateStaff(staff.id, { role: event.target.value })} style={inputStyle}>
+                  {CREATE_STAFF_ROLES.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                </select>
+                {staff.role === 'OTHER' ? (
+                  <>
+                    <input aria-label="Họ tên nhân sự" maxLength={100} value={staff.fullName} onChange={(event) => updateStaff(staff.id, { fullName: event.target.value })} placeholder="Họ tên" style={inputStyle} />
+                    <input aria-label="Số điện thoại nhân sự" maxLength={15} inputMode="tel" value={staff.phone} onChange={(event) => updateStaff(staff.id, { phone: event.target.value })} placeholder="Số điện thoại" style={inputStyle} />
+                  </>
+                ) : (
+                  <input aria-label="Tên đăng nhập hoặc email" maxLength={100} value={staff.usernameOrEmail} onChange={(event) => updateStaff(staff.id, { usernameOrEmail: event.target.value })} placeholder="Tên đăng nhập hoặc email tài khoản SportNexus" style={inputStyle} />
+                )}
+                <button type="button" aria-label="Xóa nhân sự" onClick={() => setField('staffs', form.staffs.filter((other) => other.id !== staff.id))} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#94A3B8', display: 'flex', alignItems: 'center' }}>
+                  <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>close</span>
+                </button>
+              </div>
+            ))}
+            <button
+              type="button"
+              onClick={() => setField('staffs', [...form.staffs, { id: crypto.randomUUID(), role: 'CHECKIN', usernameOrEmail: '', fullName: '', phone: '' }])}
+              style={{ ...smallButton('#FFFFFF', '#334155', '1px dashed #CBD5E1') }}
+            >
+              + Thêm nhân sự
+            </button>
+            <div style={{ fontSize: '11.5px', color: '#64748B', fontWeight: 600, margin: '4px 0 16px' }}>
+              Nhân sự điểm danh quét mã QR từng trận, tối đa số sân × 2 người{maxCheckInStaff ? ` (lịch sân hiện tại: ${maxCheckInStaff} người)` : ''}. Trọng tài nhập tỉ số các trận được phân công.
+            </div>
 
             <div style={{ marginBottom: '16px' }}>
               <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#0F172A', marginBottom: '6px' }}>Giới thiệu giải (không bắt buộc)</label>

@@ -41,7 +41,12 @@ export const inviteToTournament = (childId, { userId, phone, teamId, message }) 
 export const getTournamentInvitations = async childId => (await getList(`${url(childId)}/invitations`)).items
 export const cancelTournamentInvitation = invitationId => del(`/api/v1/tournaments/invitations/${path(invitationId)}`)
 export const removeParticipant = (id, participantId) => del(`${url(id)}/participants/${path(participantId)}`)
-export const checkInParticipant = (id, { participantId, qrCode }) => post(`${url(id)}/check-in`, { participantId, qrCode })
+// Điểm danh theo trận (BE 01/12): { qrCode: "TM-…" | "TN-…" } hoặc { participantId, matchId? } (bỏ matchId = trận sớm nhất chưa điểm danh)
+export const checkInParticipant = (id, { participantId = null, qrCode = null, matchId = null }) =>
+  post(`${url(id)}/check-in`, { participantId, qrCode, matchId })
+// Kiểm tra mã trước, không ghi gì: { canCheckIn, reason, fullName, avatarUrl, teamName, matchId, roundName, startTime, courtName }
+export const previewCheckIn = (id, { participantId = null, qrCode = null, matchId = null }) =>
+  post(`${url(id)}/check-in/preview`, { participantId, qrCode, matchId })
 
 // ---------- Bốc thăm & nhánh đấu ----------
 export const executeRandomPairing = id => post(`${url(id)}/execute-random-pairing`)
@@ -75,7 +80,7 @@ export const assignMatchOfficials = (matchId, staffIds) => put(`/api/v1/matches/
 
 // ---------- Nhân sự giải (trọng tài, người ghi điểm): người có accountId nhập được tỉ số ----------
 export const getTournamentStaff = async id => (await getList(`${url(id)}/staff`)).items
-// { fullName, phone, role: REFEREE | SCORER | OTHER, accountId?, note? }
+// { fullName, phone, role: REFEREE | CHECKIN | OTHER, accountId?, usernameOrEmail?, note? } (CHECKIN bắt buộc tài khoản)
 export const addTournamentStaff = (id, payload) => post(`${url(id)}/staff`, payload)
 export const removeTournamentStaff = (id, staffId) => del(`${url(id)}/staff/${path(staffId)}`)
 // PUT /api/v1/tournaments/{id}/staff/{staffId}: body giống thêm nhân sự (ghi đè toàn bộ)

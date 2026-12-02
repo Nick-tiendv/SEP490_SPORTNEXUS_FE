@@ -71,9 +71,9 @@ const TABS = [
   { key: 'teams', label: 'Đội của tôi', icon: 'groups' },
   { key: 'invitations', label: 'Lời mời giải', icon: 'mail' },
   { key: 'organize', label: 'Giải tôi tổ chức', icon: 'campaign' },
-  // Chỉ người được BTC thêm làm trọng tài / người nhập điểm mới thấy: FE chỉ biết qua my-staff-matches có trận
+  // Chỉ người được BTC thêm làm trọng tài / nhân sự điểm danh mới thấy: FE chỉ biết qua my-staff-matches có trận
   // (BE chưa có API "giải tôi làm nhân sự" nên trước khi giải sinh sơ đồ trọng tài chưa thấy tab)
-  { key: 'referee', label: 'Trận tôi làm trọng tài', icon: 'sports' },
+  { key: 'referee', label: 'Trận tôi làm nhân sự', icon: 'sports' },
 ]
 
 function TournamentCard({ tournament, actions, onOpen }) {

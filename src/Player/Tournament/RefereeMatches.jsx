@@ -1,45 +1,34 @@
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { checkInTournament, getTournamentParticipants, updateMatchScore } from '../../api/player/tournamentApi.js'
-import { useApi } from '../../hooks/useApi.js'
+import { checkInTournament, getMatch, previewTournamentCheckIn, updateMatchScore } from '../../api/player/tournamentApi.js'
 import MatchScoreModal from '../../components/common/MatchScoreModal.jsx'
 import TournamentQrCheckIn from '../../components/common/TournamentQrCheckIn.jsx'
 
 const dateTime = (value) => (value ? new Date(value).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : 'Chưa xếp giờ')
-const ROLE_LABEL = { REFEREE: 'Trọng tài', SCORER: 'Người nhập điểm', OTHER: 'Nhân sự' }
+// SCORER đã gộp vào REFEREE (BE). CHECKIN: nhân sự điểm danh (BE 01/12)
+const ROLE_LABEL = { REFEREE: 'Trọng tài', SCORER: 'Trọng tài', CHECKIN: 'Nhân sự điểm danh', OTHER: 'Nhân sự' }
+const roleOf = (m) => String(m.staffRole || '').toUpperCase()
+const isCheckInStaff = (m) => roleOf(m) === 'CHECKIN'
+const isReferee = (m) => ['REFEREE', 'SCORER'].includes(roleOf(m))
 
-// Điểm danh của trọng tài: quét / nhập mã vé TN-… hoặc bấm theo danh sách
-// (BE 25/11 mở quyền POST /tournaments/{id}/check-in cho trọng tài có tài khoản của giải)
-function CheckInList({ tournamentId }) {
-  const participants = useApi(() => getTournamentParticipants(tournamentId), [tournamentId], { initialData: [] })
-  const [busyId, setBusyId] = useState('')
-  const [query, setQuery] = useState('')
-  const list = participants.data || []
-  const fold = (text) => String(text || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd')
-  const shown = list
-    .filter((p) => !query.trim() || fold(`${p.teamName || ''} ${p.fullName || ''} ${p.username || ''}`).includes(fold(query.trim())))
-    .sort((a, b) => Number(!!a.isCheckedIn) - Number(!!b.isCheckedIn))
-  const done = list.filter((p) => p.isCheckedIn).length
+// Điểm danh của nhân sự điểm danh (BE 01/12: chỉ BTC, Admin, nhân sự CHECKIN; trọng tài không còn điểm danh).
+// Quét mã QR của trận (TM-…) → kiểm tra trước (preview) để đối chiếu ảnh → Điểm danh.
+// Hoặc điểm danh tay từng bên theo danh sách trận (gửi participantId + matchId).
+function MatchCheckIn({ matches, onChanged }) {
+  const [busyKey, setBusyKey] = useState('')
+  // Giải 1 tầng: id giải trên trận là id dùng cho API điểm danh
+  const tournamentId = matches[0]?.tournamentId
+  const finished = (m) => String(m.status).toUpperCase() === 'FINISHED'
+  const known = (name) => name && name !== 'TBD'
+  const pending = matches
+    .filter((m) => !finished(m) && known(m.participant1Name) && known(m.participant2Name))
+    .sort((x, y) => String(x.startTime || '9').localeCompare(String(y.startTime || '9')))
 
-  const checkIn = async (p) => {
-    setBusyId(p.participantId)
-    try {
-      await checkInTournament(tournamentId, { participantId: p.participantId })
-      toast.success(`Đã điểm danh ${p.teamName || p.fullName}.`)
-      participants.refresh()
-    } catch (error) {
-      toast.error(error?.message || 'Không điểm danh được.')
-    } finally {
-      setBusyId('')
-    }
-  }
-
-  // Quét / nhập mã vé TN-… của người chơi: gửi nguyên chuỗi, BE tự tìm người tham gia
   const checkInByCode = async (qrCode) => {
     try {
-      await checkInTournament(tournamentId, { qrCode })
-      toast.success('Đã điểm danh.')
-      participants.refresh()
+      const res = await checkInTournament(tournamentId, { qrCode })
+      toast.success(`Đã điểm danh${res?.fullName ? ` ${res.teamName || res.fullName}` : ''}${res?.roundName ? ` (${res.roundName})` : ''}.`)
+      onChanged()
       return true
     } catch (error) {
       toast.error(error?.message || 'Không điểm danh được.')
@@ -47,41 +36,62 @@ function CheckInList({ tournamentId }) {
     }
   }
 
-  if (participants.loading && !list.length) return <p className="snx-muted">Đang tải người tham gia…</p>
-  if (participants.error) return <div className="snx-alert snx-alert--error">{participants.error}</div>
-  if (!list.length) return <p className="snx-muted">Giải chưa có người tham gia.</p>
+  // my-staff-matches không kèm participantId → lấy từ chi tiết trận
+  const checkInSide = async (m, n) => {
+    const key = `${m.matchId}|${n}`
+    setBusyKey(key)
+    try {
+      const raw = await getMatch(m.matchId)
+      const participantId = raw?.[`participant${n}Id`]
+      if (!participantId) throw new Error('Không tìm thấy người tham gia của trận.')
+      await checkInTournament(m.tournamentId, { participantId, matchId: m.matchId })
+      toast.success(`Đã điểm danh ${m[`participant${n}Name`]} cho trận này.`)
+      onChanged()
+    } catch (error) {
+      toast.error(error?.message || 'Không điểm danh được.')
+    } finally {
+      setBusyKey('')
+    }
+  }
+
   return (
     <div className="snx-stack" style={{ gap: 10 }}>
-      <TournamentQrCheckIn onSubmit={checkInByCode} />
-      <div className="snx-row">
-        <span className="snx-muted">Đã điểm danh {done}/{list.length}. Người chưa đóng lệ phí không điểm danh được.</span>
-        <span className="snx-spacer" />
-        <input className="snx-input" style={{ width: 220 }} placeholder="Tìm tên / tên đội" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Tìm người tham gia" />
-      </div>
-      <div className="snx-list">
-        {shown.map((p) => (
-          <div key={p.participantId} className="snx-list-item">
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <strong style={{ fontSize: 14 }}>{p.teamName || p.fullName}</strong>
-              <div className="snx-muted">{p.teamName ? (p.teamMembers || []).map((m) => m.fullName).join(', ') : p.username ? `@${p.username}` : ''}</div>
+      {tournamentId && <TournamentQrCheckIn onPreview={(qrCode) => previewTournamentCheckIn(tournamentId, { qrCode })} onSubmit={checkInByCode} />}
+      <p className="snx-muted" style={{ margin: 0 }}>Mở điểm danh từ 45 phút trước giờ trận. Đội được tính có mặt khi ít nhất 1 thành viên đã điểm danh.</p>
+      {!pending.length ? <p className="snx-muted">Chưa có trận nào chờ điểm danh.</p> : (
+        <div className="snx-list">
+          {pending.map((m) => (
+            <div key={m.matchId} className="snx-list-item" style={{ alignItems: 'flex-start', flexWrap: 'wrap' }}>
+              <div style={{ minWidth: 92 }}><strong style={{ fontSize: 14 }}>{dateTime(m.startTime)}</strong><div className="snx-muted">{m.courtName || 'Chưa xếp sân'}</div></div>
+              <div style={{ flex: 1, minWidth: 200 }}>
+                <div className="snx-muted">{m.roundName}</div>
+                {[1, 2].map((n) => {
+                  const checked = m[`participant${n}CheckedIn`] === true
+                  const key = `${m.matchId}|${n}`
+                  return (
+                    <div key={n} className="snx-row" style={{ gap: 8, marginTop: 4 }}>
+                      <strong style={{ fontSize: 14, flex: 1 }}>{m[`participant${n}Name`]}</strong>
+                      {checked
+                        ? <span className="snx-badge snx-badge--green">Đã điểm danh</span>
+                        : <button type="button" className="snx-btn snx-btn--secondary snx-btn--sm" disabled={!!busyKey} onClick={() => checkInSide(m, n)}>{busyKey === key ? 'Đang điểm danh…' : 'Điểm danh'}</button>}
+                    </div>
+                  )
+                })}
+              </div>
             </div>
-            {p.isCheckedIn
-              ? <span className="snx-badge snx-badge--green">Đã điểm danh</span>
-              : <button type="button" className="snx-btn snx-btn--primary snx-btn--sm" disabled={busyId === p.participantId} onClick={() => checkIn(p)}>{busyId === p.participantId ? 'Đang điểm danh…' : 'Điểm danh'}</button>}
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
 
-// Trận tôi được nhập tỉ số (GET /tournaments/my-staff-matches): trận chưa đá + trận đã xong trong 72 giờ của giải tôi là
-// nhân sự có tài khoản. Trọng tài chỉ nhập tỉ số (nhóm + BE chốt 23/11, không chấm Fair Play).
+// Trận của các giải tôi là nhân sự (GET /tournaments/my-staff-matches): trận chưa đá + trận đã xong trong 72 giờ.
+// Trọng tài nhập tỉ số trận được phân công; nhân sự điểm danh quét mã QR từng trận.
 // Hết giải thì danh sách rỗng, tài khoản trở lại như người chơi thường.
 export default function RefereeMatches({ matches }) {
   const [scoring, setScoring] = useState(null)
   const [openId, setOpenId] = useState(null) // giải đang mở
-  const [view, setView] = useState('score') // 'score' | 'checkin'
   // Trận miễn đấu tự có kết quả, không có gì để nhập
   const list = (matches.data || []).filter((m) => !/miễn đấu/i.test(m.roundName || ''))
 
@@ -92,19 +102,19 @@ export default function RefereeMatches({ matches }) {
       <div className="snx-card">
         <div className="snx-empty" style={{ paddingBottom: 8 }}>
           <span className="material-symbols-outlined">sports</span>
-          <strong>Chưa có trận nào cần bạn nhập tỉ số</strong>
+          <strong>Chưa có trận nào cần bạn xử lý</strong>
         </div>
         <ol className="snx-muted" style={{ margin: '0 auto', maxWidth: 520, paddingLeft: 20, lineHeight: 1.7 }}>
-          <li>Ban tổ chức thêm bạn làm trọng tài / người nhập điểm của giải (bằng số điện thoại tài khoản của bạn).</li>
+          <li>Ban tổ chức thêm bạn làm trọng tài hoặc nhân sự điểm danh của giải (bằng tài khoản của bạn).</li>
           <li>Khi giải chốt danh sách và sinh sơ đồ, các trận của giải hiện ở đây.</li>
-          <li>Tại sân, bạn điểm danh hai bên rồi nhập tỉ số; sửa được tỉ số trận đã xong trong 72 giờ.</li>
+          <li>Nhân sự điểm danh quét mã QR từng trận; trọng tài nhập tỉ số trận được phân công, sửa được trong 72 giờ.</li>
         </ol>
-        <p className="snx-muted" style={{ textAlign: 'center', fontSize: 12.5 }}>Quyền nhập tỉ số hết khi giải kết thúc.</p>
+        <p className="snx-muted" style={{ textAlign: 'center', fontSize: 12.5 }}>Quyền nhân sự hết khi giải kết thúc.</p>
       </div>
     )
   }
 
-  // Gom theo giải; mỗi giải một thẻ, bấm vào mới hiện lịch nhập tỉ số (rootTournament… chỉ còn ở BE cũ)
+  // Gom theo giải; mỗi giải một thẻ, bấm vào mới hiện lịch (rootTournament… chỉ còn ở BE cũ)
   const finished = (m) => String(m.status).toUpperCase() === 'FINISHED'
   const ready = (m) => !finished(m) && m.participant1Name && m.participant2Name && m.participant1Name !== 'TBD' && m.participant2Name !== 'TBD'
   const groups = []
@@ -114,17 +124,19 @@ export default function RefereeMatches({ matches }) {
     if (!group) groups.push(group = { id, name: m.rootTournamentName || m.tournamentName, facilityName: m.facilityName, matches: [] })
     group.matches.push(m)
   }
-  // BTC đã phân trọng tài cho giải thì chỉ hiện trận được phân cho mình; giải chưa phân trận nào thì hiện tất cả
   for (const group of groups) {
+    group.checkIn = group.matches.some(isCheckInStaff)
+    group.referee = group.matches.some(isReferee)
+    // BTC đã phân trọng tài cho giải thì chỉ hiện trận được phân cho mình; giải chưa phân trận nào thì hiện tất cả
     group.assignedOnly = group.matches.some((m) => m.isAssignedOfficial)
-    if (group.assignedOnly) group.matches = group.matches.filter((m) => m.isAssignedOfficial)
+    group.scoreMatches = group.matches.filter((m) => isReferee(m) && (!group.assignedOnly || m.isAssignedOfficial))
   }
   const open = groups.find((g) => g.id === openId)
 
   if (!open) {
     return (
       <div className="snx-card">
-        <p className="snx-muted" style={{ marginTop: 0 }}>Bạn là trọng tài / người nhập điểm của {groups.length} giải. Chọn giải để xem lịch và nhập tỉ số.</p>
+        <p className="snx-muted" style={{ marginTop: 0 }}>Bạn là nhân sự của {groups.length} giải. Chọn giải để xem lịch.</p>
         <div className="snx-grid snx-grid--2">
           {groups.map((g) => {
             const waiting = g.matches.filter(ready).length
@@ -136,7 +148,8 @@ export default function RefereeMatches({ matches }) {
                   <strong style={{ fontSize: 14.5, display: 'block' }}>{g.name}</strong>
                   <span className="snx-muted" style={{ fontSize: 12.5 }}>{g.facilityName}</span>
                   <span style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
-                    {waiting > 0 && <span className="snx-badge snx-badge--amber">{waiting} trận chờ nhập tỉ số</span>}
+                    {g.checkIn && <span className="snx-badge snx-badge--blue">Nhân sự điểm danh</span>}
+                    {g.referee && waiting > 0 && <span className="snx-badge snx-badge--amber">{waiting} trận chờ đá</span>}
                     <span className="snx-badge snx-badge--gray">{done}/{g.matches.length} trận đã có kết quả</span>
                   </span>
                 </span>
@@ -151,7 +164,7 @@ export default function RefereeMatches({ matches }) {
 
   // Trận chờ nhập tỉ số lên trước, rồi trận chưa đủ hai bên, rồi trận đã xong; cùng nhóm thì trận được phân công trước, rồi theo giờ
   const rank = (m) => (ready(m) ? 0 : finished(m) ? 2 : 1)
-  const sorted = [...open.matches].sort((x, y) => rank(x) - rank(y) || Number(!!y.isAssignedOfficial) - Number(!!x.isAssignedOfficial) || String(x.startTime || '').localeCompare(String(y.startTime || '')))
+  const sorted = [...open.scoreMatches].sort((x, y) => rank(x) - rank(y) || Number(!!y.isAssignedOfficial) - Number(!!x.isAssignedOfficial) || String(x.startTime || '').localeCompare(String(y.startTime || '')))
 
   return (
     <div className="snx-card">
@@ -164,13 +177,9 @@ export default function RefereeMatches({ matches }) {
           <div className="snx-muted" style={{ fontSize: 12.5 }}>{open.facilityName}</div>
         </div>
       </div>
-      <div className="snx-row" style={{ gap: 6, marginBottom: 10 }}>
-        {[['score', 'Nhập tỉ số'], ['checkin', 'Điểm danh']].map(([key, label]) => (
-          <button key={key} type="button" className={`snx-btn snx-btn--sm ${view === key ? 'snx-btn--primary' : 'snx-btn--secondary'}`} onClick={() => setView(key)}>{label}</button>
-        ))}
-      </div>
-      {view === 'checkin' ? <CheckInList key={open.id} tournamentId={open.id} /> : (<>
-      <p className="snx-muted" style={{ marginTop: 0 }}>Bạn nhập được tỉ số các trận của giải tới khi giải kết thúc. Hai bên phải điểm danh trước khi thi đấu: bên vắng mặt bị xử thua. Sửa tỉ số trận đã xong sẽ tính lại Elo và mở lại thời gian khiếu nại.{open.assignedOnly ? ' Chỉ hiện các trận Ban tổ chức phân công cho bạn.' : ''}</p>
+      {open.checkIn && <MatchCheckIn key={open.id} matches={open.matches} onChanged={() => matches.refresh?.()} />}
+      {open.referee && (<>
+      <p className="snx-muted" style={{ marginTop: open.checkIn ? 16 : 0 }}>Bạn nhập tỉ số các trận được phân công tới khi giải kết thúc. Hai bên phải điểm danh trước khi thi đấu: bên vắng mặt bị xử thua. Sửa tỉ số trận đã xong sẽ tính lại Elo và mở lại thời gian khiếu nại.{open.assignedOnly ? ' Chỉ hiện các trận Ban tổ chức phân công cho bạn.' : ''}</p>
       <div className="snx-list">
         {sorted.map((m) => (
           <div key={m.matchId} className="snx-list-item" style={{ alignItems: 'flex-start' }}>
@@ -179,9 +188,11 @@ export default function RefereeMatches({ matches }) {
               <strong style={{ fontSize: 14 }}>{m.participant1Name || 'Chờ xác định'} <span className="snx-muted">vs</span> {m.participant2Name || 'Chờ xác định'}</strong>
               <div className="snx-muted">{[m.rootTournamentName !== m.tournamentName && m.tournamentName, m.roundName].filter(Boolean).join(' · ')}</div>
               <div style={{ display: 'flex', gap: 6, marginTop: 4, flexWrap: 'wrap' }}>
-                <span className="snx-badge snx-badge--blue">{ROLE_LABEL[String(m.staffRole || '').toUpperCase()] || m.staffRole}</span>
+                <span className="snx-badge snx-badge--blue">{ROLE_LABEL[roleOf(m)] || m.staffRole}</span>
                 {m.isAssignedOfficial && <span className="snx-badge snx-badge--green">Được phân công trận này</span>}
                 {String(m.status).toUpperCase() === 'FINISHED' && <span className="snx-badge snx-badge--gray">Đã có kết quả</span>}
+                {!finished(m) && m.participant1CheckedIn === false && m.participant1Name && <span className="snx-badge snx-badge--amber">{m.participant1Name} chưa điểm danh</span>}
+                {!finished(m) && m.participant2CheckedIn === false && m.participant2Name && <span className="snx-badge snx-badge--amber">{m.participant2Name} chưa điểm danh</span>}
               </div>
             </div>
             <button
