@@ -3,6 +3,33 @@ import { withLegacyAddress } from '../../utils/vnAddress.js'
 
 export const FACILITIES_ENDPOINT = '/api/v1/facilities'
 
+// Cơ sở bị Admin khóa (isLocked), chủ sân bị khóa (isOwnerLocked) hoặc tạm ngưng do khiếu nại (isSuspended):
+// không hiện ở danh sách đặt sân / tạo kèo / gợi ý
+const isBookableFacility = (facility) =>
+  facility?.isLocked !== true && facility?.isOwnerLocked !== true && facility?.isSuspended !== true
+
+// /facilities/search không trả các cờ trên: lấy id cơ sở bị chặn từ GET /facilities (nhớ 60 giây)
+const BLOCKED_IDS_TTL_MS = 60 * 1000
+let blockedIdsCache = { at: 0, promise: null }
+function getBlockedFacilityIds() {
+  if (!blockedIdsCache.promise || Date.now() - blockedIdsCache.at > BLOCKED_IDS_TTL_MS) {
+    const promise = apiClient
+      .get(FACILITIES_ENDPOINT, { skipAuth: true })
+      .then((response) => {
+        const list = response.data?.data ?? response.data
+        return new Set((Array.isArray(list) ? list : []).filter((f) => !isBookableFacility(f)).map((f) => String(f.id)))
+      })
+      .catch((error) => {
+        // Lỗi thì không nhớ để lần sau thử lại; vẫn trả kết quả tìm kiếm
+        blockedIdsCache = { at: 0, promise: null }
+        console.warn('[facilityApi] Không lấy được danh sách cơ sở bị khóa:', error)
+        return new Set()
+      })
+    blockedIdsCache = { at: Date.now(), promise }
+  }
+  return blockedIdsCache.promise
+}
+
 /**
  * Lấy danh sách toàn bộ cơ sở thể thao từ Backend API /api/v1/facilities
  * @returns {Promise<Array>} Danh sách cơ sở thể thao
@@ -12,10 +39,10 @@ export async function getFacilities() {
     const response = await apiClient.get(FACILITIES_ENDPOINT, { skipAuth: true })
     const body = response.data
     if (body?.statusCode === 200 && Array.isArray(body?.data)) {
-      return body.data.map(withLegacyAddress)
+      return body.data.filter(isBookableFacility).map(withLegacyAddress)
     }
     if (Array.isArray(body)) {
-      return body.map(withLegacyAddress)
+      return body.filter(isBookableFacility).map(withLegacyAddress)
     }
     return []
   } catch (error) {
@@ -219,14 +246,22 @@ export async function searchFacilities(params = {}) {
         cleanParams[key] = val
       }
     })
-    const response = await apiClient.get(`${FACILITIES_ENDPOINT}/search`, {
-      params: cleanParams,
-      skipAuth: true,
-    })
+    const [response, blockedIds] = await Promise.all([
+      apiClient.get(`${FACILITIES_ENDPOINT}/search`, { params: cleanParams, skipAuth: true }),
+      getBlockedFacilityIds(),
+    ])
+    const isShown = (f) => isBookableFacility(f) && !blockedIds.has(String(f?.id))
     const body = response.data
     const data = body?.data || body?.result || body
-    if (data && Array.isArray(data.items)) return { ...data, items: data.items.map(withLegacyAddress) }
-    if (Array.isArray(data)) return { items: data.map(withLegacyAddress), totalItems: data.length, page: 1, pageSize: data.length }
+    if (data && Array.isArray(data.items)) {
+      const items = data.items.filter(isShown)
+      const hidden = data.items.length - items.length
+      return { ...data, items: items.map(withLegacyAddress), totalItems: Math.max(0, (Number(data.totalItems) || data.items.length) - hidden) }
+    }
+    if (Array.isArray(data)) {
+      const items = data.filter(isShown)
+      return { items: items.map(withLegacyAddress), totalItems: items.length, page: 1, pageSize: items.length }
+    }
     return { items: [], totalItems: 0, page: 1, pageSize: 20 }
   } catch (error) {
     console.warn('[facilityApi] Lỗi khi tìm kiếm cơ sở:', error)
