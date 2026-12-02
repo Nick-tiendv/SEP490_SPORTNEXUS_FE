@@ -867,17 +867,8 @@ function Dashboard() {
   const currentUser = useCurrentUser()
   const standing = usePlayerStanding()
   const navigate = useNavigate()
-
-  // Tự động chuyển hướng sang trang Quản trị nếu tài khoản có vai trò là Court Owner hoặc Admin
-  useEffect(() => {
-    try {
-      const savedRole = localStorage.getItem('sportnexus_user_role')
-      if (savedRole === 'court_owner' || savedRole === 'admin') {
-        navigate('/owner/dashboard', { replace: true })
-      }
-    } catch { /* bỏ qua: không ảnh hưởng luồng chính */ }
-  }, [navigate])
-
+  // Chuyển trang theo vai trò do ProtectedRoute lo (đọc vai trò thật từ phiên đăng nhập).
+  // Không đọc sportnexus_user_role ở đây: giá trị cũ / của tab khác làm /dashboard ↔ /owner/dashboard đá nhau vô hạn.
 
   const {
     selectedSports,
