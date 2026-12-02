@@ -18,9 +18,12 @@ const isFootball = (name) => /bong da|futsal|football|soccer/.test(fold(name))
 export default function MatchScoreModal({ matchId, title = 'Nhập tỉ số', submitLabel = 'Lưu tỉ số', withNote = false, requireCheckIn = false, onSubmit, onClose }) {
   const match = useApi(() => getMatch(matchId), [matchId], { initialData: null })
   const m = match.data
-  const roster = useApi(() => getTournamentParticipants(m.tournamentId), [m?.tournamentId], { initialData: [], enabled: requireCheckIn && !!m?.tournamentId })
+  // Chi tiết trận có participant1CheckedIn / participant2CheckedIn (điểm danh theo trận) thì không cần tải danh sách người tham gia
+  const perMatch = typeof m?.participant1CheckedIn === 'boolean' && typeof m?.participant2CheckedIn === 'boolean'
+  const roster = useApi(() => getTournamentParticipants(m.tournamentId), [m?.tournamentId], { initialData: [], enabled: requireCheckIn && !!m?.tournamentId && !perMatch })
+  const side = (n) => ({ id: m[`participant${n}Id`], name: m[`participant${n}Name`], checkedIn: perMatch ? m[`participant${n}CheckedIn`] : null })
   const gate = requireCheckIn && m && String(m.status).toUpperCase() !== 'FINISHED'
-    ? checkInGate([{ id: m.participant1Id, name: m.participant1Name }, { id: m.participant2Id, name: m.participant2Name }], roster.data)
+    ? checkInGate([side(1), side(2)], roster.data)
     : null
   const gateMode = gate?.mode || 'OK'
   const gateLoading = requireCheckIn && roster.loading
