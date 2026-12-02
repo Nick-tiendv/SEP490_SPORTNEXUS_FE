@@ -16,6 +16,7 @@ import { vnDateKey } from '../../utils/vnTime.js'
 import { isValidEmail } from '../../utils/email.js'
 import { RECURRING_CANCEL_LOCKED_TEXT, isRecurringCancelLocked } from '../Booking/Recurring/recurringBooking.js'
 import FacilityShop from '../Shop/FacilityShop.jsx'
+import TournamentMatchQrList from './TournamentMatchQrList.jsx'
 
 const clockVN = (value) => (value ? new Date(value).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '—')
 
@@ -41,8 +42,10 @@ function checkInWindowOf(ticket, nowMs) {
 const dateVN = (value) => (value ? new Date(value).toLocaleDateString('vi-VN') : '—')
 
 // Dữ liệu vé từ BE (booking detail / LFG qr-ticket / tournament qr-ticket) -> dạng giao diện đang dùng
-const toTicket = ({ id, queryId, qrCode, facilityId, facilityName, facilityAddress, facilityImageUrl, courtName, sportName, startTime, endTime, checkInOpensAt, status, amount, sportType, timeRangeLabel, groupedBookingIds, isNoShow, anyCheckedIn, isRecurring, voucherDiscountAmount, voucherReturned }) => ({
+const toTicket = ({ id, queryId, qrCode, facilityId, facilityName, facilityAddress, facilityImageUrl, courtName, sportName, startTime, endTime, checkInOpensAt, status, amount, sportType, timeRangeLabel, groupedBookingIds, isNoShow, anyCheckedIn, isRecurring, voucherDiscountAmount, voucherReturned, matches }) => ({
   id,
+  // Vé giải: mã QR từng trận (TM-...)
+  matches: Array.isArray(matches) ? matches : [],
   // Voucher của đơn: số tiền đã giảm, và đã được trả lại ví chưa (đơn hủy có hoàn)
   voucherDiscountAmount: Number(voucherDiscountAmount) || 0,
   voucherReturned: Boolean(voucherReturned),
@@ -289,6 +292,7 @@ function CheckInQR() {
               sportType: res?.tournamentName || 'GIẢI ĐẤU',
               status: tournamentCheckedIn ? 'CHECKED_IN' : res?.tournamentStatus,
               anyCheckedIn: tournamentCheckedIn,
+              matches: res?.matches,
             })
           }
         }
@@ -580,6 +584,7 @@ function CheckInQR() {
         isBookingCheckedIn: tournamentCheckedIn,
         status: tournamentCheckedIn ? 'CHECKED_IN' : res?.tournamentStatus,
         isNoShow: false,
+        matches: Array.isArray(res?.matches) ? res.matches : [],
       }
     }
     return null
@@ -593,8 +598,11 @@ function CheckInQR() {
 
   // Tự hỏi lại BE mỗi 20 giây khi vé còn hiệu lực check-in (chủ sân quét trên máy của họ), giữ cố định mã QR.
   // Có thông báo mới (vd "Đã điểm danh giải đấu") thì hỏi lại ngay để làm mờ mã.
+  // Vé giải: isCheckedIn chỉ là "đã điểm danh trận hiện tại", trận đó xong thì mã dùng lại cho trận sau,
+  // nên vẫn hỏi lại khi mã đang mờ để cập nhật trạng thái và mã QR từng trận.
+  const keepPolling = ticketType === 'tournament' && !isCancelled
   useEffect(() => {
-    if (!activeTicketId || isQrDisabled) return undefined
+    if (!activeTicketId || (isQrDisabled && !keepPolling)) return undefined
     const groupedIds = activeGroupedIdsKey ? activeGroupedIdsKey.split(',') : []
     const refresh = () => {
       pollTicketStatus({
@@ -613,9 +621,11 @@ function CheckInQR() {
               isNoShow: Boolean(nextState.isNoShow),
               anyCheckedIn: Boolean(nextState.isBookingCheckedIn),
               qrCode: prev.qrCode,
+              ...(nextState.matches ? { matches: nextState.matches } : {}),
             }
           })
-          if (String(nextState.status).toUpperCase() === 'CHECKED_IN' || nextState.isBookingCheckedIn) {
+          // Chỉ báo khi vừa chuyển sang đã check-in (vé giải vẫn hỏi lại khi đã điểm danh)
+          if (!isQrDisabled && (String(nextState.status).toUpperCase() === 'CHECKED_IN' || nextState.isBookingCheckedIn)) {
             setToastMessage(ticketType === 'tournament' ? '🎉 Bạn đã được điểm danh vào giải đấu!' : '🎉 Chủ sân đã quét vé, bạn đã check-in thành công!')
           }
         })
@@ -627,7 +637,7 @@ function CheckInQR() {
       clearInterval(timer)
       window.removeEventListener(LIVE_REFRESH_EVENT, refresh)
     }
-  }, [activeTicketId, activeTicketQueryId, activeGroupedIdsKey, ticketType, isQrDisabled, pollTicketStatus])
+  }, [activeTicketId, activeTicketQueryId, activeGroupedIdsKey, ticketType, isQrDisabled, keepPolling, pollTicketStatus])
 
   // Modal Check-out và Đánh giá sau trận
   const [showCheckOutModal, setShowCheckOutModal] = useState(false)
@@ -799,7 +809,10 @@ function CheckInQR() {
     sportColor: h.type === 'BOOKING' ? 'cyan' : 'green',
     sportIcon: 'sports',
     amount: TICKET_TYPES[h.type] || h.type,
-    status: h.type === 'TOURNAMENT' ? (h.tournamentName || 'Giải đấu') : `Ca ${clockVN(h.startTime)} - ${clockVN(h.endTime)}`,
+    // Vé giải: mỗi trận 1 dòng (BE 01/12) kèm vòng đấu và ca của trận; lượt điểm danh cả giải cũ không có giờ
+    status: h.type === 'TOURNAMENT'
+      ? [h.tournamentName || 'Giải đấu', h.roundName, h.startTime && `Ca ${clockVN(h.startTime)} - ${clockVN(h.endTime)}`].filter(Boolean).join(' · ')
+      : `Ca ${clockVN(h.startTime)} - ${clockVN(h.endTime)}`,
     authMethod: 'Quét QR tại cổng',
     authIcon: 'qr',
     isLate: h.isLate,
@@ -1932,6 +1945,9 @@ function CheckInQR() {
               </span>
             </button>
           </div>
+
+          {/* Vé giải: mã QR riêng cho từng trận */}
+          {ticketType === 'tournament' && <TournamentMatchQrList matches={ticketData?.matches} />}
 
           {/* Card 3: Backup OTP Code Card */}
           <div

@@ -46,7 +46,8 @@ test('Vé check-in QR: giữ cố định QR theo từng booking và đã xóa p
   assert.ok(pollFnMatch, 'Không tìm thấy pollTicketStatus')
   assert.doesNotMatch(pollFnMatch[0], /\bgetBookingQrTicket\b/)
 
-  const pollEffectMatch = checkInSrc.match(/useEffect\(\(\) => \{\s*if \(!activeTicketId \|\| isQrDisabled\)[\s\S]*?\}, \[activeTicketId/)
+  // Vé giải vẫn hỏi lại khi mã đang mờ (điểm danh theo trận): điều kiện có thêm keepPolling
+  const pollEffectMatch = checkInSrc.match(/useEffect\(\(\) => \{\s*if \(!activeTicketId \|\| (?:isQrDisabled|\(isQrDisabled && !keepPolling\))\)[\s\S]*?\}, \[activeTicketId/)
   assert.ok(pollEffectMatch, 'Không tìm thấy useEffect poll trạng thái')
   assert.doesNotMatch(pollEffectMatch[0], /\bfetchTicket\b/)
   assert.doesNotMatch(pollEffectMatch[0], /\bgetBookingQrTicket\b/)
