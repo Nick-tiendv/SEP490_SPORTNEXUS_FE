@@ -17,6 +17,7 @@ import { isValidEmail } from '../../utils/email.js'
 import { RECURRING_CANCEL_LOCKED_TEXT, isRecurringCancelLocked } from '../Booking/Recurring/recurringBooking.js'
 import FacilityShop from '../Shop/FacilityShop.jsx'
 import TournamentMatchQrList from './TournamentMatchQrList.jsx'
+import TicketInfoPanel from './TicketInfoPanel.jsx'
 
 const clockVN = (value) => (value ? new Date(value).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '—')
 
@@ -641,10 +642,11 @@ function CheckInQR() {
 
   // Modal Check-out và Đánh giá sau trận
   const [showCheckOutModal, setShowCheckOutModal] = useState(false)
-  const [rightTabState, setRightTab] = useState('rating') // 'rating' | 'history'
+  // Mặc định xem thông tin vé; lịch sử check-in chỉ hiện khi bấm nút của nó
+  const [rightTabState, setRightTab] = useState('info') // 'info' | 'rating' | 'history'
   // Chấm Fair Play bạn chơi chỉ áp dụng cho vé ghép kèo (LFG), đặt sân thường không có
   const canRatePlayers = ticketType === 'lfg'
-  const rightTab = canRatePlayers ? rightTabState : 'history'
+  const rightTab = rightTabState === 'rating' && !canRatePlayers ? 'info' : rightTabState
   // Người cùng check-in trong trận này mà mình chưa chấm Fair Play (GET /api/v1/fair-play/pending-ratings)
   const [ticketPending, setTicketPending] = useState(null)
   useEffect(() => {
@@ -2056,6 +2058,31 @@ function CheckInQR() {
             }}
           >
             <div style={{ display: 'flex', gap: '8px', background: '#F8FAFC', padding: '4px', borderRadius: '12px', border: '1px solid #E2E8F0' }}>
+              <button
+                type="button"
+                onClick={() => setRightTab('info')}
+                style={{
+                  padding: '7px 16px',
+                  borderRadius: '9px',
+                  border: 'none',
+                  background: rightTab === 'info' ? '#15803D' : 'transparent',
+                  color: rightTab === 'info' ? '#ffffff' : '#64748B',
+                  fontWeight: 700,
+                  fontSize: '12.5px',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  boxShadow: rightTab === 'info' ? '0 2px 6px rgba(21, 128, 61, 0.25)' : 'none',
+                  transition: 'all 0.15s',
+                }}
+              >
+                <span className="material-symbols-outlined" style={{ fontSize: '17px' }}>
+                  confirmation_number
+                </span>
+                <span>Thông Tin Vé</span>
+              </button>
+
               {canRatePlayers && (
               <button
                 type="button"
@@ -2125,6 +2152,15 @@ function CheckInQR() {
               <span>Vé #{ticketData?.ticketCode || '—'}</span>
             </div>
           </div>
+
+          {/* ================= TAB 0: THÔNG TIN VÉ (giống vé ở trang thanh toán đặt sân) ================= */}
+          {rightTab === 'info' && (
+            <TicketInfoPanel
+              ticket={ticketData}
+              ticketType={ticketType}
+              statusText={checkInDone ? 'Đã check-in' : isCancelled ? 'Đã hủy' : isExpiredNoCheckIn ? 'Quá giờ, không check-in' : 'Chưa check-in'}
+            />
+          )}
 
           {/* ================= TAB 1: ĐÁNH GIÁ BẠN CHƠI CÙNG SÂN (GET /api/v1/fair-play/pending-ratings) ================= */}
           {rightTab === 'rating' && (

@@ -14,6 +14,7 @@ import { watchFacilitySlots } from '../../../api/realtimeHub.js'
 import { useRepeatBooking } from '../Recurring/useRepeatBooking.js'
 import RepeatBookingPanel from '../Recurring/RepeatBookingPanel.jsx'
 import { MAX_SLOTS_PER_BOOKING, tooManySlotsText } from '../slotLimit.js'
+import { useCurrentUser } from '../../../hooks/useCurrentUser.js'
 
 // Chu kỳ tải lại lưới ca ngầm để thấy ca vừa bị người khác đặt
 const SLOT_REFRESH_MS = 20000
@@ -47,6 +48,7 @@ const formatDuration = (hours) => (Number.isInteger(hours) ? `${hours} tiếng` 
 function CourtDetails() {
   const navigate = useNavigate()
   const location = useLocation()
+  const currentUser = useCurrentUser()
   const [searchParams] = useSearchParams()
 
   const dateList = useMemo(() => getNext7Days(), [])
@@ -130,7 +132,8 @@ function CourtDetails() {
   useEffect(() => { selectedSlotsRef.current = selectedSlots }, [selectedSlots])
 
   // Bỏ khỏi lựa chọn các ca của sân / ngày vừa tải mà không còn trống (người khác vừa đặt, sân bảo trì…)
-  const dropTakenSelections = useCallback((courtId, dateStr, freshSlots) => {
+  // byMe: sự kiện realtime do chính mình gây ra (giữ chỗ / đặt ở tab hoặc thiết bị khác)
+  const dropTakenSelections = useCallback((courtId, dateStr, freshSlots, byMe = false) => {
     const freshById = new Map(freshSlots.map((s) => [s.id, s]))
     const taken = selectedSlotsRef.current.filter((s) => {
       if (s.courtId !== courtId || vnDateKey(s.startTime) !== dateStr) return false
@@ -141,7 +144,9 @@ function CourtDetails() {
     const takenIds = new Set(taken.map((s) => s.id))
     setSelectedSlots((prev) => prev.filter((s) => !takenIds.has(s.id)))
     const labels = taken.map((s) => `${s.formattedStart} - ${s.formattedEnd} (${s.courtName})`).join(', ')
-    toast.warning(`Ca ${labels} vừa có người đặt hoặc không còn trống, đã bỏ khỏi lựa chọn của bạn.`)
+    toast.warning(byMe
+      ? `Ca ${labels} vừa được chính bạn giữ chỗ / đặt ở tab hoặc thiết bị khác, đã bỏ khỏi lựa chọn ở đây.`
+      : `Ca ${labels} vừa có người đặt hoặc không còn trống, đã bỏ khỏi lựa chọn của bạn.`)
     return taken.length
   }, [])
 
@@ -151,7 +156,7 @@ function CourtDetails() {
   const activeCourtId = activeCourt?.id
   const activeCourtPrice = activeCourt?.defaultPrice || 0
   const latestSlotsKey = useRef('') // sân|ngày đang xem, để bỏ kết quả trả về muộn của sân / ngày cũ
-  const loadSlots = useCallback(async ({ silent = false } = {}) => {
+  const loadSlots = useCallback(async ({ silent = false, byMe = false } = {}) => {
     if (!activeCourtId) return
     const courtId = activeCourtId
     const dateStr = selectedDateStr
@@ -168,7 +173,7 @@ function CourtDetails() {
       setCourtSlots(slots)
       setSlotsError(null)
       setSlotsCheckedAt(new Date())
-      dropTakenSelections(courtId, dateStr, slots)
+      dropTakenSelections(courtId, dateStr, slots, byMe)
     } catch (err) {
       console.warn(`[CourtDetails] Lỗi khi tải lưới ca sân ${courtId}:`, err)
       // Lỗi khi tải ngầm thì giữ lưới đang có, lần sau thử lại
@@ -216,16 +221,21 @@ function CourtDetails() {
   }, [loadSlots])
 
   // SignalR courtSlotsChanged (đặt, giữ chỗ, nhả chỗ, hết hạn giữ chỗ…): tải lại lưới ca ngay
+  // byUserId là chính mình (giữ chỗ / đặt ở tab khác) thì báo khác với người khác đặt
   const watchedFacilityId = facility?.id
+  const currentUserId = currentUser?.id
   useEffect(() => {
     if (!watchedFacilityId) return undefined
     return watchFacilitySlots(watchedFacilityId, {
       onChange: (event) => {
-        if (!Array.isArray(event?.dates) || event.dates.includes(selectedDateStr)) loadSlots({ silent: true })
+        if (!Array.isArray(event?.dates) || event.dates.includes(selectedDateStr)) {
+          const byMe = event?.byUserId != null && String(event.byUserId) === String(currentUserId)
+          loadSlots({ silent: true, byMe })
+        }
       },
       onReconnected: () => loadSlots({ silent: true }),
     })
-  }, [watchedFacilityId, selectedDateStr, loadSlots])
+  }, [watchedFacilityId, selectedDateStr, loadSlots, currentUserId])
 
   // Format giờ từ ISO string "2026-10-19T06:00:00+07:00" -> "06:00"
 
