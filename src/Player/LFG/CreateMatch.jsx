@@ -382,16 +382,25 @@ function CreateMatch() {
   const appliedDistrict = applied.district && districtData[applied.district] ? applied.district : userDistrictKey
   const filtersDirty = applied.sport !== sport || appliedDistrict !== selectedDistrict || applied.radius !== radius
 
+  // Cơ sở thuộc khu vực đã áp dụng (cùng nhóm với "Đang chọn: <khu vực> (n sân)"); chưa tải xong khu vực thì không lọc
+  const areaFacilityIds = useMemo(
+    () => new Set((districtData[appliedDistrict]?.courts || []).map((c) => String(c.id))),
+    [districtData, appliedDistrict]
+  )
+
   const filteredFacilities = useMemo(() => {
     if (!facilities.length) return []
-    if (!applied.sport) return facilities
     return facilities.filter((f) => {
+      // Giữ cơ sở đang chọn (vd mở từ trang chi tiết sân) dù nằm ngoài khu vực
+      const inArea = areaFacilityIds.size === 0 || areaFacilityIds.has(String(f.id)) || f.id === selectedFacilityId
+      if (!inArea) return false
+      if (!applied.sport) return true
       if (Array.isArray(f.sports) && f.sports.length > 0) {
         return f.sports.includes(applied.sport)
       }
       return f.sport === applied.sport
     })
-  }, [facilities, applied.sport])
+  }, [facilities, applied.sport, areaFacilityIds, selectedFacilityId])
 
   // Sắp xếp ưu tiên cơ sở tại khu vực đã áp dụng rồi theo khoảng cách distanceKm từ API (nếu có)
   const sortedFacilities = useMemo(() => {
@@ -1320,7 +1329,9 @@ function CreateMatch() {
                   )}
                   {facilitiesStatus === 'ready' && sortedFacilities.length === 0 && (
                     <p className="text-xs text-gray-500 py-3">
-                      {applied.sport ? 'Hiện chưa có cơ sở nào trên hệ thống cho môn này.' : 'Hiện chưa có cơ sở nào trên hệ thống.'}
+                      {areaFacilityIds.size > 0
+                        ? `Khu vực ${districtData[appliedDistrict]?.name || 'đã chọn'} chưa có cơ sở ${applied.sport ? 'cho môn này' : 'nào'}. Chọn khu vực khác ở mục 02 rồi bấm "Áp dụng".`
+                        : applied.sport ? 'Hiện chưa có cơ sở nào trên hệ thống cho môn này.' : 'Hiện chưa có cơ sở nào trên hệ thống.'}
                     </p>
                   )}
                   {facilitiesStatus === 'ready' && sortedFacilities.length > 0 && !selectedFacility && (
