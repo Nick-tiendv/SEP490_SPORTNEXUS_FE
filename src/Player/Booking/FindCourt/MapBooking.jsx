@@ -7,6 +7,7 @@ import MonthCalendarPicker from './MonthCalendarPicker.jsx'
 import { bulkDiscount, facilityDiscountPercent, isBulkPackage } from '../Recurring/recurringBooking.js'
 import { BulkDiscountBadge, BulkDiscountBanner, BulkDiscountNote } from '../Recurring/BulkDiscount.jsx'
 import PricePeriodTag from '../Recurring/PricePeriodTag.jsx'
+import { MAX_SLOTS_PER_BOOKING, tooManySlotsText } from '../slotLimit.js'
 import { toast } from 'sonner'
 import { useSport } from '../../Context/sportContext.js'
 import { getFacilities, getFacilityLocations, searchFacilities, transformFacilityToCourt, getAmenityOptions } from '../../../api/player/facilityApi.js'
@@ -1216,6 +1217,10 @@ function MapBooking() {
       return
     }
     const current = pickedSlotIds ?? []
+    if (!current.includes(slot.id) && current.length >= MAX_SLOTS_PER_BOOKING) {
+      toast.warning(tooManySlotsText(current.length + 1))
+      return
+    }
     setPickedSlotIds(current.includes(slot.id) ? current.filter((id) => id !== slot.id) : [...current, slot.id])
     setHoldLeft(HOLD_SECONDS)
   }
@@ -1290,6 +1295,10 @@ function MapBooking() {
 
   const handleConfirm = () => {
     if (!selectedCourt || !selectedSlot || activeSubCourts.length === 0) return
+    if (orderSlotCount > MAX_SLOTS_PER_BOOKING) {
+      toast.warning(tooManySlotsText(orderSlotCount))
+      return
+    }
     if (repeat.enabled && !repeat.ready) {
       toast.warning(repeat.loading ? 'Đang kiểm tra lịch các tuần tiếp theo, vui lòng chờ.' : 'Có buổi lặp lại không đặt được. Vui lòng đổi giờ hoặc bỏ bớt thứ / số tuần.')
       return

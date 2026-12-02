@@ -977,6 +977,8 @@ function SplitPayment() {
   // Giữ sau khi đã kiểm tra ca còn trống; 409 → quay lại chọn ca. Rời trang (quay lại, đóng tab, đổi route) → DELETE /hold.
   // hold = { until: mốc hết hạn (ms) } khi đang giữ; 'pending' khi đang gửi yêu cầu.
   const [hold, setHold] = useState(null)
+  // Giữ chỗ bị từ chối vì thiếu số dư: { detail, message } để mở popup nạp tiền (xem offerTopUp)
+  const [holdTopUp, setHoldTopUp] = useState(null)
   const [holdClock, setHoldClock] = useState(() => nowMs())
   const holdKeyRef = useRef('') // body đã giữ, tránh gửi lặp
   const holdActiveRef = useRef(false) // đang giữ và chưa tạo đơn → cần nhả khi rời trang
@@ -990,10 +992,20 @@ function SplitPayment() {
   const requestHold = useEffectEvent(async () => {
     const payload = buildBookingPayload()
     if (!payload) return
-    const body = { courtSlotId: payload.courtSlotId, numberOfSlots: payload.numberOfSlots, courtSlotIds: payload.courtSlotIds }
+    // Gửi kèm voucher / người chia tiền / gói để BE tính đúng số tiền người giữ phải trả (kiểm tra số dư)
+    const body = {
+      courtSlotId: payload.courtSlotId,
+      numberOfSlots: payload.numberOfSlots,
+      courtSlotIds: payload.courtSlotIds,
+      participantIds: payload.participantIds,
+      voucherId: payload.voucherId,
+      isRecurring: payload.isRecurring,
+    }
     const key = JSON.stringify(body)
     if (holdKeyRef.current === key) return
     holdKeyRef.current = key
+    // Đang giữ mà gọi lại (đổi voucher / chia tiền) = gia hạn với số tiền mới
+    const renewing = holdActiveRef.current
     setHold('pending')
     try {
       const data = await holdBookingSlots(body)
@@ -1002,19 +1014,35 @@ function SplitPayment() {
       setHoldClock(nowMs())
       setHold({ until: Number.isFinite(until) ? until : nowMs() + (Number(data?.holdSeconds) || 300) * 1000 })
     } catch (err) {
+      // Lỗi (kể cả khi gia hạn): dừng đếm ngược, không coi là đang giữ chỗ nữa
       setHold(null)
+      if (renewing) {
+        holdActiveRef.current = false
+        releaseBookingHold()
+      }
       if (err?.status === 409) {
         toast.error('Ca đã có người giữ hoặc đặt. Vui lòng chọn ca khác.')
         leaveToSlotPicker()
         return
       }
-      toast.warning(err?.message || 'Không giữ được chỗ tạm cho ca này.')
+      // Số dư không đủ trả phần của người giữ: popup nạp tiền như khi đặt sân
+      if (isInsufficientBalance(err)) {
+        setHoldTopUp({ detail: err.errorDetail, message: err.message })
+        return
+      }
+      const message = err?.message || 'Không giữ được chỗ tạm cho ca này.'
+      if (renewing) {
+        toast.error(message, { action: { label: 'Chọn lại ca', onClick: () => leaveToSlotPicker() } })
+        return
+      }
+      toast.warning(message)
     }
   })
 
+  const holdExtrasKey = JSON.stringify([paymentMode, selectedVoucher?.id || null, invitedFriends.map((f) => f.id)])
   useEffect(() => {
     if (step === 'confirm' && slotsResolved && !slotError) Promise.resolve().then(() => requestHold())
-  }, [step, slotsResolved, slotError])
+  }, [step, slotsResolved, slotError, holdExtrasKey])
 
   const handleHoldExpired = useEffectEvent(() => {
     if (!holdActiveRef.current) return
@@ -1275,6 +1303,15 @@ function SplitPayment() {
     const info = topUpInfoOf(detail)
     await handleInitiatePayOS(choice === 'full' ? info.topUpFull : info.topUpShortfall)
   }
+  // Thiếu số dư ở bước giữ chỗ: popup nạp tiền như khi đặt sân (nạp xong trang tự đặt sân)
+  const runHoldTopUp = useEffectEvent((request) => offerTopUp(request.detail, request.message))
+  useEffect(() => {
+    if (!holdTopUp) return
+    Promise.resolve().then(() => {
+      setHoldTopUp(null)
+      runHoldTopUp(holdTopUp)
+    })
+  }, [holdTopUp])
 
   // Khởi tạo phiên thanh toán thật qua cổng PayOS (POST /api/v1/wallet/deposit)
   // amountOverride: số tiền nạp từ popup thiếu Điểm (phần thiếu / toàn bộ); mặc định = số tiền phải trả
