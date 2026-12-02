@@ -148,8 +148,9 @@ export function toMatch(raw) {
     roundName: roundName.replace(/\s*\(miễn đấu\)/i, ''),
     isBye: /miễn đấu/i.test(roundName),
     order: num(pick(raw, 'matchNumber', 'matchIndex', 'matchOrder', 'order', 'position')) ?? 0,
-    a: toSide(raw, prefixA),
-    b: toSide(raw, prefixB),
+    // participant1CheckedIn / participant2CheckedIn: bên đó đã điểm danh trận này (BE 01/12); null khi BE không trả
+    a: { ...toSide(raw, prefixA), checkedIn: typeof raw?.participant1CheckedIn === 'boolean' ? raw.participant1CheckedIn : null },
+    b: { ...toSide(raw, prefixB), checkedIn: typeof raw?.participant2CheckedIn === 'boolean' ? raw.participant2CheckedIn : null },
     scoreA: num(pick(raw, 'scoreP1', 'score1', 'player1Score', 'homeScore')),
     scoreB: num(pick(raw, 'scoreP2', 'score2', 'player2Score', 'awayScore')),
     sets,

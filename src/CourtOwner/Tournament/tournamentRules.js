@@ -215,13 +215,16 @@ export function organizerBlockReason(fairPlayScore) {
 // ---------- Điểm danh trước khi thi đấu (nhóm chốt 24/11) ----------
 // Chưa điểm danh thì không được thi đấu: chỉ nhập tỉ số khi cả hai bên đã điểm danh. Thiếu một bên → chỉ được
 // xử thắng (WALKOVER) cho bên có mặt; thiếu cả hai → phải điểm danh trước. Không áp dụng khi sửa tỉ số do khiếu nại.
-// sides: [{ id, name }] (id = participantId); participants: GET /tournaments/{id}/participants.
-// Trả null khi chưa có danh sách người tham gia (để BE quyết).
+// sides: [{ id, name, checkedIn? }] (id = participantId); participants: GET /tournaments/{id}/participants.
+// Điểm danh theo từng trận (BE 01/12): ưu tiên side.checkedIn (participant1CheckedIn / participant2CheckedIn của trận);
+// thiếu thì dùng isCheckedIn của người tham gia. Trả null khi không có dữ liệu nào (để BE quyết).
 export function checkInGate(sides, participants) {
-  if (!Array.isArray(participants) || !participants.length) return null
+  const perMatch = sides.every((side) => typeof side.checkedIn === 'boolean')
+  if (!perMatch && (!Array.isArray(participants) || !participants.length)) return null
   const find = (side) => participants.find((p) => (side.id ? String(p.participantId) === String(side.id) : (p.teamName || p.fullName) === side.name))
-  const present = sides.filter((side) => find(side)?.isCheckedIn)
-  const absent = sides.filter((side) => !find(side)?.isCheckedIn)
+  const isIn = (side) => (perMatch ? side.checkedIn : Boolean(find(side)?.isCheckedIn))
+  const present = sides.filter(isIn)
+  const absent = sides.filter((side) => !isIn(side))
   if (!absent.length) return { absent, present, mode: 'OK', message: '' }
   const names = absent.map((side) => side.name).join(', ')
   if (present.length) {

@@ -51,6 +51,10 @@ const linkFor = (n, style) => {
   if (n.referenceType === 'TEAM' && n.referenceId) return `/tournament?tab=teams&teamId=${encodeURIComponent(n.referenceId)}`
   // Chủ sân phản hồi / sửa phản hồi đánh giá cơ sở: đánh giá của tôi nằm ở trang hồ sơ
   if (n.referenceType === 'FACILITY_REVIEW') return '/profile'
+  // "Trận đấu sắp bắt đầu" (60 phút trước trận) / "Đã điểm danh giải đấu": mở vé giải (mã QR từng trận)
+  if (n.referenceType === 'TOURNAMENT' && n.referenceId && /trận đấu sắp bắt đầu|đã điểm danh giải đấu/i.test(n.title || '')) {
+    return `/qr-pass?type=tournament&tournamentId=${encodeURIComponent(n.referenceId)}`
+  }
   // referenceId = id giải (giải 1 tầng): mở thẳng chi tiết giải
   if (n.referenceType === 'TOURNAMENT') return n.referenceId ? `/tournament?tournamentId=${encodeURIComponent(n.referenceId)}` : '/tournament'
   return style.link

@@ -41,6 +41,10 @@ export async function checkInTournament(tournamentId, payload = {}) {
   }
 }
 
+// POST /tournaments/{id}/check-in/preview: kiểm tra mã trước khi điểm danh (không ghi gì).
+// Body như check-in: { qrCode } hoặc { participantId, matchId }. 200: { canCheckIn, reason, fullName, avatarUrl, teamName, matchId, roundName, startTime, courtName }
+export const previewTournamentCheckIn = (tournamentId, payload) => post(`${TOURNAMENTS_ENDPOINT}/${encodeURIComponent(tournamentId)}/check-in/preview`, payload)
+
 // ---------- Danh sách & đăng ký giải (phía Player) ----------
 // GET /api/v1/tournaments/search: Keyword, Status, RegistrationOpen, Page, PageSize
 export async function searchTournaments({ keyword, registrationOpen, page = 1, pageSize = 20 } = {}) {

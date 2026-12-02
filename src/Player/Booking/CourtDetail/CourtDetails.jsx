@@ -13,6 +13,7 @@ import { FACILITY_SUSPENDED_TEXT, SLOT_LOCKING_TEXT, isFacilitySuspended, isSlot
 import { watchFacilitySlots } from '../../../api/realtimeHub.js'
 import { useRepeatBooking } from '../Recurring/useRepeatBooking.js'
 import RepeatBookingPanel from '../Recurring/RepeatBookingPanel.jsx'
+import { MAX_SLOTS_PER_BOOKING, tooManySlotsText } from '../slotLimit.js'
 
 // Chu kỳ tải lại lưới ca ngầm để thấy ca vừa bị người khác đặt
 const SLOT_REFRESH_MS = 20000
@@ -306,6 +307,11 @@ function CourtDetails() {
       return
     }
 
+    const adding = !selectedSlots.some((s) => s.id === slot.id)
+    if (adding && !otherSport(selectedSlots, court.sportName) && selectedSlots.length >= MAX_SLOTS_PER_BOOKING) {
+      toast.warning(tooManySlotsText(selectedSlots.length + 1))
+      return
+    }
     if (otherSport(selectedSlots, court.sportName)) warnOtherSport()
     setSelectedSlots((prev) => {
       const exists = prev.some((s) => s.id === slot.id)
@@ -332,6 +338,12 @@ function CourtDetails() {
     if (!activeCourt) return
     const avail = courtSlots.filter(isSlotAvailable)
     if (avail.length === 0) return
+    const keptNow = otherSport(selectedSlots, activeCourt.sportName) ? [] : selectedSlots
+    const total = keptNow.length + avail.filter((s) => !keptNow.some((p) => p.id === s.id)).length
+    if (total > MAX_SLOTS_PER_BOOKING) {
+      toast.warning(tooManySlotsText(total))
+      return
+    }
 
     if (otherSport(selectedSlots, activeCourt.sportName)) warnOtherSport()
     setSelectedSlots((prev) => {
@@ -511,6 +523,10 @@ function CourtDetails() {
     // Đặt định kỳ: gửi thêm ca của các ngày lặp lại (BE nhận courtSlotIds nhiều ngày, lỗi 1 ca thì hủy cả đơn)
     const allIds = [...baseIds, ...repeatSlots.map((s) => s.id).filter((id) => GUID_REGEX.test(id))]
     const recurring = repeat.recurring
+    if (allIds.length > MAX_SLOTS_PER_BOOKING) {
+      toast.warning(tooManySlotsText(allIds.length))
+      return
+    }
 
     // Lưu cache để SplitPayment không bao giờ bị thiếu ID
     try {
