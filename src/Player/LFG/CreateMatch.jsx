@@ -529,15 +529,20 @@ function CreateMatch() {
   }, [slotsKey, defaultCourtPrice, slotsReload])
 
   // Ca trống realtime: theo dõi cơ sở đang xem (WatchFacility), đổi cơ sở / rời màn thì UnwatchFacility
+  // byUserId là chính mình (vd vừa tạo kèo, BE đặt ca) thì chỉ tải lại lưới ca, không cảnh báo ca bị người khác đặt
+  const currentUserId = currentUser?.id
   useEffect(() => {
     if (!selectedFacilityId) return undefined
     return watchFacilitySlots(selectedFacilityId, {
       onChange: (event) => {
-        if (!Array.isArray(event?.dates) || event.dates.includes(currentDateStr)) setSlotsReload((prev) => ({ n: prev.n + 1, live: true }))
+        if (!Array.isArray(event?.dates) || event.dates.includes(currentDateStr)) {
+          const byMe = event?.byUserId != null && String(event.byUserId) === String(currentUserId)
+          setSlotsReload((prev) => ({ n: prev.n + 1, live: !byMe }))
+        }
       },
       onReconnected: () => setSlotsReload((prev) => ({ n: prev.n + 1, live: true })),
     })
-  }, [selectedFacilityId, currentDateStr])
+  }, [selectedFacilityId, currentDateStr, currentUserId])
 
   // Chọn ca sân trống
   const handleSelectSlot = (slot) => {
