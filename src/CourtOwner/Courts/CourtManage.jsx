@@ -27,8 +27,8 @@ const toMinutes = clock => {
   return h * 60 + m
 }
 const fromMinutes = total => `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
-// Thời lượng 1 ca chủ sân chọn cho từng sân (BE: bội số 15 phút, 15 - 480)
-const SLOT_MINUTE_OPTIONS = [30, 45, 60, 90, 120, 150, 180, 240]
+// Thời lượng 1 ca chủ sân chọn cho từng sân (BE: bội số 30 phút, 30 - 120)
+const SLOT_MINUTE_OPTIONS = [30, 60, 90, 120]
 
 function toCourt(raw) {
   return {
@@ -43,8 +43,9 @@ function toCourt(raw) {
     surfaceType: raw.surfaceType ?? null,
     maxPlayers: raw.maxPlayers ?? null,
     teamSize: raw.teamSize ?? null,
-    // null = theo thời lượng mặc định của môn
-    slotMinutes: raw.slotMinutes ?? null,
+    // null = theo thời lượng mặc định của môn. Giá trị cũ không còn hợp lệ (vd 45, 150) BE cũng tính theo môn,
+    // và gửi lại sẽ bị 400 nên coi như null (PUT gửi null = giữ nguyên, BE không kiểm tra).
+    slotMinutes: SLOT_MINUTE_OPTIONS.includes(raw.slotMinutes) ? raw.slotMinutes : null,
     effectiveSlotMinutes: Number(raw.effectiveSlotMinutes) || 120,
   }
 }
@@ -986,7 +987,6 @@ export default function CourtManage() {
                       style={{ padding: '8px 10px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '14px', fontWeight: 700, color: '#0F172A' }}
                     >
                       <option value="">Theo môn ({court.effectiveSlotMinutes} phút)</option>
-                      {court.slotMinutes != null && !SLOT_MINUTE_OPTIONS.includes(court.slotMinutes) && <option value={String(court.slotMinutes)}>{court.slotMinutes} phút</option>}
                       {SLOT_MINUTE_OPTIONS.map((m) => <option key={m} value={String(m)}>{m} phút</option>)}
                     </select>
                   </label>

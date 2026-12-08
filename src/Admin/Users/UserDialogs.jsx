@@ -41,7 +41,7 @@ export function UserFormDialog({ user, users, roles, onClose, onDone, noun = 'ng
     event.preventDefault()
     const clean = Object.fromEntries(Object.entries(values).map(([key, value]) => [key, value.trim()]))
     if (clean.name.length < 2) return setError("Họ và tên phải có ít nhất 2 ký tự.")
-    if (!/^[a-zA-Z0-9_.-]{3,30}$/.test(clean.username)) return setError("Tên đăng nhập phải có 3–30 ký tự gồm chữ, số, dấu chấm, gạch dưới hoặc gạch ngang.")
+    if (!/^[a-zA-Z0-9._]{3,30}$/.test(clean.username)) return setError("Tên đăng nhập phải có 3–30 ký tự gồm chữ, số, dấu chấm hoặc gạch dưới.")
     if (!isValidEmail(clean.email)) return setError("Vui lòng nhập địa chỉ Email hợp lệ (ví dụ: ten@gmail.com, tối đa 254 ký tự).")
     if (clean.phone && !isVietnamPhone(clean.phone)) return setError('Số điện thoại không đúng định dạng Việt Nam (ví dụ: 0912345678 hoặc +84912345678).')
     // PUT coi phone = null là giữ nguyên, nên không thể xóa số đã có bằng cách để trống.

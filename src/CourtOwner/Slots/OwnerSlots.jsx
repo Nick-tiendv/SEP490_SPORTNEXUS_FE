@@ -210,13 +210,14 @@ function GenerateCard({ facilityId, courts, scoped, allLabel, sportNames, sport,
     if (form.dateTo < form.dateFrom) { toast.error('Ngày kết thúc phải sau ngày bắt đầu.'); return }
     if (form.openTime && form.closeTime && form.closeTime <= form.openTime) { toast.error('Giờ đóng phải sau giờ mở.'); return }
     const duration = form.durationMinutes === '' || mixedMinutes ? null : Number(form.durationMinutes)
-    if (duration !== null && (!Number.isInteger(duration) || duration < 15 || duration > 480)) {
-      toast.error('Thời lượng mỗi ca phải là số nguyên từ 15 đến 480 phút.')
+    // BE: bội số 30 phút, từ 30 đến 120
+    if (duration !== null && (!Number.isInteger(duration) || duration < 30 || duration > 120 || duration % 30 !== 0)) {
+      toast.error('Thời lượng mỗi ca phải là 30, 60, 90 hoặc 120 phút.')
       return
     }
     const basePrice = form.price === '' ? null : Number(form.price)
-    if (basePrice !== null && (!Number.isFinite(basePrice) || basePrice < 0)) {
-      toast.error('Giá mỗi ca không hợp lệ.')
+    if (basePrice !== null && (!Number.isFinite(basePrice) || basePrice <= 0 || basePrice > 100000000)) {
+      toast.error('Giá mỗi ca phải lớn hơn 0 và không quá 100.000.000.')
       return
     }
     const rulesPayload = []
@@ -227,8 +228,8 @@ function GenerateCard({ facilityId, courts, scoped, allLabel, sportNames, sport,
         return
       }
       const rulePrice = Number(rule.price)
-      if (!Number.isFinite(rulePrice) || rulePrice < 0 || rule.price === '') {
-        toast.error(`Khung giá riêng #${i + 1}: vui lòng nhập giá hợp lệ.`)
+      if (!Number.isFinite(rulePrice) || rulePrice <= 0 || rulePrice > 100000000 || rule.price === '') {
+        toast.error(`Khung giá riêng #${i + 1}: giá phải lớn hơn 0 và không quá 100.000.000.`)
         return
       }
       rulesPayload.push({
@@ -305,7 +306,7 @@ function GenerateCard({ facilityId, courts, scoped, allLabel, sportNames, sport,
           <label className="snx-field">Giờ mở<input className="snx-input" type="time" value={form.openTime} onChange={set('openTime')} /></label>
           <label className="snx-field">Giờ đóng<input className="snx-input" type="time" value={form.closeTime} onChange={set('closeTime')} /></label>
           <label className="snx-field">Mỗi ca (phút)
-            <input className="snx-input" type="number" min={15} max={480} step={15} disabled={mixedMinutes}
+            <input className="snx-input" type="number" min={30} max={120} step={30} disabled={mixedMinutes}
               placeholder={mixedMinutes ? 'Theo từng sân' : pickedMinutes.length ? `${pickedMinutes[0]} (theo sân)` : 'Theo sân'}
               value={mixedMinutes ? '' : form.durationMinutes} onChange={set('durationMinutes')} />
             {mixedMinutes && <span className="snx-muted" style={{ fontSize: 12 }}>Mỗi sân sinh theo thời lượng ca riêng ({minutesBySport.join(' · ')}). Chọn 1 môn để nhập thời lượng chung.</span>}

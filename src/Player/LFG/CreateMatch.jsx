@@ -11,7 +11,7 @@ import { searchFacilities } from '../../api/player/facilityApi.js'
 import { initialsOf, useCurrentUser } from '../../hooks/useCurrentUser.js'
 import { getFacilities, transformFacilityToCourt } from '../../api/player/facilityApi.js'
 import { eloText, fairPlayScoreOf, usePlayerStanding } from '../../hooks/usePlayerStanding.js'
-import { getCourtSlots } from '../../api/player/bookingApi.js'
+import { getCourtSlots, lookupAccountByPhone } from '../../api/player/bookingApi.js'
 import FacilityAreaMap from '../../components/common/FacilityAreaMap.jsx'
 import { reverseGeocode } from '../../utils/geolocation.js'
 import {
@@ -172,6 +172,10 @@ function CreateMatch() {
   // State management (mặc định không chọn sẵn bộ môn hay tiêu chí ghép trận để người chơi tự chọn)
   const [sport, setSport] = useState('')
   const [radius, setRadius] = useState(8.5)
+  // Chuỗi đang gõ trong ô bán kính; chỉ chốt vào radius khi hợp lệ (1 - 25 km)
+  const [radiusInput, setRadiusInput] = useState('8.5')
+  // Tìm cơ sở theo tên ở mục 03 (lọc ngay, không cần bấm "Áp dụng")
+  const [facilityNameQuery, setFacilityNameQuery] = useState('')
   // Vị trí người chơi đồng bộ từ điểm xuất phát ở Đặt sân, hồ sơ cá nhân và khảo sát (không gán cứng tỉnh/quận mặc định)
   const [bookingOrigin, setBookingOrigin] = useState(() => readSavedBookingOrigin())
   const [profileOrigin, setProfileOrigin] = useState(() => readProfileLocation())
@@ -298,7 +302,12 @@ function CreateMatch() {
   const initialSlotId = location.state?.courtSlotId || location.state?.slotId || null
   const [courtSlotId, setCourtSlotId] = useState(initialSlotId)
   // Số người chủ kèo đã có (tính cả chủ kèo). Số suất cần tìm = tổng người của thể thức − số người đã có.
-  const [havePlayers, setHavePlayers] = useState(1)
+  // Sửa kèo: số người đã có suy ra từ kèo cũ. Tạo kèo: = bạn + tài khoản đi cùng (friendIds gửi BE)
+  const [editHavePlayers, setHavePlayers] = useState(1)
+  const [companions, setCompanions] = useState([]) // [{ id, fullName, phone }]
+  const [companionPhone, setCompanionPhone] = useState('')
+  const [companionLookup, setCompanionLookup] = useState({ loading: false, error: '' })
+  const havePlayers = isEditMode ? editHavePlayers : 1 + companions.length
   const [pricePerPerson, setPricePerPerson] = useState('')
   const [requireApproval, setRequireApproval] = useState(false)
   const [description, setDescription] = useState('')
@@ -390,17 +399,23 @@ function CreateMatch() {
 
   const filteredFacilities = useMemo(() => {
     if (!facilities.length) return []
+    const nameQuery = facilityNameQuery.trim().toLowerCase()
     return facilities.filter((f) => {
-      // Giữ cơ sở đang chọn (vd mở từ trang chi tiết sân) dù nằm ngoài khu vực
-      const inArea = areaFacilityIds.size === 0 || areaFacilityIds.has(String(f.id)) || f.id === selectedFacilityId
-      if (!inArea) return false
+      if (nameQuery) {
+        // Đang tìm theo tên: tìm trên mọi cơ sở, không giới hạn khu vực
+        if (!String(f.name || '').toLowerCase().includes(nameQuery)) return false
+      } else {
+        // Giữ cơ sở đang chọn (vd mở từ trang chi tiết sân) dù nằm ngoài khu vực
+        const inArea = areaFacilityIds.size === 0 || areaFacilityIds.has(String(f.id)) || f.id === selectedFacilityId
+        if (!inArea) return false
+      }
       if (!applied.sport) return true
       if (Array.isArray(f.sports) && f.sports.length > 0) {
         return f.sports.includes(applied.sport)
       }
       return f.sport === applied.sport
     })
-  }, [facilities, applied.sport, areaFacilityIds, selectedFacilityId])
+  }, [facilities, applied.sport, areaFacilityIds, selectedFacilityId, facilityNameQuery])
 
   // Sắp xếp ưu tiên cơ sở tại khu vực đã áp dụng rồi theo khoảng cách distanceKm từ API (nếu có)
   const sortedFacilities = useMemo(() => {
@@ -472,8 +487,32 @@ function CreateMatch() {
   const isTeamMatch = isTeamSport || Boolean(hostTeam)
   // Tổng người trên sân theo thể thức (đơn 1 vs 1 = 2, đôi 2 vs 2 = 4…); chưa chọn thể thức thì chưa tính được
   const totalPlayers = Number(validSideSize) > 0 ? Number(validSideSize) * 2 : null
-  // slotsNeeded gửi BE (POST /lfgs: số người cần tìm, không tính chủ kèo, 1 - 20)
+  // slotsNeeded gửi BE (POST /lfgs: số người cần tìm, không tính chủ kèo, 1 - 30)
   const slotsNeeded = totalPlayers ? Math.max(0, totalPlayers - havePlayers) : 0
+  // Tối đa người đi cùng: phải còn ít nhất 1 suất để tìm
+  const maxCompanions = totalPlayers ? totalPlayers - 2 : 0
+
+  // Thêm người đi cùng bằng SĐT tài khoản SportNexus (GET /api/accounts/lookup)
+  const handleAddCompanion = async () => {
+    const phone = companionPhone.replace(/\s+/g, '')
+    if (!/^(0|\+84)[0-9]{9}$/.test(phone)) {
+      setCompanionLookup({ loading: false, error: 'Số điện thoại phải gồm 10 chữ số (ví dụ: 0912345678).' })
+      return
+    }
+    setCompanionLookup({ loading: true, error: '' })
+    try {
+      const data = await lookupAccountByPhone(phone)
+      const id = data?.id || data?.userId
+      if (!id) throw new Error('Không tìm thấy tài khoản với số điện thoại này trên hệ thống.')
+      if (String(id) === String(currentUser?.id)) throw new Error('Đây là tài khoản của bạn, bạn đã được tính là chủ kèo.')
+      if (companions.some((c) => String(c.id) === String(id))) throw new Error('Người này đã có trong danh sách đi cùng.')
+      setCompanions((prev) => [...prev, { id, fullName: data.fullName || data.name || data.userName || 'Bạn chơi', phone: data.phoneMasked || '' }])
+      setCompanionPhone('')
+      setCompanionLookup({ loading: false, error: '' })
+    } catch (err) {
+      setCompanionLookup({ loading: false, error: err?.message || 'Không tìm thấy tài khoản với số điện thoại này trên hệ thống.' })
+    }
+  }
 
   // Tính ngày theo định dạng YYYY-MM-DD
   const currentDateStr = useMemo(() => {
@@ -805,6 +844,9 @@ function CreateMatch() {
       description: description.trim() || undefined,
       sideSize: validSideSize || undefined,
       hostTeamId: hostTeam?.id || null,
+      // Người đi cùng (tài khoản thật): BE tính vào kèo, slotsNeeded = tổng người − chủ kèo − số người đi cùng.
+      // PAYER: chủ kèo trả phần của người đi cùng
+      ...(!isTeamMatch && companions.length > 0 ? { friendIds: companions.map((c) => c.id), friendPayMode: 'PAYER' } : {}),
     }
     try {
       await createLfg(lfgBody)
@@ -949,60 +991,43 @@ function CreateMatch() {
                   </span>
                 </div>
 
-                {/* Range Slider Với 2 Nút Tăng Chỉnh Gần - Xa Ở 2 Đầu */}
-                <div className="py-2 flex flex-col gap-2">
-                  <div className="flex items-center gap-3">
-                    {/* Nút giảm khoảng cách (Gần hơn) */}
-                    <button
-                      type="button"
-                      onClick={() => setRadius((prev) => Math.max(1, +(prev - 0.5).toFixed(1)))}
-                      disabled={radius <= 1}
-                      className="w-9 h-9 rounded-xl bg-white border border-gray-200 hover:border-[#2D5F3F] hover:bg-[#EAF7EE] text-[#1E293B] hover:text-[#2D5F3F] disabled:opacity-35 disabled:cursor-not-allowed flex items-center justify-center font-bold text-sm shadow-2xs transition-all cursor-pointer shrink-0"
-                      title="Giảm bán kính (Gần hơn: -0.5km)"
-                    >
-                      <span className="material-symbols-outlined text-[18px]">remove</span>
-                    </button>
-
-                    {/* Range Track */}
-                    <div className="flex-1 relative flex items-center">
-                      <input
-                        type="range"
-                        min="1"
-                        max="25"
-                        step="0.5"
-                        value={radius}
-                        onChange={(e) => setRadius(Number(e.target.value))}
-                        className="w-full h-2.5 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-[#2D5F3F]"
-                      />
-                    </div>
-
-                    {/* Nút tăng khoảng cách (Xa hơn) */}
-                    <button
-                      type="button"
-                      onClick={() => setRadius((prev) => Math.min(25, +(prev + 0.5).toFixed(1)))}
-                      disabled={radius >= 25}
-                      className="w-9 h-9 rounded-xl bg-white border border-gray-200 hover:border-[#2D5F3F] hover:bg-[#EAF7EE] text-[#1E293B] hover:text-[#2D5F3F] disabled:opacity-35 disabled:cursor-not-allowed flex items-center justify-center font-bold text-sm shadow-2xs transition-all cursor-pointer shrink-0"
-                      title="Tăng bán kính (Xa hơn: +0.5km)"
-                    >
-                      <span className="material-symbols-outlined text-[18px]">add</span>
-                    </button>
-                  </div>
-
-                  <div className="flex justify-between text-[11px] text-gray-400 font-semibold px-0.5">
-                    <span className="flex items-center gap-1">
-                      <span className="material-symbols-outlined text-[13px] text-gray-400">near_me</span>
-                      Gần nhất (1 km)
+                {/* Tìm sân theo tên (lọc ngay danh sách cơ sở ở mục 03, không cần bấm "Áp dụng") */}
+                <div className="mb-4 pb-3.5 border-b border-gray-200/80">
+                  <span className="text-[11.5px] font-bold text-gray-700 flex items-center gap-1.5 mb-2">
+                    <span className="material-symbols-outlined text-[16px] text-[#2D5F3F]">stadium</span>
+                    Tìm sân theo tên:
+                  </span>
+                  <div className="relative flex items-center">
+                    <span className="absolute left-3.5 material-symbols-outlined text-gray-400 text-[19px] pointer-events-none">
+                      search
                     </span>
-                    <span className="text-[#2D5F3F] font-bold">Tiêu chuẩn đề xuất (8 - 10 km)</span>
-                    <span className="flex items-center gap-1">
-                      Mở rộng (25 km)
-                      <span className="material-symbols-outlined text-[13px] text-gray-400">explore</span>
-                    </span>
+                    <input
+                      type="text"
+                      placeholder="Nhập tên sân / cơ sở..."
+                      value={facilityNameQuery}
+                      onChange={(e) => setFacilityNameQuery(e.target.value)}
+                      className="w-full bg-white border border-gray-200 hover:border-gray-300 focus:border-[#2D5F3F] focus:ring-2 focus:ring-[#2D5F3F]/20 rounded-xl pl-10 pr-9 py-2.5 text-xs text-gray-800 font-medium transition-all outline-none shadow-2xs"
+                    />
+                    {facilityNameQuery && (
+                      <button
+                        type="button"
+                        onClick={() => setFacilityNameQuery('')}
+                        className="absolute right-3 w-4 h-4 rounded-full bg-gray-200 hover:bg-gray-300 text-gray-600 flex items-center justify-center text-[11px] cursor-pointer"
+                        title="Xóa tìm kiếm"
+                      >
+                        ✕
+                      </button>
+                    )}
                   </div>
+                  {facilityNameQuery.trim() && (
+                    <p className="mt-1.5 text-[11px] text-gray-600">
+                      Tìm thấy <strong className="text-[#15803D]">{sortedFacilities.length}</strong> cơ sở. Xem và chọn ở mục 03 bên dưới.
+                    </p>
+                  )}
                 </div>
 
-                {/* Thanh Tìm Kiếm Khu Vực Sân (Quận / Địa Điểm) Thay Cho Các Nút Chọn Nhanh */}
-                <div className="mt-4 pt-3.5 border-t border-gray-200/80">
+                {/* Ô tìm khu vực sân + ô nhập bán kính bên phải */}
+                <div>
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-[11.5px] font-bold text-gray-700 flex items-center gap-1.5">
                       <span className="material-symbols-outlined text-[16px] text-[#2D5F3F]">
@@ -1026,7 +1051,8 @@ function CreateMatch() {
                   </div>
 
                   {/* Search Bar Input Container */}
-                  <div className="relative">
+                  <div className="flex items-start gap-2.5">
+                  <div className="relative flex-1 min-w-0">
                     <div className="relative flex items-center">
                       <span className="absolute left-3.5 material-symbols-outlined text-gray-400 text-[19px] pointer-events-none">
                         search
@@ -1151,6 +1177,29 @@ function CreateMatch() {
                         </div>
                       </>
                     )}
+                  </div>
+
+                    {/* Ô nhập bán kính quanh khu vực (1 - 25 km) */}
+                    <label className="shrink-0 flex items-center gap-1.5 bg-white border border-gray-200 focus-within:border-[#2D5F3F] focus-within:ring-2 focus-within:ring-[#2D5F3F]/20 rounded-xl pl-3 pr-2.5 py-1.5 shadow-2xs">
+                      <span className="material-symbols-outlined text-[16px] text-[#2D5F3F]">radar</span>
+                      <span className="text-[11px] font-bold text-gray-600 whitespace-nowrap">Bán kính</span>
+                      <input
+                        type="number"
+                        min="1"
+                        max="25"
+                        step="0.5"
+                        value={radiusInput}
+                        onChange={(e) => {
+                          setRadiusInput(e.target.value)
+                          const value = Number(e.target.value)
+                          if (e.target.value !== '' && Number.isFinite(value) && value >= 1 && value <= 25) setRadius(value)
+                        }}
+                        onBlur={() => setRadiusInput(String(radius))}
+                        className="w-14 text-right text-xs font-bold text-gray-800 outline-none bg-transparent"
+                        title="Bán kính từ 1 đến 25 km"
+                      />
+                      <span className="text-[11px] font-bold text-gray-500">km</span>
+                    </label>
                   </div>
 
                   {/* Active selected tag and shortcut trigger */}
@@ -1306,7 +1355,7 @@ function CreateMatch() {
                       1. Chọn cơ sở thể thao:
                     </span>
                     <span className="text-[10.5px] font-bold text-gray-500">
-                      Hiển thị {sortedFacilities.length} cơ sở trong khu vực
+                      Hiển thị {sortedFacilities.length} cơ sở {facilityNameQuery.trim() ? 'khớp tên' : 'trong khu vực'}
                     </span>
                   </div>
                   {facilitiesStatus === 'loading' && (
@@ -1329,7 +1378,9 @@ function CreateMatch() {
                   )}
                   {facilitiesStatus === 'ready' && sortedFacilities.length === 0 && (
                     <p className="text-xs text-gray-500 py-3">
-                      {areaFacilityIds.size > 0
+                      {facilityNameQuery.trim()
+                        ? `Không tìm thấy cơ sở nào có tên chứa "${facilityNameQuery.trim()}"${applied.sport ? ' cho môn này' : ''}.`
+                        : areaFacilityIds.size > 0
                         ? `Khu vực ${districtData[appliedDistrict]?.name || 'đã chọn'} chưa có cơ sở ${applied.sport ? 'cho môn này' : 'nào'}. Chọn khu vực khác ở mục 02 rồi bấm "Áp dụng".`
                         : applied.sport ? 'Hiện chưa có cơ sở nào trên hệ thống cho môn này.' : 'Hiện chưa có cơ sở nào trên hệ thống.'}
                     </p>
@@ -1583,7 +1634,8 @@ function CreateMatch() {
                         aria-pressed={validSideSize === fmt.value}
                         onClick={() => {
                           setSideSize(validSideSize === fmt.value ? undefined : fmt.value)
-                          if (fmt.value) setHavePlayers((prev) => Math.min(prev, fmt.value * 2 - 1))
+                          // Thể thức nhỏ hơn: bớt người đi cùng để còn ít nhất 1 suất cần tìm
+                          if (fmt.value) setCompanions((prev) => prev.slice(0, Math.max(0, fmt.value * 2 - 2)))
                         }}
                         className={`p-2.5 rounded-xl border text-xs font-bold text-center flex flex-col items-center justify-center gap-0.5 transition-all ${isEditMode ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'} ${
                           validSideSize === fmt.value
@@ -1793,7 +1845,59 @@ function CreateMatch() {
 
                 {/* Số người cần tìm & Giá mỗi người (kèo cá nhân) */}
                 {!isTeamMatch && <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {/* Số người đã có → hệ thống tự tính số suất còn thiếu (slotsNeeded gửi BE) */}
+                  {/* Tạo kèo: thêm tài khoản đi cùng (friendIds) → hệ thống tự tính số suất còn thiếu (slotsNeeded gửi BE) */}
+                  {!isEditMode && (
+                  <div>
+                    <label className="block text-xs font-bold text-gray-700 mb-1.5">
+                      Người đi cùng bạn (tài khoản SportNexus, không bắt buộc):
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="tel"
+                        value={companionPhone}
+                        onChange={(e) => setCompanionPhone(e.target.value)}
+                        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleAddCompanion() } }}
+                        placeholder={totalPlayers ? 'Số điện thoại tài khoản, vd 0912345678' : 'Chọn thể thức trước'}
+                        disabled={!totalPlayers || companions.length >= maxCompanions || companionLookup.loading}
+                        className="flex-1 h-10 px-3 bg-white border border-gray-300 rounded-xl text-xs text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#2D5F3F] disabled:bg-gray-100"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleAddCompanion}
+                        disabled={!totalPlayers || companions.length >= maxCompanions || companionLookup.loading || !companionPhone.trim()}
+                        className="h-10 px-3 rounded-xl bg-[#2D5F3F] text-white text-xs font-bold disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
+                      >
+                        {companionLookup.loading ? 'Đang tìm…' : 'Thêm'}
+                      </button>
+                    </div>
+                    {companionLookup.error && <span className="text-[10.5px] text-red-600 mt-1 block">{companionLookup.error}</span>}
+                    {companions.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 mt-2">
+                        {companions.map((c) => (
+                          <span key={c.id} className="inline-flex items-center gap-1 pl-2.5 pr-1 py-1 rounded-full bg-[#EAF7EE] border border-[#BBF7D0] text-[11px] font-bold text-[#15803D]">
+                            {c.fullName}{c.phone ? ` · ${c.phone}` : ''}
+                            <button
+                              type="button"
+                              aria-label={`Bỏ ${c.fullName}`}
+                              onClick={() => setCompanions((prev) => prev.filter((x) => x.id !== c.id))}
+                              className="w-5 h-5 rounded-full hover:bg-white/70 flex items-center justify-center cursor-pointer"
+                            >
+                              ×
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    <span className="text-[10.5px] text-gray-500 mt-1 block">
+                      {totalPlayers
+                        ? <>Thể thức cần <strong>{totalPlayers} người</strong> · bạn đã có {havePlayers} (gồm bạn) · <strong className="text-[#15803D]">cần tìm thêm {slotsNeeded} suất</strong></>
+                        : 'Chọn thể thức (đơn / đôi) ở mục 04 để hệ thống tính số suất còn thiếu.'}
+                    </span>
+                  </div>
+                  )}
+
+                  {/* Sửa kèo: số người đã có → số suất cần tìm (totalSlots gửi BE) */}
+                  {isEditMode && (
                   <div>
                     <label className="block text-xs font-bold text-gray-700 mb-1.5">
                       Số người bạn đã có (tính cả bạn):
@@ -1828,6 +1932,7 @@ function CreateMatch() {
                         : 'Chọn thể thức (đơn / đôi) ở mục 04 để hệ thống tính số suất còn thiếu.'}
                     </span>
                   </div>
+                  )}
 
                   {/* Giá mỗi người: chủ kèo không tự đặt, hệ thống tự chia đều tiền sân (BE tính pricePerPerson) */}
                   <div>
@@ -1836,12 +1941,12 @@ function CreateMatch() {
                       {isEditMode && pricePerPerson
                         ? `${new Intl.NumberFormat('vi-VN').format(Number(pricePerPerson))} Điểm / người`
                         : courtFee > 0 && slotsNeeded > 0
-                          ? `≈ ${new Intl.NumberFormat('vi-VN').format(Math.round(courtFee / (slotsNeeded + 1)))} Điểm / người`
+                          ? `≈ ${new Intl.NumberFormat('vi-VN').format(Math.round(courtFee / (slotsNeeded + havePlayers)))} Điểm / người`
                           : 'Hệ thống tự chia đều tiền sân'}
                     </div>
                     <span className="text-[10.5px] text-gray-500 mt-1 block">
-                      Hệ thống chia tiền sân cho số suất cần tìm + chủ kèo. Giá chính xác hiển thị trên kèo sau khi tạo.
-                      {havePlayers > 1 && <strong className="block text-amber-700 mt-0.5">Lưu ý: {havePlayers - 1} người bạn mang theo chưa được tính khi chia tiền, phần của họ do bạn trả.</strong>}
+                      Hệ thống chia đều tiền sân cho mọi người trong kèo. Giá chính xác hiển thị trên kèo sau khi tạo.
+                      {havePlayers > 1 && <strong className="block text-amber-700 mt-0.5">Lưu ý: phần tiền của {havePlayers - 1} người đi cùng do bạn trả.</strong>}
                     </span>
                   </div>
                 </div>}

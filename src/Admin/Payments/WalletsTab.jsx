@@ -90,7 +90,7 @@ function AdjustDialog({ wallet, allowCredit = true, onClose, onDone }) {
   const signed = direction === 'add' ? value : -value
   const submit = async event => {
     event.preventDefault()
-    if (!Number.isFinite(value) || value <= 0) return setError('Nhập số tiền lớn hơn 0.')
+    if (!Number.isFinite(value) || value <= 0 || value > 100000000) return setError('Số tiền phải lớn hơn 0 và không quá 100.000.000.')
     if (!reason.trim()) return setError('Vui lòng nhập lý do điều chỉnh.')
     setSubmitting(true); setError('')
     try {
@@ -105,7 +105,7 @@ function AdjustDialog({ wallet, allowCredit = true, onClose, onDone }) {
     <p>Ví của <strong>{wallet.fullName}</strong> · số dư hiện tại {money(wallet.balance)}</p>
     <form className="users-form" onSubmit={submit} noValidate>
       <label>Loại điều chỉnh<select value={direction} onChange={event => setDirection(event.target.value)}><option value="add" disabled={creditBlocked}>Cộng tiền vào ví{creditBlocked ? ' (không cho phép trên hệ thống thật)' : ''}</option><option value="subtract">Trừ tiền khỏi ví</option></select></label>
-      <label>Số tiền (Điểm)<input type="number" min="0" step="1000" value={amount} onChange={event => setAmount(event.target.value)} required /></label>
+      <label>Số tiền (Điểm)<input type="number" min="0" max="100000000" step="1000" value={amount} onChange={event => setAmount(event.target.value)} required /></label>
       <label>Lý do<textarea rows={3} maxLength={500} value={reason} onChange={event => setReason(event.target.value)} placeholder="Ví dụ: Bồi hoàn do lỗi hệ thống…" required /></label>
       {Number.isFinite(value) && value > 0 && <p className="payments-muted">Số dư sau điều chỉnh: {money(wallet.balance + signed)}</p>}
       {error && <p className="users-form-error" role="alert">{error}</p>}

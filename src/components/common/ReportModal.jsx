@@ -66,7 +66,7 @@ export function ReportModal({
   const submit = async (event) => {
     event.preventDefault()
     if (!reason) { toast.error('Chọn lý do báo cáo.'); return }
-    if (description.trim().length < 10) { toast.error('Mô tả sự việc ít nhất 10 ký tự.'); return }
+    if (!description.trim()) { toast.error('Vui lòng nhập mô tả sự việc.'); return }
     setBusy(true)
     try {
       await createReport({

@@ -1258,7 +1258,7 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
                   + Thêm ngày thi đấu
                 </button>
                 <div style={{ fontSize: '11.5px', color: '#64748B', fontWeight: 600, marginTop: '4px' }}>
-                  {form.startDate ? 'Mỗi ngày không trùng buổi. Chọn cơ sở, bộ môn, ngày và buổi rồi bấm "Chọn sân". Ngày có chọn sân phải cách lúc gửi ít nhất 48 giờ.' : 'Chọn ngày bắt đầu trước.'}
+                  {form.startDate ? 'Mỗi ngày không trùng buổi. Chọn cơ sở, bộ môn, ngày và buổi rồi bấm "Chọn sân". Ngày có chọn sân phải cách lúc gửi ít nhất 96 giờ (4 ngày).' : 'Chọn ngày bắt đầu trước.'}
                 </div>
                 {scheduleConflicts.length > 0 && (
                   <div style={{ marginTop: '8px', padding: '10px 12px', borderRadius: '8px', background: '#FEF2F2', border: '1px solid #FECACA', color: '#991B1B', fontSize: '12.5px', display: 'grid', gap: '2px' }}>

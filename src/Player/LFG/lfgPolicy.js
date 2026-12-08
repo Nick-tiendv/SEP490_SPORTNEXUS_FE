@@ -17,8 +17,6 @@ export const LFG_POLICY = {
   // Chủ kèo hủy kèo: trừ điểm Fair Play; người tham gia được hoàn 100% và nhận mã giảm giá
   hostCancelFairPlay: 10,
   hostCancelVoucherPercent: 5,
-  // Không cho rời kèo trong vòng N giờ trước giờ chơi
-  leaveBlockHours: 2,
   // Trễ check-in quá N phút coi như vắng mặt, trừ điểm Fair Play
   checkInGraceMinutes: 15,
   noShowFairPlay: 10,

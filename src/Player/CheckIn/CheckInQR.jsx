@@ -532,20 +532,6 @@ function CheckInQR() {
     }
   }
   
-  // Trạng thái check-out (ghi nhận trên máy) theo mã vé đang xem
-  const currentTicketCode = (ticketData?.ticketCode || '').replace('#', '').trim()
-  const [checkedOutCode, setCheckedOutCode] = useState(null)
-  const storedCheckOutDone = useMemo(() => {
-    if (!checkInDone || !currentTicketCode) return false
-    try {
-      const saved = JSON.parse(localStorage.getItem('sportnexus_last_checkout_session') || 'null')
-      return Boolean(saved?.ticketCode === currentTicketCode && saved?.checkOutDone)
-    } catch {
-      return false // dữ liệu cũ hỏng thì coi như chưa check-out
-    }
-  }, [checkInDone, currentTicketCode])
-  const checkOutDone = checkInDone && Boolean(currentTicketCode) && (checkedOutCode === currentTicketCode || storedCheckOutDone)
-
   // Chỉ kiểm tra trạng thái vé (đã check-in / hủy / quá giờ), tuyệt đối không ghi đè hay đổi mã QR của vé
   const pollTicketStatus = useCallback(async ({ ticketId, queryId, type, groupedBookingIds }) => {
     if (type === 'booking') {
@@ -640,8 +626,6 @@ function CheckInQR() {
     }
   }, [activeTicketId, activeTicketQueryId, activeGroupedIdsKey, ticketType, isQrDisabled, keepPolling, pollTicketStatus])
 
-  // Modal Check-out và Đánh giá sau trận
-  const [showCheckOutModal, setShowCheckOutModal] = useState(false)
   // Mặc định xem thông tin vé; lịch sử check-in chỉ hiện khi bấm nút của nó
   const [rightTabState, setRightTab] = useState('info') // 'info' | 'rating' | 'history'
   // Chấm Fair Play bạn chơi chỉ áp dụng cho vé ghép kèo (LFG), đặt sân thường không có
@@ -760,29 +744,6 @@ function CheckInQR() {
     setMatchParticipants((prev) =>
       prev.map((p) => (p.id === id ? { ...p, isSelected: !p.isSelected } : p))
     )
-  }
-
-  // Xử lý xác nhận Check-out trả sân (ghi nhận trên máy, BE không có bước check-out)
-  const handleConfirmCheckOut = () => {
-    setShowCheckOutModal(false)
-    setCheckedOutCode(currentTicketCode)
-    const checkOutTime = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
-    try {
-      const saved = JSON.parse(localStorage.getItem('sportnexus_last_checkout_session') || '{}') || {}
-      localStorage.setItem('sportnexus_last_checkout_session', JSON.stringify({
-        ...saved,
-        ticketCode: (ticketData?.ticketCode || '').replace('#', '').trim(),
-        courtName: ticketData?.courtName || '—',
-        checkInDone: true,
-        checkOutDone: true,
-        checkOutTime,
-      }))
-    } catch { /* bỏ qua: không ảnh hưởng luồng chính */ }
-    setRightTab('rating')
-    setToastMessage(canRatePlayers
-      ? `🎉 Check-out trả sân thành công lúc ${checkOutTime}! Mời bạn đánh giá bạn chơi cùng sân.`
-      : `🎉 Check-out trả sân thành công lúc ${checkOutTime}!`)
-    setTimeout(() => setToastMessage(null), 3500)
   }
 
   // Confirm send QR code
@@ -962,11 +923,7 @@ function CheckInQR() {
                 color: '#111827',
               }}
             >
-              {checkOutDone ? (
-                <>
-                  <span style={{ color: '#15803D' }}>Đã Check-out Trả Sân</span> • {ticketData?.gate || '—'}
-                </>
-              ) : checkInDone ? (
+              {checkInDone ? (
                 <>
                   <span style={{ color: '#0284C7' }}>Đã Check-in (Mã QR Đã Khóa)</span> • {ticketData?.gate || '—'}
                 </>
@@ -1782,46 +1739,7 @@ function CheckInQR() {
               </div>
             </div>
 
-            {/* Buttons: Check-out / Đánh giá bạn chơi / Hủy đơn */}
-            {checkInDone && !checkOutDone && (
-              <button
-                type="button"
-                onClick={() => setShowCheckOutModal(true)}
-                style={{
-                  marginTop: '12px',
-                  width: '100%',
-                  maxWidth: '360px',
-                  padding: '11px 18px',
-                  borderRadius: '12px',
-                  background: 'linear-gradient(135deg, #EA580C 0%, #C2410C 100%)',
-                  color: '#ffffff',
-                  border: 'none',
-                  fontSize: '13px',
-                  fontWeight: 800,
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '8px',
-                  boxShadow: '0 4px 14px rgba(234, 88, 12, 0.3)',
-                  transition: 'all 0.2s',
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.transform = 'translateY(-1px)'
-                  e.currentTarget.style.boxShadow = '0 6px 18px rgba(234, 88, 12, 0.4)'
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.transform = 'none'
-                  e.currentTarget.style.boxShadow = '0 4px 14px rgba(234, 88, 12, 0.3)'
-                }}
-              >
-                <span className="material-symbols-outlined" style={{ fontSize: '19px' }}>
-                  logout
-                </span>
-                <span>Check-out Trả Sân &amp; Kết Thúc Trận</span>
-              </button>
-            )}
-
+            {/* Buttons: Đánh giá bạn chơi / Hủy đơn */}
             {checkInDone && canRatePlayers && (
               <button
                 type="button"
@@ -3017,123 +2935,6 @@ function CheckInQR() {
                   send
                 </span>
                 <span>Xác nhận gửi mã</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ===================== MODAL: XÁC NHẬN CHECK-OUT TRẢ SÂN ===================== */}
-      {showCheckOutModal && (
-        <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            zIndex: 10000,
-            background: 'rgba(0, 0, 0, 0.5)',
-            backdropFilter: 'blur(4px)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '20px',
-            animation: 'fadeIn 0.2s ease-out',
-          }}
-          onClick={() => setShowCheckOutModal(false)}
-        >
-          <div
-            style={{
-              width: '100%',
-              maxWidth: '460px',
-              background: '#ffffff',
-              borderRadius: '24px',
-              boxShadow: '0 20px 40px rgba(0,0,0,0.2)',
-              padding: '28px',
-              textAlign: 'center',
-              animation: 'scaleIn 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
-            }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div
-              style={{
-                width: '64px',
-                height: '64px',
-                borderRadius: '50%',
-                background: '#FFEDD5',
-                color: '#EA580C',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                margin: '0 auto 16px auto',
-              }}
-            >
-              <span className="material-symbols-outlined" style={{ fontSize: '34px', fontWeight: 700 }}>
-                logout
-              </span>
-            </div>
-
-            <h3 style={{ fontSize: '20px', fontWeight: 800, color: '#111827', margin: '0 0 6px 0' }}>
-              Xác Nhận Check-out Trả Sân
-            </h3>
-            <p style={{ fontSize: '13.5px', color: '#4B5563', margin: '0 0 18px 0', lineHeight: 1.5 }}>
-              Bạn đang trả sân <strong>{ticketData?.venueName} - {ticketData?.courtName}</strong>. Sau khi check-out thành công, hệ thống sẽ mở quyền viết nhận xét và chấm sao cho bạn chơi cùng sân.
-            </p>
-
-            <div
-              style={{
-                background: '#F0FDF4',
-                border: '1px solid #BBF7D0',
-                borderRadius: '14px',
-                padding: '12px 14px',
-                textAlign: 'left',
-                fontSize: '12.5px',
-                color: '#166534',
-                marginBottom: '20px',
-                display: 'flex',
-                gap: '8px',
-                alignItems: 'center',
-              }}
-            >
-              <span className="material-symbols-outlined" style={{ fontSize: '18px', color: '#15803D' }}>
-                verified
-              </span>
-              <span>Ký quỹ Escrow hoàn tất đối soát • Khóa mở đánh giá bạn chơi sau trận</span>
-            </div>
-
-            <div style={{ display: 'flex', gap: '12px' }}>
-              <button
-                type="button"
-                onClick={() => setShowCheckOutModal(false)}
-                style={{
-                  flex: 1,
-                  padding: '11px 0',
-                  borderRadius: '12px',
-                  background: '#F1F5F9',
-                  border: 'none',
-                  color: '#475569',
-                  fontWeight: 700,
-                  fontSize: '13.5px',
-                  cursor: 'pointer',
-                }}
-              >
-                Hủy
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmCheckOut}
-                style={{
-                  flex: 1.5,
-                  padding: '11px 0',
-                  borderRadius: '12px',
-                  background: 'linear-gradient(135deg, #15803D 0%, #16A34A 100%)',
-                  border: 'none',
-                  color: '#ffffff',
-                  fontWeight: 800,
-                  fontSize: '13.5px',
-                  cursor: 'pointer',
-                  boxShadow: '0 4px 12px rgba(22, 163, 74, 0.3)',
-                }}
-              >
-                Xác Nhận Check-out
               </button>
             </div>
           </div>
