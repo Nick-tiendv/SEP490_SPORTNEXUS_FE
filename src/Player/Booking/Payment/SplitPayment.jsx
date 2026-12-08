@@ -626,10 +626,6 @@ function SplitPayment() {
       toast.warning('Bạn này đã có trong danh sách cùng thanh toán rồi!')
       return
     }
-    if (invitedFriends.length >= 7) {
-      toast.warning('Tối đa 8 người cùng thanh toán cho 1 đơn đặt sân.')
-      return
-    }
 
     const targetBookingId = bookingResult?.id || bookingResult?.bookingId || location.state?.bookingId
     if (targetBookingId) {

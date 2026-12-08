@@ -477,7 +477,7 @@ function CreateMatch() {
   const isTeamMatch = isTeamSport || Boolean(hostTeam)
   // Tổng người trên sân theo thể thức (đơn 1 vs 1 = 2, đôi 2 vs 2 = 4…); chưa chọn thể thức thì chưa tính được
   const totalPlayers = Number(validSideSize) > 0 ? Number(validSideSize) * 2 : null
-  // slotsNeeded gửi BE (POST /lfgs: số người cần tìm, không tính chủ kèo, 1 - 20)
+  // slotsNeeded gửi BE (POST /lfgs: số người cần tìm, không tính chủ kèo, 1 - 30)
   const slotsNeeded = totalPlayers ? Math.max(0, totalPlayers - havePlayers) : 0
   // Tối đa người đi cùng: phải còn ít nhất 1 suất để tìm
   const maxCompanions = totalPlayers ? totalPlayers - 2 : 0

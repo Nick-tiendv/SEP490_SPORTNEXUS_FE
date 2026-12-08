@@ -62,7 +62,7 @@ export function FacilityFormDialog({ facility, onClose, onDone }) {
     const latitude = values.latitude === '' ? null : Number(values.latitude)
     const longitude = values.longitude === '' ? null : Number(values.longitude)
     const imageUrls = values.images.split('\n').map(line => line.trim()).filter(Boolean)
-    if (name.length < 3) return setError('Tên cơ sở phải có ít nhất 3 ký tự.')
+    if (name.length < 2 || name.length > 200) return setError('Tên cơ sở phải từ 2 đến 200 ký tự.')
     if (addressError) return setError(addressError)
     if (address.length > 250) return setError('Địa chỉ đầy đủ không được vượt quá 250 ký tự.')
     if ((latitude == null) !== (longitude == null)) return setError('Vui lòng nhập đầy đủ cả vĩ độ và kinh độ, hoặc để trống cả hai.')
@@ -87,7 +87,7 @@ export function FacilityFormDialog({ facility, onClose, onDone }) {
   }
   return <DemoDialog title="Chỉnh sửa cơ sở" onClose={submitting ? noop : onClose}>
     <form className="users-form" onSubmit={submit} noValidate>
-      <label>Tên cơ sở<input name="name" value={values.name} onChange={change} maxLength={100} required /></label>
+      <label>Tên cơ sở<input name="name" value={values.name} onChange={change} maxLength={200} required /></label>
       <FacilityAddressFields
         province={values.province}
         district={values.district}

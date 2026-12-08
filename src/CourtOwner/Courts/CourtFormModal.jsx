@@ -18,8 +18,8 @@ const COURT_PRESETS = [
   { match: ['bong ro', 'basketball'], types: [['Sân 3x3', 3], ['Sân 5x5', 5]] },
   { match: ['bong chuyen', 'volleyball'], types: [['Sân 6 người', 6], ['Bóng chuyền bãi biển (2 người)', 2]] },
 ]
-// Thời lượng 1 ca chủ sân chọn (BE: bội số 15 phút, 15 - 480); bỏ trống = theo môn
-const SLOT_MINUTE_OPTIONS = [30, 45, 60, 90, 120, 150, 180, 240]
+// Thời lượng 1 ca chủ sân chọn (BE: bội số 30 phút, 30 - 120); bỏ trống = theo môn
+const SLOT_MINUTE_OPTIONS = [30, 60, 90, 120]
 const plain = (s) => String(s || '').normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/đ/gi, 'd').toLowerCase()
 const presetOf = (sportName) => {
   const name = plain(sportName)
@@ -37,7 +37,8 @@ export default function CourtFormModal({ court, sports, defaultSportId = '', def
     surfaceType: court?.surfaceType || '',
     maxPlayers: court?.maxPlayers == null ? '' : String(court.maxPlayers),
     teamSize: court?.teamSize == null ? '' : String(court.teamSize),
-    slotMinutes: court?.slotMinutes == null ? '' : String(court.slotMinutes),
+    // Giá trị cũ không còn hợp lệ (vd 45, 150) hiện là "Theo môn": BE cũng tính theo môn, giữ lại thì lưu sẽ bị 400
+    slotMinutes: SLOT_MINUTE_OPTIONS.includes(Number(court?.slotMinutes)) ? String(court.slotMinutes) : '',
   }))
   const [error, setError] = useState('')
   const set = (key) => (event) => setForm((prev) => ({ ...prev, [key]: event.target.value }))
@@ -63,7 +64,7 @@ export default function CourtFormModal({ court, sports, defaultSportId = '', def
     const teamSize = form.teamSize === '' ? null : Number(form.teamSize)
     if (!form.categoryId) return setError('Vui lòng chọn bộ môn.')
     if (!form.name.trim()) return setError('Vui lòng nhập tên sân.')
-    if (!Number.isFinite(price) || price < 0) return setError('Giá mặc định không hợp lệ.')
+    if (!Number.isFinite(price) || price <= 0 || price > 100000000) return setError('Giá mặc định phải lớn hơn 0 và không quá 100.000.000.')
     if (maxPlayers != null && (!Number.isInteger(maxPlayers) || maxPlayers < 1 || maxPlayers > 100)) return setError('Số người tối đa phải từ 1 đến 100.')
     if (teamSize != null && (!Number.isInteger(teamSize) || teamSize < 1 || teamSize > 15)) return setError('Số người mỗi đội phải từ 1 đến 15.')
     setError('')
@@ -112,7 +113,7 @@ export default function CourtFormModal({ court, sports, defaultSportId = '', def
               </select>
             </label>
             <label className="snx-field">Tên sân *<input className="snx-input" maxLength={100} value={form.name} onChange={set('name')} placeholder="VD: Sân 1" /></label>
-            <label className="snx-field">Giá mặc định / giờ (đ) *<input className="snx-input" type="number" min={0} step={1000} value={form.defaultPrice} onChange={set('defaultPrice')} /></label>
+            <label className="snx-field">Giá mặc định / giờ (đ) *<input className="snx-input" type="number" min={1} max={100000000} step={1000} value={form.defaultPrice} onChange={set('defaultPrice')} /></label>
           </div>
           <div className="snx-form-grid">
             <label className="snx-field">Loại sân
@@ -147,7 +148,6 @@ export default function CourtFormModal({ court, sports, defaultSportId = '', def
             <label className="snx-field">Thời lượng mỗi ca
               <select className="snx-select" value={form.slotMinutes} onChange={set('slotMinutes')}>
                 <option value="">Theo môn ({sportSlotMinutes} phút)</option>
-                {form.slotMinutes !== '' && !SLOT_MINUTE_OPTIONS.includes(Number(form.slotMinutes)) && <option value={form.slotMinutes}>{form.slotMinutes} phút</option>}
                 {SLOT_MINUTE_OPTIONS.map((m) => <option key={m} value={String(m)}>{m} phút</option>)}
               </select>
             </label>

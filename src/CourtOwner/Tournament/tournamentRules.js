@@ -134,9 +134,9 @@ export const SESSIONS = {
 }
 const showDate = (dateKey) => dateKey.split('-').reverse().join('/')
 
-// Ca thi đấu BTC chọn sân phải cách lúc gửi ít nhất 48 giờ (24 giờ chờ duyệt + 24 giờ nhận đăng ký).
-// BE luôn chặn, kể cả chế độ test, nên ngày có chọn sân sớm nhất là hôm nay + 2.
-export const SLOT_LEAD_DAYS = 2
+// Ca thi đấu BTC chọn sân phải cách lúc gửi ít nhất 96 giờ (BE MinSlotLead: 24 giờ chờ duyệt + 24 giờ nhận đăng ký
+// + 48 giờ hạn đăng ký trước giờ bắt đầu). BE luôn chặn, kể cả chế độ test, nên ngày có chọn sân sớm nhất là hôm nay + 4.
+export const SLOT_LEAD_DAYS = 4
 export const minScheduleDate = (today = toDateKey()) => addDays(today, SLOT_LEAD_DAYS)
 
 // rows: [{ date, session, courtIds }]. Trả câu lỗi đầu tiên hoặc ''. Sân còn trống hay không do BE kiểm tra.
@@ -148,7 +148,7 @@ export function validateSchedule(rows, { startDate, endDate }, today = toDateKey
   for (const row of rows) {
     if (!row.date) return 'Chọn ngày cho từng dòng lịch sân.'
     if (row.date < startDate || row.date > lastDate) return `Ngày ${showDate(row.date)} nằm ngoài thời gian diễn ra giải.`
-    if (row.date < minScheduleDate(today)) return `Ngày ${showDate(row.date)} quá gần: ngày có chọn sân phải từ ${showDate(minScheduleDate(today))} trở đi (cách lúc gửi ít nhất 48 giờ).`
+    if (row.date < minScheduleDate(today)) return `Ngày ${showDate(row.date)} quá gần: ngày có chọn sân phải từ ${showDate(minScheduleDate(today))} trở đi (cách lúc gửi ít nhất 96 giờ).`
     if (!SESSIONS[row.session]) return 'Chọn buổi cho từng dòng lịch sân.'
     if (!row.courtIds?.length) return `Ngày ${showDate(row.date)}: chọn ít nhất 1 sân.`
     // Cả ngày trùng mọi buổi trong cùng ngày

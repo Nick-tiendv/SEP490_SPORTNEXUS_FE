@@ -30,7 +30,6 @@ function validateField(name, v) {
     case 'fullName': {
       const value = v.fullName.trim()
       if (!value) return required
-      if (!/^[\p{L}\p{M}\s]+$/u.test(value)) return 'Họ và tên chỉ được chứa chữ cái và khoảng trắng.'
       if (value.length < 2 || value.length > 100) return 'Họ và tên phải từ 2 đến 100 ký tự.'
       return ''
     }

@@ -34,7 +34,7 @@ import { parseVnTime } from '../Booking/splitBooking.js'
 
 const TEAM_ONLY_CLAIM_TEXT = 'Kèo đội (Team vs Team): chỉ đội trưởng của một đội mới nhận được kèo này.'
 // Số liệu chính sách chỉ để hiển thị chữ (xem lfgPolicy.js)
-const { lockHours: LOCK_H, refundTiers: REFUND_TIERS, lateLeaveFairPlay: LATE_LEAVE_FP, hostCancelFairPlay: HOST_CANCEL_FP, hostCancelVoucherPercent: HOST_VOUCHER_PCT, leaveBlockHours: LEAVE_BLOCK_H, checkInGraceMinutes: GRACE_MIN, noShowFairPlay: NO_SHOW_FP } = LFG_POLICY
+const { lockHours: LOCK_H, refundTiers: REFUND_TIERS, lateLeaveFairPlay: LATE_LEAVE_FP, hostCancelFairPlay: HOST_CANCEL_FP, hostCancelVoucherPercent: HOST_VOUCHER_PCT, checkInGraceMinutes: GRACE_MIN, noShowFairPlay: NO_SHOW_FP } = LFG_POLICY
 
 // Bảng tỉ lệ hoàn theo thời gian còn lại tới giờ chơi; tô đậm bậc đang áp dụng (hoursLeft)
 function RefundTierTable({ hoursLeft, lateNote }) {
@@ -972,17 +972,6 @@ function CommunityFeed() {
   // Người tham gia: Xác nhận rời kèo - 2.6 Bước 4
   const handleConfirmLeaveMatch = async () => {
     if (!leaveMatchModal) return
-
-    // Kiểm tra quy định: Không rời được trong vòng 2 giờ trước giờ chơi
-    if (leaveMatchModal.startTime) {
-      const matchTime = new Date(leaveMatchModal.startTime).getTime()
-      const now = Date.now()
-      const diffHours = (matchTime - now) / (1000 * 60 * 60)
-      if (diffHours < 2 && diffHours > 0) {
-        toast.error('Quy định hệ thống: Không thể rời kèo trong vòng 2 giờ trước giờ chơi!')
-        return
-      }
-    }
 
     setActionLoadingId(leaveMatchModal.id)
     try {
@@ -2013,7 +2002,7 @@ function CommunityFeed() {
                 <div className="bg-[#EAF7EE] rounded-2xl border border-[#C6E7BE] p-4 text-xs text-[#1C3524] flex items-start gap-2.5">
                   <span className="material-symbols-outlined text-[#15803D] text-[18px] shrink-0 mt-0.5">verified_user</span>
                   <div>
-                    <span className="font-bold">Quy chế Người Tham Gia (2.6):</span> Tiền cọc được giữ an toàn trong ví Escrow của bạn và chỉ giải ngân cho chủ kèo khi check-in QR tại sân hoặc sau giờ chơi. Rời kèo được hoàn theo thời gian còn lại tới giờ chơi: từ 7 ngày 100%, từ 3 ngày 80%, từ {LOCK_H} giờ 50%, dưới {LOCK_H} giờ 0% và bị trừ {LATE_LEAVE_FP} điểm FairPlay; phần không được hoàn chuyển cho chủ kèo (Lưu ý: Không được rời trong vòng {LEAVE_BLOCK_H} giờ trước giờ chơi).
+                    <span className="font-bold">Quy chế Người Tham Gia (2.6):</span> Tiền cọc được giữ an toàn trong ví Escrow của bạn và chỉ giải ngân cho chủ kèo khi check-in QR tại sân hoặc sau giờ chơi. Rời kèo được hoàn theo thời gian còn lại tới giờ chơi: từ 7 ngày 100%, từ 3 ngày 80%, từ {LOCK_H} giờ 50%, dưới {LOCK_H} giờ 0% và bị trừ {LATE_LEAVE_FP} điểm FairPlay; phần không được hoàn chuyển cho chủ kèo. Được rời kèo tới trước giờ chơi; đã check-in thì không rời được.
                   </div>
                 </div>
 
@@ -3273,7 +3262,7 @@ function CommunityFeed() {
                 <div className="mt-1 mb-1.5">
                   <RefundTierTable hoursLeft={hoursLeftOf(leaveMatchModal)} lateNote={`Bị trừ ${LATE_LEAVE_FP} Fair Play`} />
                 </div>
-                Phần không được hoàn chuyển cho chủ kèo. Rút yêu cầu đang chờ duyệt thì không mất Điểm. <em>Lưu ý: Hệ thống không cho phép rời kèo trong vòng {LEAVE_BLOCK_H} giờ trước giờ chơi.</em>
+                Phần không được hoàn chuyển cho chủ kèo. Rút yêu cầu đang chờ duyệt thì không mất Điểm.
               </div>
             </div>
 

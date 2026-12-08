@@ -6,8 +6,6 @@ import apiClient, { normalizeApiError } from '../apiClient.js'
  * - GET  /api/v1/wallet/transactions/{transactionId}
  */
 
-export const MIN_MAINTENANCE_FEE = 50000 // 50.000 Điểm phí duy trì tài khoản Player
-
 export const WITHDRAW_STATUS = {
   PENDING: 'PENDING',
   APPROVED: 'APPROVED',
@@ -66,7 +64,6 @@ export async function getTransactionById(transactionId) {
 }
 
 export default {
-  MIN_MAINTENANCE_FEE,
   WITHDRAW_STATUS,
   POPULAR_BANKS,
   formatVND,
