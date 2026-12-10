@@ -59,10 +59,8 @@ export async function checkPhone(phone) {
 
 // ---------- OTP số điện thoại: POST /api/auth/send-otp, /api/auth/verify-otp (type: REGISTER | FORGOT_PASSWORD) ----------
 // send-otp trả { phone, type, expiresInSeconds, devOtp } (devOtp chỉ có ở môi trường dev của BE)
-// Có email (chỉ type REGISTER): BE gửi mã xác thực SĐT về email đó, trả thêm email đã che (a***@gmail.com)
-export async function sendOtp(phone, type = 'REGISTER', email) {
-  const body = email ? { phone, type, email } : { phone, type }
-  return validateResponse((await apiClient.post('/api/auth/send-otp', body, { skipAuth: true })).data).data
+export async function sendOtp(phone, type = 'REGISTER') {
+  return validateResponse((await apiClient.post('/api/auth/send-otp', { phone, type }, { skipAuth: true })).data).data
 }
 export async function verifyOtp({ phone, otpCode, type = 'REGISTER' }) {
   return validateResponse((await apiClient.post('/api/auth/verify-otp', { phone, otpCode, type }, { skipAuth: true })).data)
