@@ -15,6 +15,7 @@ import {
   getMyTournaments,
   getParticipants,
   getSports,
+  getStandings,
   getTournament,
   getTournamentInvitations,
   previewCheckIn,
@@ -33,7 +34,7 @@ import { useCurrentUser } from '../../hooks/useCurrentUser.js'
 import NoFacilityState from '../NoFacilityState.jsx'
 import TournamentManagePanel from './TournamentManagePanel.jsx'
 import FacilityPicker from './FacilityPicker.jsx'
-import BracketView from './BracketView.jsx'
+import BracketBoard from '../../components/tournament/BracketBoard.jsx'
 import { FORMAT_LABEL, SESSIONS, TEST_RULES, canOrganizerCancel, checkInGate, organizerBlockReason, dateLimits, deadlineForApi, defaultDeadline, estimateMatches, formatError, formatWarning, minScheduleDate, normalizeFormat, suggestFormat, validateSchedule, validateTournamentDates } from './tournamentRules.js'
 import ScheduleCourtField from './ScheduleCourtField.jsx'
 import TournamentQrCheckIn from '../../components/common/TournamentQrCheckIn.jsx'
@@ -208,6 +209,10 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
   const bracketLoad = useLoad(() => getBracket(childId), `${childId}|${childToken}`, !!childId)
   const participants = participantsLoad.key?.startsWith(childId) ? participantsLoad.data || [] : []
   const rounds = bracketLoad.key?.startsWith(childId) ? bracketLoad.data || [] : []
+  // Bảng xếp hạng vòng bảng / vòng tròn: tải lại cùng sơ đồ (sau mỗi lần nhập tỉ số)
+  const hasGroupStage = rounds.some((round) => round.stage === 'GROUP')
+  const standingsLoad = useLoad(() => getStandings(childId), `st|${childId}|${childToken}`, !!childId && hasGroupStage)
+  const standings = standingsLoad.key?.startsWith(`st|${childId}|`) ? standingsLoad.data || [] : []
 
   const [busy, setBusy] = useState(false)
   const [newParticipant, setNewParticipant] = useState('')
@@ -455,7 +460,8 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
       showToast(`${createFormatError} Đổi thể thức hoặc số người tối đa.`, 'error')
       return
     }
-    const scheduleError = validateSchedule(form.schedule, form)
+    // Người chơi bắt buộc chọn sân (ca được giữ khi gửi); chủ sân không có mục này
+    const scheduleError = validateSchedule(form.schedule, form, undefined, { required: isPlayer })
     if (scheduleError) {
       showToast(scheduleError, 'error')
       return
@@ -801,58 +807,27 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
                   {bracketLoad.loading ? 'Đang tải...' : 'Chưa có sơ đồ nhánh đấu.'}
                 </div>
               ) : (
-                <BracketView
+                <BracketBoard
                   rounds={rounds}
-                  renderMatch={(match) => {
-                    const ready = childStatus === 'IN_PROGRESS' && match.a.name && match.b.name
-                    const setText = match.sets?.length ? match.sets.map((set) => `${set.a}-${set.b}`).join(', ') : ''
-                    return (
-                      <div
-                        key={match.id}
-                        onClick={() => ready && openScoreModal(match)}
-                        style={{ border: '1.5px solid #CBD5E1', borderRadius: '12px', padding: '10px', background: '#FFFFFF', cursor: ready ? 'pointer' : 'default', boxShadow: '0 4px 12px rgba(0,0,0,0.05)' }}
-                      >
-                        {[['a', match.scoreA], ['b', match.scoreB]].map(([side, score]) => {
-                          const info = match[side]
-                          const won = isMatchWinner(match, info)
-                          return (
-                            <div
-                              key={side}
-                              style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', padding: '6px 8px', borderRadius: '6px', marginBottom: side === 'a' ? '6px' : 0, background: won ? '#DCFCE7' : '#F8FAFC', border: '1px solid #E2E8F0' }}
-                            >
-                              <span style={{ fontSize: '13px', fontWeight: won ? 900 : 700, color: info.name ? '#0F172A' : '#94A3B8', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                {info.name || (match.isBye ? 'Miễn đấu' : 'Chờ xác định')}
-                                {childStatus === 'IN_PROGRESS' && info.name && gateOf(match)?.absent.includes(info) && (
-                                  canManage ? (
-                                    <button
-                                      type="button"
-                                      disabled={busy}
-                                      title="Điểm danh bên này cho trận này"
-                                      onClick={(event) => { event.stopPropagation(); handleCheckInSide(match, info) }}
-                                      style={{ marginLeft: '6px', fontSize: '11px', fontWeight: 600, color: '#B45309', background: '#FEF3C7', border: '1px solid #FDE68A', borderRadius: '6px', padding: '0 6px', cursor: 'pointer' }}
-                                    >
-                                      chưa điểm danh · Điểm danh
-                                    </button>
-                                  ) : <span style={{ marginLeft: '6px', fontSize: '11px', fontWeight: 600, color: '#B45309' }}>chưa điểm danh</span>
-                                )}
-                              </span>
-                              <span style={{ fontSize: '13px', fontWeight: 700, color: '#0F172A' }}>{score ?? ''}</span>
-                            </div>
-                          )
-                        })}
-                        {(setText || match.court || match.isDraw || ['WALKOVER', 'RETIRED'].includes(match.resultType)) && (
-                          <div style={{ fontSize: '11px', color: '#475569', fontWeight: 600, marginTop: '6px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                            {match.isDraw && <span style={{ color: '#1D4ED8', fontWeight: 700 }}>Hòa • </span>}
-                            {match.resultType === 'WALKOVER' && <span style={{ color: '#B45309', fontWeight: 700 }}>Xử thắng • </span>}
-                            {match.resultType === 'RETIRED' && <span style={{ color: '#B45309', fontWeight: 700 }}>Bỏ cuộc • </span>}
-                            {setText && <span>Hiệp: {setText}</span>}
-                            {match.tiebreakA != null && match.tiebreakB != null && <span> (luân lưu {match.tiebreakA}-{match.tiebreakB})</span>}
-                            {match.court && <span>{setText ? ' • ' : ''}{match.court}</span>}
-                          </div>
-                        )}
-                      </div>
-                    )
-                  }}
+                  standings={standings}
+                  sportName={tournament?.categoryName}
+                  cardProps={(match) => ({
+                    // Trận đã đủ 2 đấu thủ khi giải đang đấu: bấm để nhập tỉ số
+                    onClick: childStatus === 'IN_PROGRESS' && match.a.name && match.b.name ? openScoreModal : undefined,
+                    renderSideExtra: (info) => childStatus === 'IN_PROGRESS' && gateOf(match)?.absent.includes(info) && (
+                      canManage ? (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          title="Điểm danh bên này cho trận này"
+                          onClick={(event) => { event.stopPropagation(); handleCheckInSide(match, info) }}
+                          style={{ flexShrink: 0, fontSize: '11px', fontWeight: 600, color: '#B45309', background: '#FEF3C7', border: '1px solid #FDE68A', borderRadius: '6px', padding: '0 6px', cursor: 'pointer' }}
+                        >
+                          Điểm danh
+                        </button>
+                      ) : <span style={{ flexShrink: 0, fontSize: '11px', fontWeight: 600, color: '#B45309' }}>chưa điểm danh</span>
+                    ),
+                  })}
                 />
               )}
             </div>
@@ -1225,10 +1200,16 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
               <div style={{ marginTop: '2px' }}>Thể thức chốt khi tạo giải, không đổi được ở bước sinh sơ đồ.</div>
             </div>
 
-            {/* Lịch sân cần dùng (người chơi và chủ sân): ngày, buổi, các sân con. BE giữ mọi ca của các sân này ngay khi gửi giải */}
-            {(
+            {/* Lịch sân cần dùng (chỉ người chơi tổ chức tại cơ sở người khác): ngày, buổi, các sân con. BE giữ mọi ca của các sân này ngay khi gửi giải.
+                Chủ sân tổ chức tại sân của mình thì không cần chọn sân (quyết định 09/12/2026) */}
+            {!isPlayer && (
+              <div className="snx-alert snx-alert--info" style={{ marginBottom: '14px', fontSize: '12.5px' }}>
+                Sau khi tạo, mở giải và dùng mục "Giữ khung giờ sân cho giải" để giữ sân cho ngày thi đấu. Chưa giữ sân thì khách vẫn đặt được vào giờ thi đấu.
+              </div>
+            )}
+            {isPlayer && (
               <div style={{ marginBottom: '14px' }}>
-                <div style={{ fontSize: '13px', fontWeight: 600, color: '#0F172A', marginBottom: '6px' }}>Lịch sân cần dùng (không bắt buộc)</div>
+                <div style={{ fontSize: '13px', fontWeight: 600, color: '#0F172A', marginBottom: '6px' }}>Lịch sân cần dùng <span style={{ color: '#DC2626' }}>*</span></div>
                 {form.schedule.map((row) => (
                   <div key={row.id} style={{ display: 'grid', gridTemplateColumns: '1.1fr 1.3fr 1.4fr 32px', gap: '8px', marginBottom: '6px' }}>
                     <input type="date" aria-label="Ngày" min={scheduleMinDate} max={form.endDate || form.startDate || undefined} value={row.date} onChange={(event) => updateScheduleRow(row.id, { date: event.target.value })} style={inputStyle} />
@@ -1258,7 +1239,7 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
                   + Thêm ngày thi đấu
                 </button>
                 <div style={{ fontSize: '11.5px', color: '#64748B', fontWeight: 600, marginTop: '4px' }}>
-                  {form.startDate ? 'Mỗi ngày không trùng buổi. Chọn cơ sở, bộ môn, ngày và buổi rồi bấm "Chọn sân". Ngày có chọn sân phải cách lúc gửi ít nhất 96 giờ (4 ngày).' : 'Chọn ngày bắt đầu trước.'}
+                  {form.startDate ? 'Mỗi ngày không trùng buổi. Chọn cơ sở, bộ môn, ngày và buổi rồi bấm "Chọn sân". Ngày có chọn sân phải cách lúc gửi ít nhất 96 giờ (4 ngày). Sân được giữ ngay khi gửi, Admin duyệt thì giữ hẳn cho giải.' : 'Chọn ngày bắt đầu trước.'}
                 </div>
                 {scheduleConflicts.length > 0 && (
                   <div style={{ marginTop: '8px', padding: '10px 12px', borderRadius: '8px', background: '#FEF2F2', border: '1px solid #FECACA', color: '#991B1B', fontSize: '12.5px', display: 'grid', gap: '2px' }}>

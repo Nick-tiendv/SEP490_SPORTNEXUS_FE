@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { useApi } from '../../hooks/useApi.js'
 import { useCurrentUser } from '../../hooks/useCurrentUser.js'
 import { PageHeader } from '../../components/layout/AppShell.jsx'
+import FacilityReviewAction from '../Rating/FacilityReviewAction.jsx'
 import {
   searchTournaments,
   getMyRegistrations,
@@ -503,6 +504,8 @@ function TournamentList() {
                       <button type="button" className="snx-btn snx-btn--primary snx-btn--sm" onClick={() => navigate(`/qr-pass?type=tournament&tournamentId=${encodeURIComponent(tournament.id)}`)}>
                         <span className="material-symbols-outlined">qr_code_2</span>Vé check-in
                       </button>
+                      {/* Đánh giá sân theo giải đã thi đấu (đã điểm danh): gửi tournamentId */}
+                      {tournament.isCheckedIn && <FacilityReviewAction target={{ tournamentId: tournament.id }} subject={tournament.facility} />}
                     </>
                   )
                 }

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getMyGivenRatings, getMyFacilityReviews } from '../../api/player/reviewApi.js'
+import { reviewPlayLine } from '../../utils/facilityReview.js'
 
 // Đánh giá tôi đã viết: đánh giá sân (GET /api/v1/facility-reviews/my-reviews)
 // và Fair Play đã chấm cho người chơi cùng (GET /api/v1/fair-play/my-given-ratings)
@@ -79,6 +80,7 @@ export default function MyGivenRatings() {
             <div style={{ flex: 1, minWidth: 0 }}>
               <strong style={{ color: '#0F172A' }}>{r.facilityName || 'Cơ sở'}</strong>
               {r.facilityAddress && <div style={{ fontSize: '12.5px', color: '#64748B' }}>{r.facilityAddress}</div>}
+              {reviewPlayLine(r) && <div style={{ fontSize: '12.5px', color: '#475569', fontWeight: 600 }}>{reviewPlayLine(r)}</div>}
             </div>
             <Stars score={r.rating} />
           </div>

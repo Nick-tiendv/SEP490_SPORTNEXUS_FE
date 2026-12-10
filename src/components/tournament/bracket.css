@@ -1,0 +1,80 @@
+/* Sơ đồ thi đấu dùng chung (Chủ sân / Ban tổ chức / Admin). Màu theo theme sáng của dự án, nhấn vàng ở chung kết. */
+.snx-bk {
+  --bk-text: #0f172a;
+  --bk-muted: #64748b;
+  --bk-line: #cbd5e1;
+  --bk-line-done: #16a34a;
+  --bk-hover: #2563eb;
+  --bk-gold: #d97706;
+  --bk-head: #1e40af;
+  color: var(--bk-text);
+  font-family: var(--snx-font-sans, 'Segoe UI', Arial, sans-serif);
+}
+.snx-bk *, .snx-bk *::before, .snx-bk *::after { box-sizing: border-box; }
+.snx-bk-scroll { overflow-x: auto; padding-bottom: 6px; }
+.snx-bk-canvas { position: relative; margin: 0 auto; }
+.snx-bk-canvas > svg { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
+.snx-bk-head { position: absolute; top: 0; font-size: 12px; font-weight: 700; letter-spacing: .04em; color: var(--bk-head); text-transform: uppercase; text-align: center; }
+.snx-bk-slot { position: absolute; display: flex; align-items: center; }
+.snx-bk-slot > * { width: 100%; }
+.snx-bk-champion { position: absolute; font-size: 12px; font-weight: 800; letter-spacing: .04em; color: var(--bk-gold); text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.snx-bk-link { fill: none; stroke: var(--bk-line); stroke-width: 2; transition: stroke .15s; }
+.snx-bk-link.is-done { stroke: var(--bk-line-done); }
+.snx-bk-link.is-hot { stroke: var(--bk-hover); stroke-width: 3; }
+
+/* Thẻ trận */
+.snx-bk-card { background: #fff; border: 1.5px solid #e2e8f0; border-radius: 10px; padding: 8px 10px; box-shadow: 0 2px 8px rgba(15, 23, 42, .06); transition: border-color .15s, box-shadow .15s, opacity .15s; min-width: 0; }
+.snx-bk-card.is-click { cursor: pointer; }
+.snx-bk-card.is-click:hover, .snx-bk-card.is-click:focus-visible { border-color: #94a3b8; outline: none; }
+.snx-bk-card.is-final { border-color: #f59e0b; box-shadow: 0 0 0 1px #f59e0b, 0 4px 14px rgba(217, 119, 6, .18); }
+.snx-bk-card.is-hot { border-color: var(--bk-hover); box-shadow: 0 0 0 1px var(--bk-hover), 0 4px 14px rgba(37, 99, 235, .2); }
+.snx-bk.has-hover .snx-bk-card:not(.is-hot) { opacity: .55; }
+.snx-bk-meta { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--bk-muted); margin-bottom: 4px; }
+.snx-bk-meta > span:first-child { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.snx-bk-badge { flex-shrink: 0; font-size: 10.5px; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: #f1f5f9; color: #475569; }
+.snx-bk-badge.is-live { background: #fef3c7; color: #b45309; }
+.snx-bk-badge.is-done { background: #dcfce7; color: #15803d; }
+.snx-bk-side { display: flex; align-items: center; gap: 7px; padding: 3px 0; font-size: 13.5px; font-weight: 600; min-width: 0; }
+.snx-bk-side.is-win { font-weight: 800; }
+.snx-bk-side.is-lose { opacity: .5; }
+.snx-bk-side.is-hot .snx-bk-name { color: var(--bk-hover); }
+.snx-bk-avatar { flex-shrink: 0; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 10.5px; font-weight: 700; background: #e2e8f0; color: #475569; overflow: hidden; }
+.snx-bk-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.snx-bk-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.snx-bk-name.is-empty { color: #94a3b8; font-weight: 600; font-style: italic; }
+.snx-bk-score { flex-shrink: 0; display: flex; gap: 6px; font-variant-numeric: tabular-nums; }
+.snx-bk-score b { font-weight: inherit; min-width: 14px; text-align: right; }
+.snx-bk-note { margin-top: 3px; font-size: 11px; font-weight: 600; color: #b45309; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Bảng đấu (vòng bảng + loại trực tiếp) */
+.snx-bk-group { position: absolute; background: #fff; border: 1.5px solid #e2e8f0; border-radius: 10px; padding: 10px 12px; box-shadow: 0 2px 8px rgba(15, 23, 42, .06); }
+.snx-bk-group h4 { margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--bk-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.snx-bk-group h4 strong { color: var(--bk-head); letter-spacing: .04em; }
+.snx-bk-group ol { margin: 0; padding: 0; list-style: none; }
+.snx-bk-group li { display: flex; gap: 6px; height: 24px; align-items: center; font-size: 13.5px; font-weight: 600; cursor: default; }
+.snx-bk-group li span:nth-child(2) { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.snx-bk-group li.is-in { color: #15803d; }
+.snx-bk-group li.is-hot { color: var(--bk-hover); }
+.snx-bk-group small { display: block; margin-top: 4px; font-size: 11px; color: #15803d; }
+
+/* Vòng tròn: mỗi lượt một cột, màn hẹp xếp dọc */
+.snx-bk-legs { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+.snx-bk-leg h4 { margin: 0 0 8px; font-size: 12px; font-weight: 700; letter-spacing: .04em; color: var(--bk-head); text-transform: uppercase; }
+.snx-bk-leg > div { display: grid; gap: 8px; }
+
+/* Bảng xếp hạng + tiêu chí */
+/* Bảng và khung tiêu chí nằm ngang, khung hẹp (điện thoại, ngăn chi tiết Admin) thì tự xuống dòng */
+.snx-bk-standings { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; margin-top: 16px; }
+.snx-bk-standings > div { flex: 1 1 380px; min-width: 0; }
+.snx-bk-standings > aside { flex: 1 0 240px; max-width: 320px; }
+.snx-bk-standings h4 { margin: 0 0 8px; font-size: 12px; font-weight: 700; letter-spacing: .04em; color: var(--bk-head); text-transform: uppercase; }
+.snx-bk-standings .snx-table td, .snx-bk-standings .snx-table th { text-align: center; }
+.snx-bk-standings .snx-table td:nth-child(2), .snx-bk-standings .snx-table th:nth-child(2) { text-align: left; }
+.snx-bk-standings tr.is-in td:nth-child(2) { color: #15803d; font-weight: 700; }
+.snx-bk-standings tr.is-hot td { background: #eff6ff; }
+.snx-bk-rules { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 14px; font-size: 12.5px; color: #334155; }
+.snx-bk-rules ol { margin: 0 0 8px; padding-left: 18px; display: grid; gap: 3px; }
+.snx-bk-rules p { margin: 0; font-size: 11.5px; color: var(--bk-muted); }
+.snx-bk-section { margin-top: 22px; }
+.snx-bk-section > h3 { margin: 0 0 10px; font-size: 14px; font-weight: 700; color: var(--bk-text); }
+.snx-bk-hint { margin: 6px 0 0; font-size: 12px; color: var(--bk-muted); }

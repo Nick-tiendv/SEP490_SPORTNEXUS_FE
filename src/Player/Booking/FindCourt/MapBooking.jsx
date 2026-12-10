@@ -387,6 +387,7 @@ function MapBooking() {
   const [mapType, setMapType] = useState('m')
   const [isAiModalOpen, setIsAiModalOpen] = useState(false)
   const summaryRef = useRef(null)
+  const slotGridRef = useRef(null)
 
   useEffect(() => {
     if (!('geolocation' in navigator)) return
@@ -1207,6 +1208,8 @@ function MapBooking() {
         matchingPriceChild || children.find((c) => c.status === 'ACTIVE') || children[0]
       setSelectedSubCourtIds(firstActiveChild ? [firstActiveChild.id] : [])
     }
+    // Chọn sân xong thì cuộn xuống lưới lịch sân bên dưới
+    requestAnimationFrame(() => slotGridRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
   }
 
   // Bấm ca: chọn thêm / bỏ chọn (chọn nhiều ca liền nhau để chơi lâu hơn, hoặc ca rời nhau trong ngày)
@@ -1911,7 +1914,7 @@ function MapBooking() {
           )}
 
           {/* Slot grid */}
-          <section className="mb-card" aria-label="Lịch sân">
+          <section ref={slotGridRef} className="mb-card" aria-label="Lịch sân" style={{ scrollMarginTop: 80 }}>
             <div className="mb-slots-head">
               <div>
                 <h2>

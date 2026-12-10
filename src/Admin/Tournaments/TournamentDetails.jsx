@@ -3,7 +3,7 @@ import { X, Ban, MapPin, CheckCircle2, Lock, LockOpen } from 'lucide-react'
 import StatusBadge from '../components/StatusBadge.jsx'
 import { UserAvatar } from '../Users/UserDetails.jsx'
 import TournamentBracket from './TournamentBracket.jsx'
-import { getBracket, getParticipants, getTournament } from '../../api/admin/tournamentApi.js'
+import { getBracket, getParticipants, getStandings, getTournament } from '../../api/admin/tournamentApi.js'
 import { statusLabels, sportLabels, categoryTypeLabels, formatLabels, matchLabels, money, number, date, isClosed, statusBadge, isPostponed } from './tournamentData.js'
 
 // status (giai đoạn: OPEN…) và isLocked (admin khóa) là 2 field riêng; khi bị khóa thì "Đã khóa" là trạng thái chính.
@@ -28,7 +28,7 @@ export default function TournamentDetails({ tournament: base, onClose, onAction 
   const [tab, setTab] = useState('bracket')
   const [childId, setChildId] = useState('')
   const [info, setInfo] = useState({ id: '', data: null })
-  const [lists, setLists] = useState({ key: '', participants: [], rounds: [], errors: '' })
+  const [lists, setLists] = useState({ key: '', participants: [], rounds: [], standings: [], errors: '' })
 
   useEffect(() => {
     let cancelled = false
@@ -41,10 +41,10 @@ export default function TournamentDetails({ tournament: base, onClose, onAction 
   const targetId = activeChild?.id || tournament.id
   useEffect(() => {
     let cancelled = false
-    Promise.allSettled([getParticipants(targetId), getBracket(targetId)]).then(([participants, rounds]) => {
+    Promise.allSettled([getParticipants(targetId), getBracket(targetId), getStandings(targetId)]).then(([participants, rounds, standings]) => {
       if (cancelled) return
       const errors = [participants, rounds].filter(result => result.status === 'rejected').map(result => result.reason?.message).join(' · ')
-      setLists({ key: targetId, participants: settled(participants) || [], rounds: settled(rounds) || [], errors })
+      setLists({ key: targetId, participants: settled(participants) || [], rounds: settled(rounds) || [], standings: settled(standings) || [], errors })
     })
     return () => { cancelled = true }
   }, [targetId])
@@ -71,7 +71,7 @@ export default function TournamentDetails({ tournament: base, onClose, onAction 
       }}>{label}</button>)}</div>
       <section className="tournaments-tab-panel" role="tabpanel" id={`tournament-panel-${tab}`} aria-labelledby={`tournament-tab-${tab}`} tabIndex={0}>
         {loading && tab !== 'categories' && <p className="tournaments-demo-note">Đang tải…</p>}
-        {!loading && tab === 'bracket' && <><TournamentBracket rounds={lists.rounds} /><h3>Người tham gia ({lists.participants.length}) {lists.participants.length > 4 && <button className="tournaments-text-button" onClick={() => setTab('participants')}>Xem tất cả</button>}</h3>{roster(lists.participants.slice(0, 4))}</>}
+        {!loading && tab === 'bracket' && <><TournamentBracket rounds={lists.rounds} standings={lists.standings} sportName={tournament.sport} /><h3>Người tham gia ({lists.participants.length}) {lists.participants.length > 4 && <button className="tournaments-text-button" onClick={() => setTab('participants')}>Xem tất cả</button>}</h3>{roster(lists.participants.slice(0, 4))}</>}
         {!loading && tab === 'participants' && <><h3>Danh sách đã đăng ký · {lists.participants.length} người</h3>{lists.participants.length ? roster(lists.participants) : <p className="tournaments-empty">Chưa có người đăng ký.</p>}</>}
         {!loading && tab === 'matches' && <><h3>Trận đấu</h3><div className="tournaments-matches-list">{matches.map((match, index) => <article key={match.id || index}><strong>{match.roundLabel} · Trận {match.order || index + 1}</strong><span>{matchLabels[match.status] || match.status || '—'}</span><p>{match.a.name || 'Chờ xác định'} — {match.b.name || 'Chờ xác định'}</p>{(match.scoreA != null || match.scoreB != null) && <p>Tỷ số: {match.scoreA ?? 0} – {match.scoreB ?? 0}</p>}{(match.court || match.time) && <small>{[match.court, match.time && new Date(match.time).toLocaleString('vi-VN')].filter(Boolean).join(' · ')}</small>}</article>)}</div>{!matches.length && <p className="tournaments-empty">Ban tổ chức chưa tạo nhánh đấu.</p>}</>}
         {tab === 'categories' && <>{(children.length ? children : [tournament]).map(child => <section key={child.id} className="tournaments-registration"><h3>{child.name} <small>{categoryTypeLabels[child.categoryType] || ''}</small></h3><RegistrationProgress tournament={child} /><dl><div><dt>Phí tham gia</dt><dd>{money(child.entryFee)}</dd></div>{child.prizes.map(prize => <div key={prize.position}><dt>Giải {prize.position}</dt><dd>{money(prize.amount)}</dd></div>)}</dl></section>)}{tournament.cancellationReason && <p className="tournaments-demo-note">Lý do hủy: {tournament.cancellationReason}</p>}</>}

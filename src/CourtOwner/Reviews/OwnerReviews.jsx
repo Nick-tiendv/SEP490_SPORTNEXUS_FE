@@ -7,6 +7,7 @@ import { deleteReviewReply, getOwnerReviewStats, getOwnerReviews, getReviewRepor
 import { uploadImage } from '../../api/player/uploadApi.js'
 import { useOwnerContext } from '../Layout/ownerContext.js'
 import { formatDateTime } from '../shared.js'
+import { reviewPlayLine } from '../../utils/facilityReview.js'
 
 const PAGE_SIZE = 10
 const Stars = ({ value }) => (
@@ -155,7 +156,8 @@ function ReviewItem({ review, onChanged }) {
             )}
           </div>
           {reporting && <ReportReviewModal review={review} onClose={() => setReporting(false)} />}
-          <div className="snx-muted">{review.facilityName}</div>
+          {/* Cơ sở + lượt chơi: "Sân 2 · 19:00 05/12" hoặc tên giải (đánh giá cũ không có thì chỉ hiện cơ sở) */}
+          <div className="snx-muted">{[review.facilityName, reviewPlayLine(review)].filter(Boolean).join(' · ')}</div>
           <p style={{ margin: '8px 0 0', whiteSpace: 'pre-wrap' }}>{review.comment || <em className="snx-muted">Khách không để lại bình luận.</em>}</p>
 
           {hasReply && !editing && (

@@ -40,7 +40,7 @@ const toWithdrawalItem = (raw) => {
   return {
     id: String(raw.id || raw.withdrawalId || ''),
     amount: Number(raw.amount) || 0,
-    status: status === 'COMPLETED' || status === 'APPROVED' ? WITHDRAW_STATUS.APPROVED : status === 'REJECTED' || status === 'CANCELLED' ? WITHDRAW_STATUS.REJECTED : WITHDRAW_STATUS.PENDING,
+    status: status === 'COMPLETED' || status === 'APPROVED' ? WITHDRAW_STATUS.APPROVED : status === 'REJECTED' || status === 'CANCELLED' ? WITHDRAW_STATUS.REJECTED : status === 'PROCESSING' ? WITHDRAW_STATUS.PROCESSING : WITHDRAW_STATUS.PENDING,
     createdAt: raw.createdAt || raw.requestedAt || null,
     note: raw.note || '',
     adminNote: raw.rejectReason || raw.adminNote || raw.reason || '',
@@ -353,7 +353,7 @@ export default function WalletEscrow() {
     setWithdrawSubmitting(true)
     try {
       // BE chỉ lưu 1 tài khoản nhận tiền: cập nhật trước, rồi tạo lệnh rút (POST /api/v1/wallet/withdrawals)
-      await updateBankAccount({ bankName: withdrawBank, bankAccountNumber: withdrawAccount.trim(), bankAccountHolder: withdrawHolder.trim() })
+      await updateBankAccount({ bankName: withdrawBank, bankBin: POPULAR_BANKS.find((b) => b.name === withdrawBank)?.bin, bankAccountNumber: withdrawAccount.trim(), bankAccountHolder: withdrawHolder.trim() })
       const created = await createWithdrawal(withdrawAmount)
       const receipt = toWithdrawalItem({
         ...(created || {}),
@@ -824,7 +824,7 @@ export default function WalletEscrow() {
                   <span>Kho Mã giảm giá (Voucher)</span>
                 </h2>
                 <p className="text-xs text-[#64748B] mt-1">
-                  Voucher bồi thường 10% do chủ sân hủy đơn bị phạt và các ưu đãi dành riêng cho tài khoản của bạn.
+                  Voucher bồi thường do chủ sân hủy đơn bị phạt và các ưu đãi dành riêng cho tài khoản của bạn.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -878,7 +878,7 @@ export default function WalletEscrow() {
                     {vouchers.length === 0 ? 'Bạn chưa có mã giảm giá nào' : 'Không có mã giảm giá ở trạng thái này'}
                   </p>
                   <p className="text-xs text-[#64748B] mt-1 max-w-md mx-auto">
-                    Khi chủ sân hủy đơn đặt sân của bạn và bị phạt, hệ thống sẽ tự động gửi tặng Voucher giảm 10% vào mục này.
+                    Khi chủ sân hủy đơn đặt sân của bạn và bị phạt, hệ thống sẽ tự động gửi tặng Voucher giảm giá vào mục này.
                   </p>
                 </div>
               ) : (
@@ -1504,6 +1504,12 @@ export default function WalletEscrow() {
                               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
                                 <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
                                 Chờ Admin duyệt
+                              </span>
+                            )}
+                            {item.status === WITHDRAW_STATUS.PROCESSING && (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
+                                <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
+                                Đang chuyển tiền
                               </span>
                             )}
                             {isApproved && (

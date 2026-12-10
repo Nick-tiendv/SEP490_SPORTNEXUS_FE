@@ -3,7 +3,7 @@ import { toast } from 'sonner'
 import { useApi } from '../../hooks/useApi.js'
 import {
   addTournamentStaff, assignMatchCourt, assignMatchOfficials, autoScheduleTournament, blockCourts, decideMatchComplaint, decideRegistration,
-  getCourtSchedule, getCourts, getTournament, getFacilitySlots, getMatchComplaints, getStandings, getTournamentStaff, releaseCourts, removeTournamentStaff,
+  getCourtSchedule, getCourts, getTournament, getFacilitySlots, getMatchComplaints, getTournamentStaff, releaseCourts, removeTournamentStaff,
   resolveMatchComplaint, updateTournamentInfo, updateTournamentStaff,
 } from '../../api/owner'
 import { getReportReasons } from '../../api/player/reportApi.js'
@@ -444,30 +444,6 @@ function StaffSection({ tournamentId, staff, onChanged, closed }) {
   )
 }
 
-// Bảng xếp hạng vòng bảng / vòng tròn
-function StandingsSection({ childId }) {
-  const standings = useApi(() => getStandings(childId), [childId], { initialData: [], enabled: !!childId })
-  const groups = (standings.data || []).filter((g) => g?.rows?.length)
-  if (!groups.length) return null
-  return (
-    <>
-      <h3 className="snx-card-title" style={{ fontSize: 15, margin: '18px 0 8px' }}>Bảng xếp hạng</h3>
-      {groups.map((g) => (
-        <div key={g.group || 'all'} className="snx-table-wrap" style={{ marginBottom: 10 }}>
-          <table className="snx-table">
-            <thead><tr><th>{g.group ? `Bảng ${g.group}` : '#'}</th><th>Đấu thủ</th><th>Trận</th><th>T</th><th>H</th><th>B</th><th>HS</th><th>Điểm</th></tr></thead>
-            <tbody>
-              {g.rows.map((r) => (
-                <tr key={r.participantId}><td>{r.rank}</td><td>{r.name}</td><td>{r.played}</td><td>{r.won}</td><td>{r.drawn}</td><td>{r.lost}</td><td>{r.diff > 0 ? `+${r.diff}` : r.diff}</td><td><strong>{r.points}</strong></td></tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ))}
-    </>
-  )
-}
-
 // Khiếu nại kết quả trận: BTC giữ kết quả / chấp nhận (decide) hoặc sửa tỉ số và đóng (resolve UPDATE_SCORE).
 // Người khiếu nại có 24 giờ chuyển Admin; đã chuyển Admin thì BTC không xử lý được nữa (BE trả 400).
 const COMPLAINT_STATUS = {
@@ -763,8 +739,6 @@ export default function TournamentManagePanel({ tournament, child, rounds, facil
           </div>
         </>
       )}
-
-      {!courtOnly && child && <StandingsSection key={`${child.id}|${matches.length}|${matches.filter((m) => m.winnerId || m.winnerName || m.isDraw).length}`} childId={child.id} />}
 
       {!courtOnly && <ComplaintsSection tournamentId={tournament.id} onChanged={onChanged} />}
 

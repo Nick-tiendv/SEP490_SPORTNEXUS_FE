@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react'
-import { Search, Check, Ban, Landmark } from 'lucide-react'
+import { Search, Check, Ban, Landmark, Send } from 'lucide-react'
 import { UserAvatar } from '../Users/UserDetails.jsx'
 import { DemoDialog } from '../Users/UserDialogs.jsx'
-import { completeWithdrawal, listWithdrawals, rejectWithdrawal } from '../../api/admin/walletApi.js'
+import { completeWithdrawal, listWithdrawals, payoutWithdrawal, rejectWithdrawal } from '../../api/admin/walletApi.js'
 import { PaymentStatus, Pager } from './PaymentShared.jsx'
 import { useDebounced, usePagedList } from '../components/listHooks.js'
 import { withdrawalStatusLabels, roleLabels, money, dateTime } from './paymentData.js'
@@ -42,17 +42,18 @@ export default function WithdrawalsTab({ reload, onChanged, onNotice }) {
           </span></div></td>
           <td><strong>{money(item.amount)}</strong></td>
           <td>{item.fee > 0 ? <>Phí {money(item.fee)}<small>Chuyển {money(item.netAmount)}</small></> : <small>Không phí · chuyển {money(item.netAmount)}</small>}</td>
-          <td>{item.bankAccountNumber ? <><strong><Landmark size={11} /> {item.bankName || 'Ngân hàng'}</strong><small>{item.bankAccountNumber}{item.bankAccountName ? ` · ${item.bankAccountName}` : ''}</small>{item.holderMatchesKyc === false && tag('#b45309', 'Tên chủ TK khác eKYC')}</> : '—'}</td>
-          <td><PaymentStatus status={item.status} labels={withdrawalStatusLabels} />{item.status === 'REJECTED' && item.rejectReason && <small title={item.rejectReason}>{item.rejectReason}</small>}{item.status === 'COMPLETED' && item.bankTransactionRef && <small>Mã CK: {item.bankTransactionRef}</small>}{item.processedByName && <small>Người xử lý: {item.processedByName}</small>}</td>
+          <td>{item.bankAccountNumber ? <><strong><Landmark size={11} /> {item.bankName || 'Ngân hàng'}</strong><small>{item.bankAccountNumber}{item.bankAccountName ? ` · ${item.bankAccountName}` : ''}</small>{item.holderMatchesKyc === false && tag('#b45309', 'Tên chủ TK khác eKYC')}{item.status === 'PENDING' && !item.bankBin && tag('#64748b', 'Chưa có mã BIN · chỉ chuyển tay')}</> : '—'}</td>
+          <td><PaymentStatus status={item.status} labels={withdrawalStatusLabels} />{item.status === 'REJECTED' && item.rejectReason && <small title={item.rejectReason}>{item.rejectReason}</small>}{item.status === 'COMPLETED' && item.bankTransactionRef && <small>Mã CK: {item.bankTransactionRef}</small>}{item.payoutId && <small>Lệnh PayOS: {item.payoutId}</small>}{item.processedByName && <small>Người xử lý: {item.processedByName}</small>}</td>
           <td>{dateTime(item.createdAt)}{item.processedAt && <small>Xử lý: {dateTime(item.processedAt)}</small>}</td>
-          <td>{item.status === 'PENDING' ? <div style={{ display: 'flex', gap: 6 }}>{!blocked && <button className="users-button primary" onClick={() => setDialog({ type: 'complete', item })}><Check size={12} />Đã chuyển</button>}<button className="users-button users-danger" onClick={() => setDialog({ type: 'reject', item })}><Ban size={12} />Từ chối</button></div> : '—'}</td>
+          <td>{item.status === 'PROCESSING' ? <small>Đang chờ PayOS, tự cập nhật sau vài phút</small> : item.status === 'PENDING' ? <div style={{ display: 'flex', gap: 6 }}>{!blocked && item.bankBin && <button className="users-button primary" onClick={() => setDialog({ type: 'payout', item })}><Send size={12} />Chuyển qua PayOS</button>}{!blocked && <button className="users-button" onClick={() => setDialog({ type: 'complete', item })}><Check size={12} />Đã chuyển tay</button>}<button className="users-button users-danger" onClick={() => setDialog({ type: 'reject', item })}><Ban size={12} />Từ chối</button></div> : '—'}</td>
         </tr>
       })}</tbody></table>
       {list.loading && !list.items.length && <p className="payments-empty">Đang tải yêu cầu rút tiền…</p>}
       {!list.loading && !list.items.length && <p className="payments-empty">{status === 'PENDING' && !keyword ? 'Không có yêu cầu rút tiền nào đang chờ duyệt.' : 'Không có yêu cầu phù hợp với bộ lọc.'}</p>}</div>
       <Pager label="yêu cầu" page={page} total={list.total} totalPages={list.totalPages} loading={list.loading} onPage={setPage} />
     </section>
-    {dialog && <WithdrawalDialog {...dialog} onClose={() => setDialog(null)} onDone={message => { setDialog(null); onNotice(message); onChanged() }} />}
+    {dialog?.type === 'payout' && <PayoutDialog item={dialog.item} onClose={() => setDialog(null)} onDone={message => { setDialog(null); onNotice(message); onChanged() }} />}
+    {dialog && dialog.type !== 'payout' && <WithdrawalDialog {...dialog} onClose={() => setDialog(null)} onDone={message => { setDialog(null); onNotice(message); onChanged() }} />}
   </>
 }
 
@@ -83,5 +84,28 @@ function WithdrawalDialog({ type, item, onClose, onDone }) {
     <div className="users-form"><label>{reject ? 'Lý do từ chối' : 'Mã giao dịch ngân hàng'}{reject ? <textarea rows={3} maxLength={500} value={text} onChange={event => setText(event.target.value)} placeholder="Ví dụ: Thông tin tài khoản nhận không khớp…" /> : <input value={text} onChange={event => setText(event.target.value)} maxLength={100} required placeholder="Ví dụ: FT26292123456" />}</label></div>
     {error && <p className="users-form-error" role="alert">{error}</p>}
     <footer><button className="users-button" onClick={onClose} disabled={submitting}>Hủy</button><button className={`users-button ${reject ? 'users-danger' : 'primary'}`} onClick={confirm} disabled={submitting || !text.trim()}>{submitting ? 'Đang xử lý…' : 'Xác nhận'}</button></footer>
+  </DemoDialog>
+}
+
+// POST /api/v1/admin/withdrawals/{id}/payout: PayOS chuyển netAmount về tài khoản người rút.
+// Lỗi (PayOS từ chối / chưa cấu hình / bị chặn) thì yêu cầu vẫn chờ duyệt, Admin chuyển tay được.
+function PayoutDialog({ item, onClose, onDone }) {
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState('')
+  const confirm = async () => {
+    setSubmitting(true); setError('')
+    try {
+      const result = await payoutWithdrawal(item.id)
+      onDone(result.message || (result.status === 'PROCESSING' ? 'Đã gửi lệnh chuyển tiền, đang chờ PayOS xác nhận.' : 'Đã xử lý lệnh chuyển tiền.'))
+    } catch (err) {
+      setError(err.message); setSubmitting(false)
+    }
+  }
+  return <DemoDialog title="Chuyển tiền qua PayOS" onClose={submitting ? noop : onClose}>
+    <p>Chuyển tự động <strong>{money(item.netAmount)}</strong>{item.fee > 0 ? ` (đã trừ phí ${money(item.fee)})` : ''} cho <strong>{item.fullName}</strong> ({item.bankName} · {item.bankAccountNumber}{item.bankAccountName ? ` · ${item.bankAccountName}` : ''}).</p>
+    {item.holderMatchesKyc === false && <p className="users-form-error">Tên chủ tài khoản khác tên đã xác minh eKYC. Kiểm tra kỹ trước khi chuyển.</p>}
+    <p className="payments-muted">Trong lúc PayOS xử lý, yêu cầu ở trạng thái "Đang chuyển" và tự cập nhật sau vài phút. Chuyển thất bại thì tiền tự trả lại ví người rút.</p>
+    {error && <p className="users-form-error" role="alert">{error}</p>}
+    <div className="users-form"><footer><button className="users-button" onClick={onClose} disabled={submitting}>Hủy</button><button className="users-button primary" onClick={confirm} disabled={submitting}>{submitting ? 'Đang gửi lệnh…' : 'Chuyển tiền'}</button></footer></div>
   </DemoDialog>
 }

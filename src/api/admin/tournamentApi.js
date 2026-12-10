@@ -227,6 +227,11 @@ export async function getParticipants(id) {
 export async function getBracket(id) {
   return toBracket(unwrap((await apiClient.get(`/api/v1/tournaments/${path(id)}/bracket`)).data))
 }
+// GET /standings (công khai): [{ group, rows[{ rank, participantId, name, played, won, drawn, lost, points, diff, scored }] }]; giải không có vòng bảng trả rỗng
+export async function getStandings(id) {
+  const data = unwrap((await apiClient.get(`/api/v1/tournaments/${path(id)}/standings`)).data)
+  return Array.isArray(data) ? data : data ? [data] : []
+}
 // Admin duyệt giải (mọi giải đều chờ duyệt; giải PENDING không hiện công khai, không nhận đăng ký)
 export const approveTournament = async id => unwrap((await apiClient.patch(`/api/v1/admin/tournaments/${path(id)}/approve`)).data)
 export const rejectTournament = async (id, reason) => unwrap((await apiClient.patch(`/api/v1/admin/tournaments/${path(id)}/reject`, { reason })).data)

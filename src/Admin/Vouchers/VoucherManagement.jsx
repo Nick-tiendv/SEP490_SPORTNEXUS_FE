@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
-import { TicketPercent, BadgeCheck, CircleCheckBig, CalendarX2, Plus, Pencil, Trash2, RefreshCw, Search, ChevronLeft, ChevronRight } from 'lucide-react'
+import { TicketPercent, BadgeCheck, CircleCheckBig, CalendarX2, Plus, Pencil, Trash2, RefreshCw, Search, ChevronLeft, ChevronRight, Settings2 } from 'lucide-react'
 import StatusBadge from '../components/StatusBadge.jsx'
 import { DemoDialog } from '../Users/UserDialogs.jsx'
 import { findAccountsByPhone } from '../../api/admin/accountApi.js'
 import { confirmDialog } from '../../components/common/confirm.js'
 import { roleLabel } from '../Users/usersData.js'
-import { VOUCHER_EDITABLE_STATUSES, VOUCHER_SOURCES, VOUCHER_STATUSES, createAdminVoucher, deleteAdminVoucher, listAdminVouchers, updateAdminVoucher } from '../../api/admin/voucherApi.js'
+import { VOUCHER_EDITABLE_STATUSES, VOUCHER_SETTING_FIELDS, VOUCHER_SOURCES, VOUCHER_STATUSES, createAdminVoucher, deleteAdminVoucher, getVoucherSettings, listAdminVouchers, updateAdminVoucher, updateVoucherSettings } from '../../api/admin/voucherApi.js'
 import '../Users/users.css'
 import '../LFG/lfg.css'
 
@@ -146,6 +146,38 @@ function DeleteVoucherDialog({ voucher, onClose, onDone }) {
   </DemoDialog>
 }
 
+// Đổi % voucher hệ thống tự cấp: chỉ gửi mức đã thay đổi (BE giữ nguyên mức bỏ trống).
+function VoucherSettingsDialog({ settings, onClose, onDone }) {
+  const [form, setForm] = useState(() => Object.fromEntries(VOUCHER_SETTING_FIELDS.map(({ key }) => [key, String(settings[key] ?? '')])))
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState('')
+  const submit = async event => {
+    event.preventDefault()
+    const changes = {}
+    for (const { key, label } of VOUCHER_SETTING_FIELDS) {
+      const value = Number(form[key])
+      if (!Number.isInteger(value) || value < 1 || value > 100) return setError(`${label}: mức giảm phải là số nguyên từ 1 đến 100.`)
+      if (value !== settings[key]) changes[key] = value
+    }
+    if (!Object.keys(changes).length) return setError('Bạn chưa thay đổi mức nào.')
+    setSubmitting(true); setError('')
+    try {
+      await updateVoucherSettings(changes)
+      onDone('Đã cập nhật % voucher hệ thống. Mức mới chỉ áp cho mã cấp từ bây giờ.')
+    } catch (err) {
+      setError(err.message); setSubmitting(false)
+    }
+  }
+  return <DemoDialog title="Đổi % voucher hệ thống" onClose={submitting ? noop : onClose}>
+    <form className="users-form" noValidate onSubmit={submit}>
+      {VOUCHER_SETTING_FIELDS.map(({ key, label }) => <label key={key}>{label} (%)<input type="number" min="1" max="100" step="1" value={form[key]} onChange={event => setForm(previous => ({ ...previous, [key]: event.target.value }))} /></label>)}
+      <p className="users-notice" style={{ margin: 0 }}><span>Mức mới chỉ áp cho mã cấp từ lúc lưu; mã đã cấp giữ % cũ.</span></p>
+      {error && <p role="alert" className="users-form-error">{error}</p>}
+      <footer><button type="button" className="users-button" onClick={onClose} disabled={submitting}>Hủy</button><button className="users-button primary" disabled={submitting}>{submitting ? 'Đang lưu…' : 'Lưu thay đổi'}</button></footer>
+    </form>
+  </DemoDialog>
+}
+
 export default function VoucherManagement() {
   const [reload, setReload] = useState(0)
   const [status, setStatus] = useState('')
@@ -156,6 +188,8 @@ export default function VoucherManagement() {
   const [list, setList] = useState({ key: '', items: [], total: 0, totalPages: 1, summary: null, error: '' })
   const [dialog, setDialog] = useState(null)
   const [notice, setNotice] = useState('')
+  // % voucher hệ thống tự cấp: GET /api/v1/admin/vouchers/settings
+  const [settings, setSettings] = useState({ reload: -1, data: null, error: '' })
   const key = `${status}|${keyword}|${source}|${page}|${reload}`
 
   // Tìm theo người nhận: gửi sau khi ngừng gõ
@@ -170,6 +204,14 @@ export default function VoucherManagement() {
       .catch(error => !cancelled && setList(previous => ({ ...previous, key, error: error.message })))
     return () => { cancelled = true }
   }, [status, keyword, source, page, key])
+
+  useEffect(() => {
+    let cancelled = false
+    getVoucherSettings()
+      .then(data => !cancelled && setSettings({ reload, data, error: '' }))
+      .catch(error => !cancelled && setSettings({ reload, data: null, error: error.message }))
+    return () => { cancelled = true }
+  }, [reload])
 
   const loading = list.key !== key
   const items = list.items
@@ -187,6 +229,15 @@ export default function VoucherManagement() {
     <div className="lfg-kpis">{kpis.map(({ icon: Icon, className, label, value, note }) => <article key={label} className={className}><div><small>{label}</small><Icon size={24} /></div><strong>{loading ? '…' : number(value)}</strong><p>{note}</p></article>)}</div>
     {list.error && <div className="users-notice" role="alert"><span>Không tải được danh sách voucher: {list.error}</span></div>}
     {notice && <div className="users-notice" role="status"><span>{notice}</span><button aria-label="Đóng thông báo" onClick={() => setNotice('')}>×</button></div>}
+
+    <section className="lfg-table-panel" aria-label="% voucher hệ thống" aria-busy={settings.reload !== reload}><header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}><h2>% voucher hệ thống tự cấp <span>{settings.data?.validityDays ? `hạn dùng ${settings.data.validityDays} ngày` : ''}</span></h2>{settings.data && <button className="users-button" onClick={() => setDialog({ type: 'settings' })}><Settings2 size={13} />Đổi %</button>}</header>
+      {settings.error
+        ? <p className="users-form-error" role="alert" style={{ padding: '0 16px 12px' }}>Không tải được cấu hình: {settings.error}</p>
+        : <div style={{ display: 'flex', flexWrap: 'wrap', gap: 24, padding: '0 16px 12px' }}>
+          {VOUCHER_SETTING_FIELDS.map(({ key: field, label }) => <div key={field}><small>{label}</small><strong style={{ display: 'block', fontSize: 18 }}>{settings.data ? `${settings.data[field]}%` : '…'}</strong></div>)}
+          {settings.data && <div><small>Đổi gần nhất</small><strong style={{ display: 'block', fontSize: 14, marginTop: 4 }}>{settings.data.updatedAt ? new Date(settings.data.updatedAt).toLocaleString('vi-VN') : 'Chưa đổi (mặc định)'}</strong></div>}
+        </div>}
+    </section>
 
     <section className="lfg-toolbar" aria-label="Lọc voucher"><div className="lfg-filter-row"><label className="users-search"><Search size={14} /><input aria-label="Tìm theo người nhận" placeholder="Tên, email, SĐT người nhận…" value={search} onChange={event => setSearch(event.target.value)} /></label><label>Trạng thái<select value={status} onChange={event => { setStatus(event.target.value); setPage(1) }}><option value="">Tất cả</option>{Object.entries(VOUCHER_STATUSES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label><label>Nguồn<select value={source} onChange={event => { setSource(event.target.value); setPage(1) }}><option value="">Tất cả</option>{Object.entries(VOUCHER_SOURCES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label></div></section>
     <section className="lfg-table-panel" aria-label="Danh sách voucher" aria-busy={loading}><header><h2>Danh sách voucher <span>{number(list.total)} voucher</span></h2></header><div className="lfg-table-scroll"><table><thead><tr>{['Người nhận', 'Mức giảm', 'Hạn dùng', 'Nguồn', 'Đơn đã dùng', 'Ngày tạo', 'Trạng thái', ''].map(label => <th key={label}>{label}</th>)}</tr></thead>
@@ -210,6 +261,7 @@ export default function VoucherManagement() {
 
     {dialog?.type === 'create' && <CreateVoucherDialog onClose={() => setDialog(null)} onDone={done} />}
     {dialog?.type === 'edit' && <EditVoucherDialog voucher={dialog.voucher} onClose={() => setDialog(null)} onDone={done} />}
+    {dialog?.type === 'settings' && <VoucherSettingsDialog settings={settings.data} onClose={() => setDialog(null)} onDone={done} />}
     {dialog?.type === 'delete' && <DeleteVoucherDialog voucher={dialog.voucher} onClose={() => setDialog(null)} onDone={done} />}
   </div>
 }

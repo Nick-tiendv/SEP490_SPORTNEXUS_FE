@@ -9,6 +9,7 @@ import './reviews.css'
 import ReviewsTab from './ReviewsTab.jsx'
 import { countAdminReports, getAdminReport, getReportStatistics, listAdminReports, resolveAdminReport, resolveMatchComplaint } from '../../api/admin/reportApi.js'
 import { getFacilityReview } from '../../api/admin/facilityReviewApi.js'
+import { getVoucherSettings } from '../../api/admin/voucherApi.js'
 import { awaitingAdmin, decisionOptions, emptyFilters, formatPendingFairPlayDelta, hasPendingFairPlayPenalty, isActiveReport, isMatchComplaint, label, matchDecisionOptions, reportStatusLabels, targetTypeLabels, toCsv, toEnumKey } from './reviewsData.js'
 import MatchScoreModal from '../../components/common/MatchScoreModal.jsx'
 
@@ -30,6 +31,14 @@ function ResolveDialog({ report, onClose, onDone, onConflict }) {
   const [values, setValues] = useState({ decision: options[0].value, adminNote: '', refund: report.requestedRefund ? String(report.requestedRefund) : '100', lockSlot: false, deduct: '', deletePost: false })
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
+  // % mã bất khả kháng và hạn dùng lấy từ cấu hình hệ thống (lỗi thì ghi chung "mã giảm giá")
+  const [voucherSettings, setVoucherSettings] = useState(null)
+  useEffect(() => {
+    if (!isBooking) return undefined
+    let cancelled = false
+    getVoucherSettings().then(data => !cancelled && setVoucherSettings(data)).catch(() => {})
+    return () => { cancelled = true }
+  }, [isBooking])
   const set = (key, value) => setValues(previous => ({ ...previous, [key]: value }))
   // REFUND cần % hoàn (1-100), và chỉ REFUND mới khóa ca bảo trì (BE chặn khóa ca khi đơn còn hiệu lực).
   // Trừ điểm fair-play / ẩn bài chỉ áp dụng khi chấp nhận vi phạm (không bác bỏ, không bất khả kháng).
@@ -65,7 +74,7 @@ function ResolveDialog({ report, onClose, onDone, onConflict }) {
     <label>Quyết định<select value={values.decision} onChange={event => set('decision', event.target.value)}>{options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
     {report.isWalkInBooking && <p className="rr-demo-note">Đơn vãng lai trả tại quầy: không hoàn tiền qua ví được, chủ sân hoàn trực tiếp cho khách.</p>}
     {report.targetType === 'FACILITY_REVIEW' && <p className="rr-demo-note">Chấp nhận (không hoàn tiền) sẽ ẩn đánh giá và báo người viết. Bác bỏ thì giữ nguyên đánh giá.</p>}
-    {values.decision === 'FORCE_MAJEURE' && <p className="rr-demo-note">Không hoàn tiền, không trừ Fair Play; người khiếu nại nhận mã giảm 5% (30 ngày).</p>}
+    {values.decision === 'FORCE_MAJEURE' && <p className="rr-demo-note">Không hoàn tiền, không trừ Fair Play; người khiếu nại nhận {voucherSettings?.forceMajeurePercent ? `mã giảm ${voucherSettings.forceMajeurePercent}%${voucherSettings.validityDays ? ` (${voucherSettings.validityDays} ngày)` : ''}` : 'mã giảm giá'}.</p>}
     {refunding && report.refundedAmount > 0 && <p className="rr-demo-note">Đơn đã được hoàn trước đó: mức % mới phải cao hơn phần đã hoàn mới hoàn thêm được.</p>}
     <label>Ghi chú quản trị (bắt buộc)<textarea rows={3} maxLength={1000} value={values.adminNote} onChange={event => set('adminNote', event.target.value)} placeholder="Nhập nội dung xác minh hoặc lý do quyết định..." required /></label>
     {refunding && <>

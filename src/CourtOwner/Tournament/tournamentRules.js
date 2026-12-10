@@ -140,8 +140,10 @@ export const SLOT_LEAD_DAYS = 4
 export const minScheduleDate = (today = toDateKey()) => addDays(today, SLOT_LEAD_DAYS)
 
 // rows: [{ date, session, courtIds }]. Trả câu lỗi đầu tiên hoặc ''. Sân còn trống hay không do BE kiểm tra.
-export function validateSchedule(rows, { startDate, endDate }, today = toDateKey()) {
-  if (!rows?.length) return ''
+// required: người chơi tạo giải phải chọn sân (ca được giữ ngay khi gửi, Admin duyệt thì giữ hẳn cho giải);
+// chủ sân không có mục này, tự giữ sân ở màn quản lý giải.
+export function validateSchedule(rows, { startDate, endDate }, today = toDateKey(), { required = false } = {}) {
+  if (!rows?.length) return required ? 'Chọn ít nhất 1 ngày thi đấu và sân cần dùng.' : ''
   if (!startDate) return 'Chọn ngày bắt đầu trước khi nhập lịch sân.'
   const lastDate = endDate || startDate
   const seen = []
