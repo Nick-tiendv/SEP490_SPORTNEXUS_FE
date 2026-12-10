@@ -1,6 +1,6 @@
 # Test nhanh luồng giải đấu (~15 phút)
 
-Luật thật của giải (bắt đầu sau 2 ngày, hạn đăng ký trước 48 giờ, khóa hủy 24 giờ trước hạn) khiến test trọn luồng mất vài ngày. Chế độ test nới các luật **phía FE** để chạy hết luồng trong một buổi.
+Luật thật của giải (bắt đầu sau 2 ngày, sân giữ trước 96 giờ, hạn đăng ký trước 48 giờ, khóa hủy 24 giờ trước hạn) khiến test trọn luồng mất vài ngày. Muốn chạy hết luồng trong **10–15 phút** cần cả hai phía: FE bật chế độ test, BE rút các mốc `Tournament:*` trên môi trường test.
 
 ## Bật / tắt
 
@@ -20,22 +20,35 @@ Chế độ test bật bằng biến môi trường `VITE_TOURNAMENT_TEST_RULES=
 
 **Tắt:** xóa biến (hoặc đặt `false`) rồi chạy lại / redeploy. **Bắt buộc tắt trước buổi demo / bảo vệ và trước khi dùng thật.** `npm test` luôn chạy luật thật.
 
-## Chế độ test đổi gì
+## Chế độ test đổi gì (FE)
 
 | Luật | Luật thật | Chế độ test |
 |---|---|---|
-| Ngày bắt đầu sớm nhất | Hôm nay + 2 ngày | Ngày mai |
-| Hạn đăng ký | Trước ngày bắt đầu ≥ 48 giờ, gửi BE dạng ngày | Trước ngày bắt đầu, gửi BE lúc **23:59** ngày đã chọn (để còn mở đăng ký trong ngày) |
+| Ngày bắt đầu sớm nhất | Hôm nay + 4 ngày (sân giữ trước 96 giờ) | Hôm nay |
+| Giờ bắt đầu / hạn đăng ký | Chỉ nhập ngày | Nhập **ngày + giờ**, gửi BE kèm giờ. Hạn đăng ký sau lúc này và trước giờ bắt đầu. Ngày kết thúc gửi 23:59 |
+| Ngày có chọn sân | Từ hôm nay + 4 ngày | Từ ngày bắt đầu; ca quá gần thì ô "Chọn sân" báo "Quá gần" theo BE |
 | BTC hủy giải | Khóa từ 24 giờ trước hạn đăng ký | Hủy lúc nào cũng được |
+| Lấp người | Người chơi tự đăng ký | Admin bấm **"Lấp người demo"** ở chi tiết giải (`POST /admin/tournaments/{id}/demo-fill?createTeams=true`) |
 
 Mã nằm ở `src/CourtOwner/Tournament/tournamentRules.js` (`TEST_RULES`). Luật thời gian mới thêm sau này cũng viết ở đó nếu cần nới khi test.
 
-Các mốc do **BE** quyết thì chế độ này không đổi được:
+## Cấu hình BE trên môi trường test (phút)
 
-- Khiếu nại trận: trong 15 phút sau khi trận có kết quả → khiếu nại ngay sau khi nhập tỉ số.
-- Chuyển Admin: được ngay sau khi BTC quyết định (chỉ nhánh "BTC quá 24 giờ chưa xử lý" phải chờ).
-- Elo: tính sau khi hết hạn khiếu nại + lần chạy job tiếp theo (~15–20 phút). Muốn thấy nhanh: nhờ BE giảm `matchComplaintMinutes` trên môi trường test.
-- Thiếu người khi hết hạn đăng ký (hủy / gia hạn / vẫn đấu): phải chờ qua hạn đăng ký → test riêng.
+BE phải có commit `8b08bde` (đọc các mốc `Tournament:*`) trên nhánh đang deploy. Đặt biến môi trường (Render):
+
+```
+Tournament__ApprovalWindowMinutes=2
+Tournament__MinRegistrationOpenMinutes=2
+Tournament__RegistrationLeadMinutes=3      # ca sớm nhất = lúc gửi + 2 + 2 + 3 = 7 phút
+Tournament__DecisionWindowMinutes=2
+Tournament__JobIntervalMinutes=1           # job giải chạy mỗi phút (mặc định 5)
+Tournament__CheckInOpenBeforeMinutes=120   # điểm danh được ngay
+Tournament__MatchComplaintMinutes=1
+```
+
+Ràng buộc cứng của BE: ca sân nằm trong khung 6h–22h giờ Việt Nam. Ca thường bắt đầu tròn giờ, nên tạo giải lúc khoảng phút 40–50 (vd 15:45) rồi chọn ca 16:00 cho kịp mốc 7 phút.
+
+Không đặt các biến này cho môi trường thật.
 
 ## Chuẩn bị
 
@@ -46,24 +59,24 @@ Các mốc do **BE** quyết thì chế độ này không đổi được:
 | Admin | Duyệt giải, phân xử khiếu nại |
 | BTC | Người chơi tổ chức giải (đủ Fair Play) hoặc chủ sân |
 | Trọng tài | Tài khoản người chơi, **không** thi đấu trong giải |
-| Người chơi A, B | Đã làm khảo sát môn của giải, ví đủ lệ phí |
+| Người chơi A, B (không bắt buộc) | Chỉ cần khi test đăng ký tay hoặc khiếu nại: đã làm khảo sát môn, ví đủ lệ phí. Không có thì dùng "Lấp người demo" |
 
 Đặt tên giải có tiền tố **`[TEST]`**: BE dùng chung nên giải test hiện với mọi người.
 
-## Kịch bản
+## Kịch bản 15 phút (giải 4 người, loại trực tiếp: 3 trận)
 
-1. **BTC tạo giải** (Giải đấu & Đội → Giải tôi tổ chức → Tạo giải): ngày bắt đầu = ngày mai, hạn đăng ký = hôm nay, thể thức Loại trực tiếp, tối đa 4, tải 1 file PDF, thêm 1 dòng lịch sân. → Báo "chờ Admin duyệt".
-2. **Admin duyệt**: Quản lý giải đấu → nút **Chờ duyệt** → mở giải → Duyệt giải. (Cần BE đã bỏ bước chủ sân duyệt `PENDING_OWNER`.)
-3. **A và B đăng ký** giải (tab Đang mở đăng ký).
-4. **BTC thêm trọng tài**: panel quản lý giải → Nhân sự giải → vai trò Trọng tài → nhập số điện thoại → **Tìm** → Thêm nhân sự.
-5. **BTC chốt danh sách & sinh nhánh**, rồi phân trọng tài cho trận ở bảng "Xếp sân & trọng tài".
-6. **Điểm danh rồi nhập tỉ số**: tab **Trận tôi làm trọng tài** → mở giải → tab **Điểm danh** → điểm danh hai bên (hoặc BTC điểm danh ở danh sách VĐV / chủ sân quét vé QR) → tab **Nhập tỉ số** → nhập tỉ số. Chỉ một bên điểm danh thì chỉ xử thắng được cho bên có mặt.
-7. **Người thua khiếu nại** ngay: chi tiết giải → trận → Khiếu nại kết quả.
-8. **BTC xử lý**: panel quản lý giải → Khiếu nại kết quả trận → Giữ kết quả (nhập lý do).
-9. **Người thua chuyển Admin**: Hồ sơ → Trung tâm hỗ trợ → Khiếu nại của tôi → **Không đồng ý, chuyển Admin**.
-10. **Admin phân xử**: Đánh giá & Báo cáo → nút **Khiếu nại trận** → dòng có nhãn "Chờ Admin phân xử" → xem biên bản trọng tài / quyết định BTC / lý do chuyển → **Khiếu nại đúng**, **Bác, giữ kết quả** hoặc **Sửa tỉ số & đóng**.
+Ví dụ tạo lúc 15:45, ca sân 16:00.
 
-Thử thêm nếu còn thời gian: BTC bấm "Sửa tỉ số & đóng" ở bước 8; trọng tài sửa tỉ số trận đã xong; BTC hủy giải (hoàn lệ phí).
+1. **15:45 · BTC tạo giải**: ngày bắt đầu hôm nay **16:00**, ngày kết thúc hôm nay, hạn đăng ký hôm nay **15:52**, thể thức Loại trực tiếp, tối đa 4, tải 1 file PDF, lịch sân: hôm nay, buổi Chiều, chọn sân (ca 16:00). → Báo "chờ Admin duyệt".
+2. **15:46 · Admin duyệt**: Quản lý giải đấu → **Chờ duyệt** → mở giải → Duyệt giải.
+3. **15:47 · Admin lấp người**: vẫn ở chi tiết giải → **Lấp người demo**. (Muốn test đăng ký tay thì cho A, B đăng ký rồi mới lấp phần còn lại.)
+4. **BTC thêm trọng tài** (không bắt buộc): panel quản lý giải → Nhân sự giải → Trọng tài → số điện thoại → **Tìm** → Thêm nhân sự.
+5. **15:53 · Qua hạn đăng ký**: BTC bấm **Chốt danh sách & sinh nhánh**, phân trọng tài ở "Xếp sân & trọng tài".
+6. **15:54–16:05 · Điểm danh rồi nhập tỉ số** 3 trận (BTC điểm danh ở danh sách VĐV hoặc trọng tài ở tab Điểm danh → Nhập tỉ số). Xem sơ đồ đẩy đội thắng vào chung kết.
+7. **Khiếu nại (nếu test)**: người thua khiếu nại ngay sau khi có tỉ số (hạn 1 phút với cấu hình trên) → BTC xử lý → người thua chuyển Admin (Hồ sơ → Trung tâm hỗ trợ → Khiếu nại của tôi) → Admin phân xử ở Đánh giá & Báo cáo → **Khiếu nại trận**.
+8. **Kết thúc**: chung kết có kết quả → giải hoàn thành; kiểm tra thông báo, ví và Elo (sau hạn khiếu nại + lần chạy job kế tiếp).
+
+Thử thêm nếu còn thời gian: giải thiếu người (lấp 2/4 rồi chờ qua hạn đăng ký → BTC hủy hoặc vẫn đấu trong 2 phút); BTC hủy giải (hoàn lệ phí).
 
 ## Cần kiểm tra lần đầu chạy
 

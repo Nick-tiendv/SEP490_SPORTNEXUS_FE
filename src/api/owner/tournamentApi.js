@@ -40,7 +40,9 @@ export const inviteToTournament = (childId, { userId, phone, teamId, message }) 
   post(`${url(childId)}/invitations`, { userId: userId || null, phone: phone || null, teamId: teamId || null, message: message || null })
 export const getTournamentInvitations = async childId => (await getList(`${url(childId)}/invitations`)).items
 export const cancelTournamentInvitation = invitationId => del(`/api/v1/tournaments/invitations/${path(invitationId)}`)
-export const removeParticipant = (id, participantId) => del(`${url(id)}/participants/${path(participantId)}`)
+// BE bắt buộc lý do (gửi kèm thông báo cho người bị xóa), nhận qua ?reason=
+export const removeParticipant = (id, participantId, reason) =>
+  del(`${url(id)}/participants/${path(participantId)}?reason=${encodeURIComponent(reason)}`)
 // Điểm danh theo trận (BE 01/12): { qrCode: "TM-…" | "TN-…" } hoặc { participantId, matchId? } (bỏ matchId = trận sớm nhất chưa điểm danh)
 export const checkInParticipant = (id, { participantId = null, qrCode = null, matchId = null }) =>
   post(`${url(id)}/check-in`, { participantId, qrCode, matchId })
@@ -66,7 +68,10 @@ export const getMatch = matchId => get(`/api/v1/matches/${path(matchId)}`)
 // resultType: NORMAL (mặc định) | WALKOVER (không ra sân, chỉ cần winnerId) | RETIRED (bỏ cuộc, tỉ số dở dang + winnerId).
 // Hòa (chỉ vòng bảng / vòng tròn bóng đá): tỉ số bằng nhau, không gửi luân lưu → trận trả resultType = DRAW, winnerId = null.
 export const updateMatchScore = (matchId, payload) => put(`/api/v1/matches/${path(matchId)}/score`, payload)
-export const assignMatchCourt = (matchId, courtSlotId) => put(`/api/v1/matches/${path(matchId)}/assign-court`, { courtSlotId })
+// Xếp sân cho trận: theo ca { courtSlotId } (trận chiếm trọn ca) hoặc tự đặt giờ { courtId, startTime, endTime }
+// (khung giờ nằm trọn trong các ca liền nhau đã giữ / đã thuê của cùng sân, 5–720 phút).
+export const assignMatchCourt = (matchId, slotOrTime) => put(`/api/v1/matches/${path(matchId)}/assign-court`,
+  typeof slotOrTime === 'object' ? slotOrTime : { courtSlotId: slotOrTime })
 
 // ---------- Giữ sân cho giải ----------
 // TournamentCourtBlockRequest: courtIds, dateFrom, dateTo, startTime, endTime.
@@ -86,8 +91,12 @@ export const removeTournamentStaff = (id, staffId) => del(`${url(id)}/staff/${pa
 // PUT /api/v1/tournaments/{id}/staff/{staffId}: body giống thêm nhân sự (ghi đè toàn bộ)
 export const updateTournamentStaff = (id, staffId, payload) => put(`${url(id)}/staff/${path(staffId)}`, payload)
 
-// POST /auto-schedule: tự xếp ca + đề xuất trọng tài
-export const autoScheduleTournament = id => post(`${url(id)}/auto-schedule`)
+// POST /auto-schedule: tự xếp ca + đề xuất trọng tài. Body không bắt buộc:
+// matchMinutes (xếp nối nhau theo số phút, bỏ trống = mỗi trận một ca), startFrom (chỉ xếp từ giờ này).
+export const autoScheduleTournament = (id, { matchMinutes, startFrom } = {}) => post(`${url(id)}/auto-schedule`, {
+  ...(matchMinutes ? { matchMinutes: Number(matchMinutes) } : {}),
+  ...(startFrom ? { startFrom } : {}),
+})
 // Thiếu người khi hết hạn đăng ký: BTC chọn trong 24 giờ { decision: CANCEL | CONTINUE, reason? } (FE không dùng EXTEND: không cho gia hạn đăng ký)
 export const decideRegistration = (id, payload) => post(`${url(id)}/registration-decision`, payload)
 

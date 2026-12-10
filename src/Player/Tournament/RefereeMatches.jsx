@@ -57,7 +57,7 @@ function MatchCheckIn({ matches, onChanged }) {
   return (
     <div className="snx-stack" style={{ gap: 10 }}>
       {tournamentId && <TournamentQrCheckIn onPreview={(qrCode) => previewTournamentCheckIn(tournamentId, { qrCode })} onSubmit={checkInByCode} />}
-      <p className="snx-muted" style={{ margin: 0 }}>Mở điểm danh từ 45 phút trước giờ trận. Đội được tính có mặt khi ít nhất 1 thành viên đã điểm danh.</p>
+      <p className="snx-muted" style={{ margin: 0 }}>Điểm danh mở trước giờ trận (bấm sớm hệ thống sẽ báo giờ mở). Đội được tính có mặt khi ít nhất 1 thành viên đã điểm danh.</p>
       {!pending.length ? <p className="snx-muted">Chưa có trận nào chờ điểm danh.</p> : (
         <div className="snx-list">
           {pending.map((m) => (

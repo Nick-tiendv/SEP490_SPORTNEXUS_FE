@@ -2,6 +2,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   TEST_RULES,
+  dateTimeForApi,
+  validateTestTimes,
+  addMinutesToTime,
+  validateMatchTime,
+  registrationLabel,
+  registrationOptions,
   addMonths,
   canOrganizerCancel,
   checkInGate,
@@ -188,4 +194,56 @@ test('điểm danh: đủ hai bên mới nhập tỉ số, thiếu một bên ch
   assert.equal(checkInGate([a, b], list(false, false)).mode, 'BLOCKED')
   assert.equal(checkInGate([{ id: '', name: 'An' }, { id: '', name: 'Bình' }], list(true, true)).mode, 'OK', 'thiếu id thì so theo tên')
   assert.equal(checkInGate([a, b], []), null, 'chưa có danh sách thì để BE quyết')
+})
+
+test('giải đấu: hình thức đăng ký theo môn', () => {
+  const labels = (rule) => registrationOptions(rule).map((option) => option.label)
+  assert.deepEqual(labels('FOOTBALL'), ['Đội 5 người (sân 5)', 'Đội 7 người (sân 7)', 'Đội 11 người (sân 11)'])
+  assert.deepEqual(labels('BASKETBALL'), ['Đội 3 người (3x3)', 'Đội 5 người (5x5)'])
+  assert.deepEqual(labels('BADMINTON'), ['Đấu đơn (cá nhân)', 'Đôi cố định', 'Đôi bốc thăm'])
+  assert.deepEqual(labels('pickleball'), labels('BADMINTON'))
+  // Bóng đá: đội cố định, gửi minTeamSize = số người ra sân
+  const seven = registrationOptions('FOOTBALL')[1]
+  assert.equal(seven.categoryType, 1)
+  assert.equal(seven.teamSize, 7)
+  // Môn vợt đôi: BE tự đặt 2 người, không gửi teamSize
+  assert.equal(registrationOptions('TENNIS')[1].teamSize, null)
+  // Môn chưa rõ luật: đủ 3 hình thức cũ
+  assert.equal(registrationOptions(undefined).length, 3)
+})
+
+test('giải đấu: nhãn hình thức đăng ký trên thẻ giải', () => {
+  assert.equal(registrationLabel({ categoryType: 'PREMADE_TEAMS', minTeamSize: 7 }), 'Đội 7 người')
+  assert.equal(registrationLabel({ categoryType: 1, minTeamSize: 2 }), 'Đôi cố định')
+  assert.equal(registrationLabel({ categoryType: 'PREMADE_TEAMS' }), 'Đội / đôi cố định')
+  assert.equal(registrationLabel({ categoryType: 'SINGLES', minTeamSize: 5 }), 'Đấu đơn (cá nhân)')
+  assert.equal(registrationLabel({ categoryType: 'RANDOM_DOUBLES' }), 'Đôi bốc thăm')
+  assert.equal(registrationLabel({}), '')
+})
+
+test('giải đấu: chế độ test nhập giờ bắt đầu / hạn đăng ký', () => {
+  const now = new Date(2026, 11, 10, 15, 0)
+  const base = { startDate: '2026-12-10', startTime: '16:00', registrationDeadline: '2026-12-10', deadlineTime: '15:20' }
+  assert.equal(validateTestTimes(base, now), '')
+  assert.match(validateTestTimes({ ...base, startTime: '' }, now), /giờ bắt đầu/)
+  assert.match(validateTestTimes({ ...base, startTime: '14:30' }, now), /sau lúc này/)
+  assert.match(validateTestTimes({ ...base, deadlineTime: '14:50' }, now), /hạn đăng ký phải sau lúc này/)
+  assert.match(validateTestTimes({ ...base, deadlineTime: '16:00' }, now), /trước giờ bắt đầu/)
+  assert.equal(validateTestTimes({ ...base, registrationDeadline: '' }, now), '')
+  // Giờ máy → ISO
+  assert.equal(dateTimeForApi('2026-12-10', '16:30'), new Date(2026, 11, 10, 16, 30).toISOString())
+  assert.equal(dateTimeForApi('', '16:30'), null)
+})
+
+test('BTC tự đặt giờ trận: 5–720 phút, kết thúc sau bắt đầu, bắt đầu ở tương lai', () => {
+  const now = new Date(2026, 11, 10, 15, 0)
+  const base = { date: '2026-12-10', startTime: '16:00', endTime: '16:50' }
+  assert.equal(validateMatchTime(base, now), '')
+  assert.match(validateMatchTime({ ...base, endTime: '' }, now), /Nhập giờ/)
+  assert.match(validateMatchTime({ ...base, endTime: '15:30' }, now), /kết thúc phải sau/)
+  assert.match(validateMatchTime({ ...base, endTime: '16:04' }, now), /5 đến 720/)
+  assert.match(validateMatchTime({ ...base, startTime: '14:00' }, now), /sau lúc này/)
+  assert.equal(addMinutesToTime('07:00', 50), '07:50')
+  assert.equal(addMinutesToTime('23:30', 60), '23:59')
+  assert.equal(addMinutesToTime('', 60), '')
 })
