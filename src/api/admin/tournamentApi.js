@@ -178,3 +178,7 @@ export async function getBracket(id) {
 // Admin duyệt giải do người chơi tạo (giải PENDING không hiện công khai, không nhận đăng ký)
 export const approveTournament = async id => unwrap((await apiClient.patch(`/api/v1/admin/tournaments/${path(id)}/approve`)).data)
 export const rejectTournament = async (id, reason) => unwrap((await apiClient.patch(`/api/v1/admin/tournaments/${path(id)}/reject`, { reason })).data)
+// Demo: lấp suất trống bằng người chơi / đội đăng ký qua luồng thật (trừ lệ phí). count bỏ trống = lấp đủ; createTeams = tự tạo tài khoản / đội khi thiếu.
+// Trả nguyên response { message, data } để hiện thông báo tổng kết của BE
+export const demoFillTournament = async (id, { count, createTeams }) =>
+  (await apiClient.post(`/api/v1/admin/tournaments/${path(id)}/demo-fill`, null, { params: clean({ count, createTeams }) })).data
