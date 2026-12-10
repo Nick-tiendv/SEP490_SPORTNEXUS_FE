@@ -8,7 +8,7 @@ export const targetTypeLabels = { BOOKING: 'Đặt sân', FACILITY: 'Cơ sở th
 export const decisionOptions = [
   { value: 'REFUND', label: 'Chấp nhận, hoàn tiền cho người báo cáo', bookingOnly: true },
   { value: 'RESOLVE_NO_REFUND', label: 'Chấp nhận, không hoàn tiền' },
-  { value: 'FORCE_MAJEURE', label: 'Bất khả kháng do thời tiết: không hoàn, tặng mã 5%', bookingOnly: true },
+  { value: 'FORCE_MAJEURE', label: 'Bất khả kháng do thời tiết: không hoàn, tặng mã giảm giá', bookingOnly: true },
   { value: 'REJECT', label: 'Bác bỏ báo cáo (không vi phạm)' },
 ]
 // 'OwnerResponded' / 'owner_responded' -> 'OWNER_RESPONDED'

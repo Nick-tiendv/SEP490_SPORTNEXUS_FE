@@ -355,7 +355,7 @@ export async function removeLfgParticipant(cardId, userId) {
 /**
  * Bước 5 (Chủ kèo): Hủy kèo ghép LFG (đơn phương, không còn bước bỏ phiếu)
  * POST /api/v1/lfgs/{cardId}/cancel
- * Người tham gia được hoàn 100% và nhận mã giảm 5%. Tiền sân của chủ kèo hoàn theo bậc thời gian còn lại
+ * Người tham gia được hoàn 100% và nhận mã giảm giá (% do Admin cấu hình). Tiền sân của chủ kèo hoàn theo bậc thời gian còn lại
  * (từ 7 ngày 100%, từ 3 ngày 80%, từ 48 giờ 50%, dưới 48 giờ 0%); chủ kèo bị trừ 10 Fair Play.
  * data: { refundPercent, policyTier, vouchersIssued, hostRefund, fairPlayPenalty, refundedParticipants, totalRefundedToParticipants }
  * @param {string} cardId - UUID kèo ghép

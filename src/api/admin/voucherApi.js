@@ -48,3 +48,22 @@ export const updateAdminVoucher = async (id, { discountPercent, status, expiredD
   unwrap((await apiClient.put(`/api/v1/admin/vouchers/${path(id)}`, { discountPercent, status: status || null, expiredDate })).data)
 // DELETE /api/v1/admin/vouchers/{id}
 export const deleteAdminVoucher = async id => unwrap((await apiClient.delete(`/api/v1/admin/vouchers/${path(id)}`)).data)
+
+// % voucher hệ thống tự cấp. VoucherSettingsResponse: ownerCancelPercent, forceMajeurePercent, lfgHostCancelPercent,
+// validityDays (hạn dùng), updatedAt (null = chưa đổi, đang dùng mặc định).
+export const VOUCHER_SETTING_FIELDS = [
+  { key: 'ownerCancelPercent', label: 'Chủ sân hủy đơn' },
+  { key: 'forceMajeurePercent', label: 'Bất khả kháng' },
+  { key: 'lfgHostCancelPercent', label: 'Chủ kèo hủy kèo' },
+]
+const toVoucherSettings = (data = {}) => ({
+  ownerCancelPercent: Number(data.ownerCancelPercent) || null,
+  forceMajeurePercent: Number(data.forceMajeurePercent) || null,
+  lfgHostCancelPercent: Number(data.lfgHostCancelPercent) || null,
+  validityDays: Number(data.validityDays) || null,
+  updatedAt: data.updatedAt || null,
+})
+// GET /api/v1/admin/vouchers/settings
+export const getVoucherSettings = async () => toVoucherSettings(unwrap((await apiClient.get('/api/v1/admin/vouchers/settings')).data) || {})
+// PUT /api/v1/admin/vouchers/settings — mỗi mức 1-100, trường bỏ trống giữ nguyên; chỉ áp cho mã cấp từ lúc đổi.
+export const updateVoucherSettings = async changes => toVoucherSettings(unwrap((await apiClient.put('/api/v1/admin/vouchers/settings', changes)).data) || {})
