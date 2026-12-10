@@ -6,11 +6,12 @@ import { addDays, toDateKey } from '../shared.js'
 // Bật khi có VITE_TOURNAMENT_TEST_RULES=true: .env.local khi dev, hoặc biến môi trường trên Vercel để cả nhóm test
 // (đặt cho môi trường Preview, KHÔNG đặt cho Production). Tắt = xóa biến rồi build / deploy lại, không cần sửa code.
 // `npm test` luôn dùng luật thật. Luật thời gian mới thêm sau này: viết ở file này và đọc TEST_RULES nếu cần nới khi test.
-// Nới: bắt đầu từ ngày mai, hạn đăng ký 23:59 hôm nay (ngay trước ngày bắt đầu), BTC hủy giải lúc nào cũng được.
+// Nới để chạy trọn luồng trong ~15 phút: bắt đầu ngay hôm nay, ngày bắt đầu / hạn đăng ký nhập kèm giờ, chọn sân từ ngày bắt đầu
+// (mốc giữ sân trước do BE kiểm tra theo cấu hình Tournament:*), BTC hủy giải lúc nào cũng được.
 const env = (typeof import.meta !== 'undefined' && import.meta.env) || {}
 export const TEST_RULES = String(env.VITE_TOURNAMENT_TEST_RULES) === 'true'
 
-export const DEADLINE_GAP_DAYS = TEST_RULES ? 1 : 2 // hạn đăng ký trước ngày bắt đầu ít nhất 48 giờ
+export const DEADLINE_GAP_DAYS = TEST_RULES ? 0 : 2 // hạn đăng ký trước ngày bắt đầu ít nhất 48 giờ (test: cùng ngày, so theo giờ)
 export const MAX_DURATION_MONTHS = 1 // giải kéo dài tối đa 1 tháng kể từ ngày bắt đầu
 
 // Cộng tháng, ngày cuối tháng được kẹp lại (31/01 + 1 tháng = 28/02 hoặc 29/02).
@@ -39,23 +40,65 @@ export function validateTournamentDates({ startDate, endDate, registrationDeadli
   const isChanged = (...keys) => !changed || keys.some((key) => changed.has(key))
   if (requireDates && (!startDate || !endDate)) return 'Vui lòng chọn ngày bắt đầu và ngày kết thúc.'
   const limits = dateLimits(startDate, today)
-  if (startDate && isChanged('startDate') && startDate < limits.minStart) return TEST_RULES ? 'Chế độ test: ngày bắt đầu sớm nhất là ngày mai.' : 'Ngày bắt đầu phải cách hôm nay ít nhất 2 ngày (để còn 48 giờ cho hạn đăng ký).'
+  if (startDate && isChanged('startDate') && startDate < limits.minStart) return TEST_RULES ? 'Chế độ test: ngày bắt đầu sớm nhất là hôm nay.' : 'Ngày bắt đầu phải cách hôm nay ít nhất 2 ngày (để còn 48 giờ cho hạn đăng ký).'
   if (endDate && isChanged('endDate') && endDate < today) return 'Ngày kết thúc không được ở quá khứ.'
   if (startDate && endDate && endDate < startDate) return 'Ngày kết thúc phải từ ngày bắt đầu trở đi.'
   if (startDate && endDate && isChanged('startDate', 'endDate') && endDate > limits.maxEnd) return 'Giải kéo dài tối đa 1 tháng kể từ ngày bắt đầu.'
   if (registrationDeadline && isChanged('registrationDeadline') && registrationDeadline < today) return 'Hạn đăng ký không được ở quá khứ.'
   if (registrationDeadline && startDate && registrationDeadline > startDate) return 'Hạn đăng ký phải trước ngày bắt đầu.'
-  if (registrationDeadline && startDate && isChanged('startDate', 'registrationDeadline') && registrationDeadline > limits.maxDeadline) return TEST_RULES ? 'Chế độ test: hạn đăng ký phải trước ngày bắt đầu.' : 'Hạn đăng ký phải trước ngày bắt đầu ít nhất 48 giờ.'
+  if (registrationDeadline && startDate && isChanged('startDate', 'registrationDeadline') && registrationDeadline > limits.maxDeadline) return TEST_RULES ? 'Chế độ test: hạn đăng ký không được sau ngày bắt đầu.' : 'Hạn đăng ký phải trước ngày bắt đầu ít nhất 48 giờ.'
   return ''
 }
 
-// Hạn đăng ký gửi BE. Luật thật giữ nguyên dạng ngày như trước. Chế độ test gửi 23:59 giờ máy của ngày đó,
-// vì ngày trơn được hiểu là 00:00 nên hạn "hôm nay" sẽ đóng đăng ký ngay.
-export const deadlineForApi = (dateKey) => {
+// Ngày + giờ (giờ máy) → ISO gửi BE. Ngày trơn BE hiểu là 00:00 nên giải / hạn đăng ký trong ngày phải gửi kèm giờ.
+export const dateTimeForApi = (dateKey, time = '00:00') => {
   if (!dateKey) return null
-  if (!TEST_RULES) return dateKey
   const [y, m, d] = dateKey.split('-').map(Number)
-  return new Date(y, m - 1, d, 23, 59).toISOString()
+  const [h, min] = String(time || '00:00').split(':').map(Number)
+  return new Date(y, m - 1, d, h || 0, min || 0).toISOString()
+}
+
+// Hạn đăng ký gửi BE. Luật thật giữ nguyên dạng ngày như trước. Chế độ test gửi kèm giờ BTC nhập (mặc định 23:59).
+export const deadlineForApi = (dateKey, time = '23:59') => {
+  if (!dateKey) return null
+  return TEST_RULES ? dateTimeForApi(dateKey, time || '23:59') : dateKey
+}
+
+// Chế độ test: ngày bắt đầu và hạn đăng ký có giờ. Giờ bắt đầu sau lúc này, hạn đăng ký sau lúc này và trước giờ bắt đầu.
+export function validateTestTimes({ startDate, startTime, registrationDeadline, deadlineTime }, now = new Date()) {
+  if (!startDate) return ''
+  if (!startTime) return 'Chế độ test: nhập giờ bắt đầu giải.'
+  const start = new Date(dateTimeForApi(startDate, startTime))
+  if (start <= now) return 'Chế độ test: giờ bắt đầu phải sau lúc này.'
+  if (!registrationDeadline) return ''
+  if (!deadlineTime) return 'Chế độ test: nhập giờ hạn đăng ký.'
+  const deadline = new Date(dateTimeForApi(registrationDeadline, deadlineTime))
+  if (deadline <= now) return 'Chế độ test: hạn đăng ký phải sau lúc này.'
+  if (deadline >= start) return 'Chế độ test: hạn đăng ký phải trước giờ bắt đầu.'
+  return ''
+}
+
+// ---------- BTC tự đặt giờ trận ----------
+// BE: trận dài 5–720 phút, giờ bắt đầu ở tương lai. Trùng sân / đấu thủ / trọng tài và nằm ngoài ca đã giữ do BE kiểm tra.
+export const MATCH_MINUTES_MIN = 5
+export const MATCH_MINUTES_MAX = 720
+
+// "HH:mm" + số phút -> "HH:mm" (không qua ngày: quá 23:59 thì dừng ở 23:59).
+export const addMinutesToTime = (time, minutes) => {
+  if (!/^\d{1,2}:\d{2}/.test(String(time || ''))) return ''
+  const [h, m] = time.split(':').map(Number)
+  const total = Math.min(h * 60 + m + Number(minutes || 0), 23 * 60 + 59)
+  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
+}
+
+export function validateMatchTime({ date, startTime, endTime }, now = new Date()) {
+  if (!date || !startTime || !endTime) return 'Nhập giờ bắt đầu và giờ kết thúc trận.'
+  const start = new Date(dateTimeForApi(date, startTime))
+  const minutes = (new Date(dateTimeForApi(date, endTime)) - start) / 60000
+  if (minutes <= 0) return 'Giờ kết thúc phải sau giờ bắt đầu.'
+  if (minutes < MATCH_MINUTES_MIN || minutes > MATCH_MINUTES_MAX) return `Trận dài từ ${MATCH_MINUTES_MIN} đến ${MATCH_MINUTES_MAX} phút.`
+  if (start <= now) return 'Giờ bắt đầu phải sau lúc này.'
+  return ''
 }
 
 // BTC tự hủy giải được tới 24 giờ trước hạn đăng ký. Sau mốc đó chỉ hủy qua quyết định "thiếu người"
@@ -135,8 +178,9 @@ export const SESSIONS = {
 const showDate = (dateKey) => dateKey.split('-').reverse().join('/')
 
 // Ca thi đấu BTC chọn sân phải cách lúc gửi ít nhất 96 giờ (BE MinSlotLead: 24 giờ chờ duyệt + 24 giờ nhận đăng ký
-// + 48 giờ hạn đăng ký trước giờ bắt đầu). BE luôn chặn, kể cả chế độ test, nên ngày có chọn sân sớm nhất là hôm nay + 4.
-export const SLOT_LEAD_DAYS = 4
+// + 48 giờ hạn đăng ký trước giờ bắt đầu), nên ngày có chọn sân sớm nhất là hôm nay + 4.
+// Chế độ test: BE rút các mốc này bằng cấu hình Tournament:*, FE không chặn theo ngày; ca nào quá gần thì ô chọn sân báo theo BE.
+export const SLOT_LEAD_DAYS = TEST_RULES ? 0 : 4
 export const minScheduleDate = (today = toDateKey()) => addDays(today, SLOT_LEAD_DAYS)
 
 // rows: [{ date, session, courtIds }]. Trả câu lỗi đầu tiên hoặc ''. Sân còn trống hay không do BE kiểm tra.
