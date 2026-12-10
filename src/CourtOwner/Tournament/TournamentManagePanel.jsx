@@ -712,7 +712,8 @@ export default function TournamentManagePanel({ tournament, child, rounds, facil
   const [autoOpen, setAutoOpen] = useState(false)
   const childStatus = String(child?.status || '').toUpperCase()
   // Chỉ hỏi quyết định khi đã quá hạn đăng ký mà chưa đủ số người tối thiểu
-  const registered = Number(child?.currentParticipants ?? child?.totalParticipants ?? 0)
+  // registeredCount: số suất (giải đội = số đội); currentParticipants của giải đội đếm từng người
+  const registered = Number(child?.registeredCount ?? child?.currentParticipants ?? child?.totalParticipants ?? 0)
   const shortOfPlayers = !!tournament.registrationDeadline && new Date(tournament.registrationDeadline) < new Date() && registered < Number(child?.minParticipants ?? 4)
   const autoSchedule = async (options) => {
     setScheduling(true)
