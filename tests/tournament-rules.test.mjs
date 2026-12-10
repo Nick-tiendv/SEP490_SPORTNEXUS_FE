@@ -116,9 +116,11 @@ test('giải đấu: kiểm tra lịch sân yêu cầu', () => {
   const today = '2026-12-01'
   assert.equal(validateSchedule([{ date: '2026-12-10', session: 'MORNING', courtIds: ['c1', 'c2'] }, { date: '2026-12-10', session: 'EVENING', courtIds: ['c1'] }], range, today), '')
   assert.match(validateSchedule([{ date: '2026-12-13', session: 'MORNING', courtIds: ['c1'] }], range, today), /ngoài thời gian/)
-  // Lịch sân không bắt buộc: dòng chưa chọn sân được bỏ qua, kể cả khi ngày quá gần / ngoài thời gian giải
-  assert.equal(validateSchedule([{ date: '2026-12-10', session: 'MORNING', courtIds: [] }], range, today), '')
-  assert.equal(validateSchedule([{ date: '2026-12-13', session: 'MORNING', courtIds: [] }, { date: '2026-12-10', session: 'MORNING', courtIds: ['c1'] }], range, today), '')
+  assert.match(validateSchedule([{ date: '2026-12-10', session: 'MORNING', courtIds: [] }], range, today), /chọn ít nhất 1 sân/)
+  // Người chơi tạo giải bắt buộc có lịch sân; chủ sân (không required) để trống được
+  assert.match(validateSchedule([], range, today, { required: true }), /Chọn ít nhất 1 ngày thi đấu và sân/)
+  assert.match(validateSchedule([{ date: '2026-12-10', session: 'MORNING', courtIds: [] }], range, today, { required: true }), /chọn ít nhất 1 sân/)
+  assert.equal(validateSchedule([{ date: '2026-12-10', session: 'MORNING', courtIds: ['c1'] }], range, today, { required: true }), '')
   assert.match(validateSchedule([{ date: '2026-12-11', session: 'FULL_DAY', courtIds: ['c1'] }, { date: '2026-12-11', session: 'EVENING', courtIds: ['c2'] }], range, today), /trùng buổi/)
   assert.match(validateSchedule([{ date: '', session: 'MORNING', courtIds: ['c1'] }], range, today), /Chọn ngày/)
   assert.match(validateSchedule([{ date: '2026-12-10', session: 'MORNING', courtIds: ['c1'] }], { startDate: '' }, today), /ngày bắt đầu/)
