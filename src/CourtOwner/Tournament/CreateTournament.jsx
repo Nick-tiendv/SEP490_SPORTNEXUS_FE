@@ -35,18 +35,10 @@ import NoFacilityState from '../NoFacilityState.jsx'
 import TournamentManagePanel from './TournamentManagePanel.jsx'
 import FacilityPicker from './FacilityPicker.jsx'
 import BracketBoard from '../../components/tournament/BracketBoard.jsx'
-import { FORMAT_LABEL, SESSIONS, TEST_RULES, canOrganizerCancel, checkInGate, organizerBlockReason, dateLimits, deadlineForApi, defaultDeadline, estimateMatches, formatError, formatWarning, minScheduleDate, normalizeFormat, suggestFormat, validateSchedule, validateTournamentDates } from './tournamentRules.js'
+import { FORMAT_LABEL, SESSIONS, TEST_RULES, canOrganizerCancel, checkInGate, organizerBlockReason, dateLimits, deadlineForApi, defaultDeadline, estimateMatches, formatError, formatWarning, minScheduleDate, normalizeFormat, isTeamRegistration, registrationLabel, registrationOptions, suggestFormat, validateSchedule, validateTournamentDates } from './tournamentRules.js'
 import ScheduleCourtField from './ScheduleCourtField.jsx'
 import TournamentQrCheckIn from '../../components/common/TournamentQrCheckIn.jsx'
 import { formatDateTime, formatTime } from '../shared.js'
-
-// categoryType trong body tạo giải phải gửi dạng SỐ (docs/api/02).
-const CATEGORY_TYPES = [
-  { code: 0, key: 'SINGLES', label: 'Đấu đơn (cá nhân)', hint: 'Người chơi đăng ký cá nhân' },
-  { code: 1, key: 'PREMADE_TEAMS', label: 'Đội / đôi cố định', hint: 'Đăng ký theo đội (teamId)' },
-  { code: 2, key: 'RANDOM_DOUBLES', label: 'Đôi bốc thăm', hint: 'Đăng ký cá nhân, BTC bốc thăm ghép cặp' },
-]
-const CATEGORY_TYPE_LABEL = Object.fromEntries(CATEGORY_TYPES.map((type) => [type.key, type.label]))
 
 // Cấp giải: Bán chuyên / Chuyên nghiệp không còn mức Elo mặc định, BTC tự nhập minRating / maxRating / minRatedMatches.
 const TIERS = [
@@ -119,7 +111,7 @@ const MIN_PARTICIPANTS = 4
 const emptyForm = (categoryId = '') => ({
   name: '', facilityId: '', categoryId, startDate: '', endDate: '', registrationDeadline: '', rules: '',
   tier: 'AMATEUR', purpose: 'EXCHANGE', minRating: '', maxRating: '', minRatedMatches: '',
-  categoryType: 0, maxParticipants: 8, format: '', entryFee: '', prizes: [{ position: 'Vô địch', rewardAmount: '' }],
+  registration: '', maxParticipants: 8, format: '', entryFee: '', prizes: [{ position: 'Vô địch', rewardAmount: '' }],
   // Hồ sơ gửi Admin duyệt theo ô: { RULES | STAFF_LIST | PLAN | CONTRACT: { url, fileName, size } }
   documents: {}, schedule: [],
   // Nhân sự gửi kèm khi tạo: [{ id, role, usernameOrEmail, fullName, phone }]
@@ -278,8 +270,10 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
   }
   const handleRemoveParticipant = async (participant) => {
     const name = participant.teamName || participant.fullName
-    if (!(await confirmDialog(`Xóa "${name}" khỏi giải?`))) return
-    runAction(() => removeParticipant(childId, participant.participantId), `Đã xóa "${name}" khỏi giải.`, { reloadList: true })
+    // BE bắt buộc lý do, gửi kèm thông báo cho người bị xóa (hoàn 100% lệ phí)
+    const reason = await confirmDialog(`Xóa "${name}" khỏi giải? Lệ phí được hoàn 100%, người bị xóa nhận thông báo kèm lý do.`, { input: 'Lý do xóa (bắt buộc)' })
+    if (!reason) return
+    runAction(() => removeParticipant(childId, participant.participantId, reason),`Đã xóa "${name}" khỏi giải.`, { reloadList: true })
   }
   const handleCheckIn = (participant) =>
     runAction(() => checkInParticipant(childId, { participantId: participant.participantId, qrCode: null }), `Đã điểm danh "${participant.teamName || participant.fullName}".`)
@@ -407,6 +401,9 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
   }
   // Danh sách môn về sau khi form đã mở: chọn sẵn môn mặc định.
   const selectedSportId = form.categoryId || defaultSportId()
+  // Hình thức đăng ký theo môn: môn vợt đơn / đôi, bóng đá đội 5 / 7 / 11, bóng rổ 3x3 / 5x5. Đổi môn thì về lựa chọn đầu.
+  const registrationChoices = registrationOptions(sports.find((sport) => String(sport.id) === String(selectedSportId))?.scoringRule)
+  const registration = registrationChoices.find((option) => option.value === form.registration) || registrationChoices[0]
   const setField = (key, value) => setForm((prev) => ({ ...prev, [key]: value }))
   const updatePrize = (prizeIndex, changes) => setField('prizes', form.prizes.map((prize, i) => (i === prizeIndex ? { ...prize, ...changes } : prize)))
   // Thể thức: BTC chưa chọn thì theo gợi ý từ số người tối đa.
@@ -423,6 +420,11 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
   const updateScheduleRow = (rowId, changes) =>
     setForm((prev) => ({ ...prev, schedule: prev.schedule.map((row) => (row.id === rowId ? { ...row, ...changes } : row)) }))
   const scheduleMinDate = [form.startDate, minScheduleDate()].filter(Boolean).sort().pop()
+  // Lịch sân bắt buộc mà ngày có chọn sân phải cách lúc gửi ≥ 96 giờ: giải phải kéo dài tới ít nhất mốc đó,
+  // nếu không ô ngày của lịch sân không còn ngày nào chọn được (min > max)
+  const scheduleMaxDate = form.endDate || form.startDate
+  const noScheduleDay = !!scheduleMaxDate && scheduleMaxDate < scheduleMinDate
+  const showDateKey = (dateKey) => dateKey.split('-').reverse().join('/')
   const updateStaff = (staffId, changes) =>
     setForm((prev) => ({ ...prev, staffs: prev.staffs.map((staff) => (staff.id === staffId ? { ...staff, ...changes } : staff)) }))
   // Nhân sự điểm danh tối đa số sân × 2 (số sân = số sân nhiều nhất trong 1 buổi của lịch sân). Không có lịch sân thì để BE kiểm tra
@@ -460,8 +462,8 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
       showToast(`${createFormatError} Đổi thể thức hoặc số người tối đa.`, 'error')
       return
     }
-    // Người chơi bắt buộc chọn sân (ca được giữ khi gửi); chủ sân không có mục này
-    const scheduleError = validateSchedule(form.schedule, form, undefined, { required: isPlayer })
+    // Người chơi và chủ sân đều bắt buộc chọn sân: ca được giữ ngay khi gửi
+    const scheduleError = validateSchedule(form.schedule, form, undefined, { required: true })
     if (scheduleError) {
       showToast(scheduleError, 'error')
       return
@@ -513,7 +515,8 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
         ? form.schedule.map((row) => ({ date: row.date, session: row.session, courtIds: row.courtIds }))
         : null,
       // Thể thức thi đấu ở cấp giải (giải 1 tầng)
-      categoryType: Number(form.categoryType),
+      categoryType: registration.categoryType,
+      ...(registration.teamSize ? { minTeamSize: registration.teamSize } : {}),
       maxParticipants: Number(form.maxParticipants),
       minParticipants: MIN_PARTICIPANTS,
       entryFee: parseAmount(form.entryFee),
@@ -688,7 +691,7 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
                           </div>
                           <div style={{ fontSize: '14.5px', fontWeight: 600, color: '#0F172A' }}>{item.name}</div>
                           <div style={{ fontSize: '12px', color: '#475569', fontWeight: 600, marginTop: '4px' }}>
-                            {[item.startDate && `${shortDate(item.startDate)}${item.endDate ? ` – ${shortDate(item.endDate)}` : ''}`, `${item.totalParticipants ?? 0}${item.maxParticipants ? `/${item.maxParticipants}` : ''} người / đội`].filter(Boolean).join(' • ')}
+                            {[item.startDate && `${shortDate(item.startDate)}${item.endDate ? ` – ${shortDate(item.endDate)}` : ''}`, `${item.totalParticipants ?? 0}${item.maxParticipants ? `/${item.maxParticipants}` : ''} ${isTeamRegistration(item.categoryType) ? 'đội' : 'người'}`, registrationLabel(item)].filter(Boolean).join(' • ')}
                           </div>
                           {/* Giải người ngoài tại cơ sở của tôi: tiền thuê sân đã nhận (đã trừ phí) / đang tạm giữ */}
                           {facilityScope && (item.courtRentEarned != null || item.courtRentHeld != null) && (
@@ -756,7 +759,7 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
 
             {child && (
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', marginTop: '16px', padding: '12px 16px', borderRadius: '12px', background: '#F8FAFC', border: '1px solid #E2E8F0', fontSize: '13px', color: '#1E293B', fontWeight: 600 }}>
-                <span>📋 {CATEGORY_TYPE_LABEL[child.categoryType] || child.categoryTypeName} • {child.currentParticipants ?? child.totalParticipants ?? 0}/{child.maxParticipants} • Lệ phí {formatVND(child.entryFee)}</span>
+                <span>📋 {registrationLabel(child) || child.categoryTypeName} • {child.currentParticipants ?? child.totalParticipants ?? 0}/{child.maxParticipants} • Lệ phí {formatVND(child.entryFee)}</span>
                 {child.registrationGuide && <span>{child.registrationGuide}</span>}
                 <span>
                   🏆 Giải thưởng (BTC trao ngoài hệ thống):{' '}
@@ -1135,7 +1138,7 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: '12px', marginBottom: '4px' }}>
               {[
                 ['startDate', 'Ngày bắt đầu', limits.minStart, undefined, true],
-                ['endDate', 'Ngày kết thúc', limits.minEnd, limits.maxEnd, true],
+                ['endDate', 'Ngày kết thúc', [limits.minEnd, minScheduleDate()].sort().pop(), limits.maxEnd, true],
                 ['registrationDeadline', 'Hạn đăng ký', limits.minDeadline, limits.maxDeadline, false],
               ].map(([key, label, min, max, required]) => (
                 <div key={key}>
@@ -1176,12 +1179,12 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '12px', marginBottom: '4px' }}>
               <div>
                 <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#0F172A', marginBottom: '6px' }}>Hình thức đăng ký</label>
-                <select value={form.categoryType} onChange={(event) => setField('categoryType', Number(event.target.value))} style={inputStyle}>
-                  {CATEGORY_TYPES.map((type) => <option key={type.code} value={type.code}>{type.label}</option>)}
+                <select value={registration.value} onChange={(event) => setField('registration', event.target.value)} style={inputStyle}>
+                  {registrationChoices.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                 </select>
               </div>
               <div>
-                <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#0F172A', marginBottom: '6px' }}>Số {form.categoryType === 1 ? 'đội' : 'người'} tham gia tối đa</label>
+                <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#0F172A', marginBottom: '6px' }}>Số {registration.categoryType === 1 ? 'đội' : 'người'} tham gia tối đa</label>
                 <input required type="number" min={MIN_PARTICIPANTS} max={128} value={form.maxParticipants} onChange={(event) => setField('maxParticipants', event.target.value)} style={inputStyle} />
               </div>
               <div>
@@ -1192,7 +1195,7 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
               </div>
             </div>
             <div style={{ fontSize: '11.5px', color: '#64748B', fontWeight: 600, marginBottom: '12px' }}>
-              {CATEGORY_TYPES[form.categoryType]?.hint}. Cần tối thiểu {MIN_PARTICIPANTS}; hết hạn đăng ký mà chưa đủ, hệ thống hỏi Ban tổ chức có tiếp tục không.
+              {registration.hint}. Cần tối thiểu {MIN_PARTICIPANTS}; hết hạn đăng ký mà chưa đủ, hệ thống hỏi Ban tổ chức có tiếp tục không.
               {Number(form.maxParticipants) >= 2 && <div style={{ color: '#1D4ED8', marginTop: '2px' }}>{FORMAT_LABEL[createFormat]} với tối đa {form.maxParticipants}: khoảng {estimateMatches(createFormat, form.maxParticipants)} trận.</div>}
               {formatError(createFormat, form.maxParticipants)
                 ? <div style={{ color: '#B91C1C', marginTop: '2px' }}>✕ {formatError(createFormat, form.maxParticipants)}</div>
@@ -1200,19 +1203,13 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
               <div style={{ marginTop: '2px' }}>Thể thức chốt khi tạo giải, không đổi được ở bước sinh sơ đồ.</div>
             </div>
 
-            {/* Lịch sân cần dùng (chỉ người chơi tổ chức tại cơ sở người khác): ngày, buổi, các sân con. BE giữ mọi ca của các sân này ngay khi gửi giải.
-                Chủ sân tổ chức tại sân của mình thì không cần chọn sân (quyết định 09/12/2026) */}
-            {!isPlayer && (
-              <div className="snx-alert snx-alert--info" style={{ marginBottom: '14px', fontSize: '12.5px' }}>
-                Sau khi tạo, mở giải và dùng mục "Giữ khung giờ sân cho giải" để giữ sân cho ngày thi đấu. Chưa giữ sân thì khách vẫn đặt được vào giờ thi đấu.
-              </div>
-            )}
-            {isPlayer && (
+            {/* Lịch sân cần dùng (người chơi và chủ sân, bắt buộc): ngày, buổi, các sân con. BE giữ mọi ca của các sân này ngay khi gửi giải (quyết định 10/12/2026) */}
+            {(
               <div style={{ marginBottom: '14px' }}>
                 <div style={{ fontSize: '13px', fontWeight: 600, color: '#0F172A', marginBottom: '6px' }}>Lịch sân cần dùng <span style={{ color: '#DC2626' }}>*</span></div>
                 {form.schedule.map((row) => (
                   <div key={row.id} style={{ display: 'grid', gridTemplateColumns: '1.1fr 1.3fr 1.4fr 32px', gap: '8px', marginBottom: '6px' }}>
-                    <input type="date" aria-label="Ngày" min={scheduleMinDate} max={form.endDate || form.startDate || undefined} value={row.date} onChange={(event) => updateScheduleRow(row.id, { date: event.target.value })} style={inputStyle} />
+                    <input type="date" aria-label="Ngày" min={scheduleMinDate} max={scheduleMaxDate || undefined} value={row.date} onChange={(event) => updateScheduleRow(row.id, { date: event.target.value })} style={inputStyle} />
                     <select aria-label="Buổi" value={row.session} onChange={(event) => updateScheduleRow(row.id, { session: event.target.value })} style={inputStyle}>
                       {Object.entries(SESSIONS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
                     </select>
@@ -1232,14 +1229,19 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
                 ))}
                 <button
                   type="button"
-                  disabled={!form.startDate}
+                  disabled={!form.startDate || noScheduleDay}
                   onClick={() => setField('schedule', [...form.schedule, { id: crypto.randomUUID(), date: form.schedule.length || form.startDate < scheduleMinDate ? '' : form.startDate, session: 'FULL_DAY', courtIds: [] }])}
-                  style={{ ...smallButton('#FFFFFF', '#334155', '1px dashed #CBD5E1'), cursor: form.startDate ? 'pointer' : 'not-allowed' }}
+                  style={{ ...smallButton('#FFFFFF', '#334155', '1px dashed #CBD5E1'), cursor: form.startDate && !noScheduleDay ? 'pointer' : 'not-allowed' }}
                 >
                   + Thêm ngày thi đấu
                 </button>
+                {noScheduleDay && (
+                  <div style={{ fontSize: '12px', color: '#B91C1C', fontWeight: 600, marginTop: '6px' }}>
+                    ✕ Ngày có chọn sân phải từ {showDateKey(scheduleMinDate)} trở đi (cách lúc gửi ít nhất 96 giờ), nhưng giải kết thúc ngày {showDateKey(scheduleMaxDate)}. Dời ngày kết thúc (hoặc ngày bắt đầu) tới ít nhất {showDateKey(scheduleMinDate)} để chọn sân.
+                  </div>
+                )}
                 <div style={{ fontSize: '11.5px', color: '#64748B', fontWeight: 600, marginTop: '4px' }}>
-                  {form.startDate ? 'Mỗi ngày không trùng buổi. Chọn cơ sở, bộ môn, ngày và buổi rồi bấm "Chọn sân". Ngày có chọn sân phải cách lúc gửi ít nhất 96 giờ (4 ngày). Sân được giữ ngay khi gửi, Admin duyệt thì giữ hẳn cho giải.' : 'Chọn ngày bắt đầu trước.'}
+                  {form.startDate ? `Mỗi ngày không trùng buổi. Chọn ${isPlayer ? 'cơ sở, ' : ''}bộ môn, ngày và buổi rồi bấm "Chọn sân". Ngày có chọn sân phải cách lúc gửi ít nhất 96 giờ (4 ngày). Sân được giữ ngay khi gửi, Admin duyệt thì giữ hẳn cho giải.` : 'Chọn ngày bắt đầu trước.'}
                 </div>
                 {scheduleConflicts.length > 0 && (
                   <div style={{ marginTop: '8px', padding: '10px 12px', borderRadius: '8px', background: '#FEF2F2', border: '1px solid #FECACA', color: '#991B1B', fontSize: '12.5px', display: 'grid', gap: '2px' }}>
