@@ -159,6 +159,8 @@ export function toMatch(raw) {
     winnerName: realName(raw?.winner) || pick(raw, 'winnerName', 'winner.name') || '',
     resultType: String(pick(raw, 'resultType') ?? '').toUpperCase(),
     isDraw: String(pick(raw, 'resultType') ?? '').toUpperCase() === 'DRAW',
+    // Tỉ số do trọng tài nhập: khóa, BTC / trọng tài không sửa được (chỉ sửa qua khiếu nại kết quả)
+    scoredByReferee: raw?.scoredByReferee === true,
     stage: String(pick(raw, 'stage') ?? '').toUpperCase(),
     groupName: pick(raw, 'groupName') || '',
     tiebreakA: num(pick(raw, 'tiebreakP1')),

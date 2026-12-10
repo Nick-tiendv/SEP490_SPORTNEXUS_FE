@@ -303,6 +303,10 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
 
   // ---------- Nhập tỉ số ----------
   const openScoreModal = async (match) => {
+    if (match.scoredByReferee && String(match.status).toUpperCase() === 'FINISHED') {
+      showToast('Tỉ số trận này do trọng tài nhập nên không sửa được. Nếu sai, đấu thủ gửi khiếu nại kết quả để xử lý.', 'error')
+      return
+    }
     // GET /bracket không kèm id đấu thủ → lấy chi tiết trận để chọn người thắng
     if (!match.a.id || !match.b.id) {
       try {
