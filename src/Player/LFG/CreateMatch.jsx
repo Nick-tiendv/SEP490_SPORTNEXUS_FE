@@ -448,6 +448,10 @@ function CreateMatch() {
       setCourtFee(0)
     }
     setFacilitiesReload((value) => value + 1)
+    // Áp dụng xong thì cuộn xuống mục 03 để chọn sân và ca
+    requestAnimationFrame(() =>
+      document.getElementById('section-court-slots')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    )
   }
 
   // Danh sách sân con của cơ sở đang chọn, chỉ lấy sân đúng môn đang chọn (cơ sở có thể có nhiều môn)
@@ -1247,6 +1251,7 @@ function CreateMatch() {
               {/* 03. CHỌN SÂN & CA TRỐNG KHẢ DỤNG (BẮT BUỘC ĐỂ ĐĂNG KÈO) */}
               <div
                 id="section-court-slots"
+                style={{ scrollMarginTop: 80 }}
                 className="relative rounded-3xl bg-gradient-to-br from-[#FFFDF9] via-[#FAFBF8] to-[#F2F9F3] border-2 border-[#86EFAC] p-5 sm:p-6 shadow-[0_8px_30px_rgba(45,95,63,0.08)] overflow-hidden"
               >
                 {/* Glowing neon accent line */}
@@ -2053,42 +2058,6 @@ function CreateMatch() {
                         : 'Chưa có giá'}
                     </span>
                   </div>
-                </div>
-
-                {/* List of Nearest Facilities in this Area */}
-                <div className="mt-3 pt-3 border-t border-gray-100 flex flex-col gap-1.5">
-                  <span className="text-[10.5px] font-bold text-gray-500 uppercase tracking-wider">
-                    Sân khả dụng gần bạn nhất:
-                  </span>
-                  {sortedFacilities.slice(0, 4).map((fac) => {
-                    const isSelected = fac.id === selectedFacilityId
-                    return (
-                      <button
-                        key={fac.id}
-                        type="button"
-                        onClick={() => {
-                          setSelectedFacilityId(fac.id)
-                          const firstCourt = fac.courts?.find((c) => c.status === 'ACTIVE') || fac.courts?.[0]
-                          if (firstCourt) setSelectedSubCourtId(firstCourt.id)
-                        }}
-                        className={`p-2 rounded-xl border text-left text-xs transition-all flex items-center justify-between cursor-pointer ${
-                          isSelected
-                            ? 'border-[#2D5F3F] bg-[#EAF7EE] text-[#15803D] font-bold'
-                            : 'border-gray-100 bg-white hover:bg-gray-50 text-gray-700'
-                        }`}
-                      >
-                        <div className="flex items-center gap-1.5 truncate">
-                          <span className="material-symbols-outlined text-[14px]">
-                            {isSelected ? 'check_circle' : 'location_on'}
-                          </span>
-                          <span className="truncate">{fac.name}</span>
-                        </div>
-                        <span className="text-[10.5px] text-gray-400 shrink-0 font-semibold ml-2">
-                          {fac.courts?.length || 0} sân
-                        </span>
-                      </button>
-                    )
-                  })}
                 </div>
               </div>
 
