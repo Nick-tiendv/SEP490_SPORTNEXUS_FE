@@ -24,7 +24,7 @@ function toChild(raw) {
     name: pick(raw, 'name', 'categoryName') || '—',
     categoryType: pick(raw, 'categoryType', 'type'),
     capacity: num(pick(raw, 'maxParticipants', 'capacity')),
-    registered: num(pick(raw, 'currentParticipants', 'participantCount', 'registeredCount', 'totalParticipants')),
+    registered: num(pick(raw, 'registeredCount', 'currentParticipants', 'participantCount', 'totalParticipants')),
     entryFee: num(pick(raw, 'entryFee', 'fee')),
     prizes,
     status: String(pick(raw, 'status') ?? ''),
