@@ -139,9 +139,14 @@ const showDate = (dateKey) => dateKey.split('-').reverse().join('/')
 export const SLOT_LEAD_DAYS = 4
 export const minScheduleDate = (today = toDateKey()) => addDays(today, SLOT_LEAD_DAYS)
 
+// Lịch sân không bắt buộc: dòng chưa chọn sân coi như chưa dùng, không kiểm tra và không gửi
+// (BE không nhận dòng 0 sân: "số sân cần ít nhất 1").
+export const usedScheduleRows = (rows) => (rows || []).filter((row) => row.courtIds?.length)
+
 // rows: [{ date, session, courtIds }]. Trả câu lỗi đầu tiên hoặc ''. Sân còn trống hay không do BE kiểm tra.
-export function validateSchedule(rows, { startDate, endDate }, today = toDateKey()) {
-  if (!rows?.length) return ''
+export function validateSchedule(allRows, { startDate, endDate }, today = toDateKey()) {
+  const rows = usedScheduleRows(allRows)
+  if (!rows.length) return ''
   if (!startDate) return 'Chọn ngày bắt đầu trước khi nhập lịch sân.'
   const lastDate = endDate || startDate
   const seen = []
@@ -150,7 +155,6 @@ export function validateSchedule(rows, { startDate, endDate }, today = toDateKey
     if (row.date < startDate || row.date > lastDate) return `Ngày ${showDate(row.date)} nằm ngoài thời gian diễn ra giải.`
     if (row.date < minScheduleDate(today)) return `Ngày ${showDate(row.date)} quá gần: ngày có chọn sân phải từ ${showDate(minScheduleDate(today))} trở đi (cách lúc gửi ít nhất 96 giờ).`
     if (!SESSIONS[row.session]) return 'Chọn buổi cho từng dòng lịch sân.'
-    if (!row.courtIds?.length) return `Ngày ${showDate(row.date)}: chọn ít nhất 1 sân.`
     // Cả ngày trùng mọi buổi trong cùng ngày
     if (seen.some((other) => other.date === row.date && (other.session === row.session || other.session === 'FULL_DAY' || row.session === 'FULL_DAY'))) {
       return `Ngày ${showDate(row.date)} bị trùng buổi.`
