@@ -28,7 +28,7 @@ Chế độ test bật bằng biến môi trường `VITE_TOURNAMENT_TEST_RULES=
 | Giờ bắt đầu / hạn đăng ký | Chỉ nhập ngày | Nhập **ngày + giờ**, gửi BE kèm giờ. Hạn đăng ký sau lúc này và trước giờ bắt đầu. Ngày kết thúc gửi 23:59 |
 | Ngày có chọn sân | Từ hôm nay + 4 ngày | Từ ngày bắt đầu; ca quá gần thì ô "Chọn sân" báo "Quá gần" theo BE |
 | BTC hủy giải | Khóa từ 24 giờ trước hạn đăng ký | Hủy lúc nào cũng được |
-| Lấp người | Người chơi tự đăng ký | Admin bấm **"Lấp đủ người (demo)"** ở chi tiết giải (`POST /admin/tournaments/{id}/demo-fill?createTeams=true`) |
+| Lấp người | Người chơi tự đăng ký | Admin bấm **"Lấp người demo"** ở chi tiết giải (`POST /admin/tournaments/{id}/demo-fill?createTeams=true`) |
 
 Mã nằm ở `src/CourtOwner/Tournament/tournamentRules.js` (`TEST_RULES`). Luật thời gian mới thêm sau này cũng viết ở đó nếu cần nới khi test.
 
@@ -59,7 +59,7 @@ Không đặt các biến này cho môi trường thật.
 | Admin | Duyệt giải, phân xử khiếu nại |
 | BTC | Người chơi tổ chức giải (đủ Fair Play) hoặc chủ sân |
 | Trọng tài | Tài khoản người chơi, **không** thi đấu trong giải |
-| Người chơi A, B (không bắt buộc) | Chỉ cần khi test đăng ký tay hoặc khiếu nại: đã làm khảo sát môn, ví đủ lệ phí. Không có thì dùng "Lấp đủ người (demo)" |
+| Người chơi A, B (không bắt buộc) | Chỉ cần khi test đăng ký tay hoặc khiếu nại: đã làm khảo sát môn, ví đủ lệ phí. Không có thì dùng "Lấp người demo" |
 
 Đặt tên giải có tiền tố **`[TEST]`**: BE dùng chung nên giải test hiện với mọi người.
 
@@ -69,7 +69,7 @@ Ví dụ tạo lúc 15:45, ca sân 16:00.
 
 1. **15:45 · BTC tạo giải**: ngày bắt đầu hôm nay **16:00**, ngày kết thúc hôm nay, hạn đăng ký hôm nay **15:52**, thể thức Loại trực tiếp, tối đa 4, tải 1 file PDF, lịch sân: hôm nay, buổi Chiều, chọn sân (ca 16:00). → Báo "chờ Admin duyệt".
 2. **15:46 · Admin duyệt**: Quản lý giải đấu → **Chờ duyệt** → mở giải → Duyệt giải.
-3. **15:47 · Admin lấp người**: vẫn ở chi tiết giải → **Lấp đủ người (demo)**. (Muốn test đăng ký tay thì cho A, B đăng ký rồi mới lấp phần còn lại.)
+3. **15:47 · Admin lấp người**: vẫn ở chi tiết giải → **Lấp người demo**. (Muốn test đăng ký tay thì cho A, B đăng ký rồi mới lấp phần còn lại.)
 4. **BTC thêm trọng tài** (không bắt buộc): panel quản lý giải → Nhân sự giải → Trọng tài → số điện thoại → **Tìm** → Thêm nhân sự.
 5. **15:53 · Qua hạn đăng ký**: BTC bấm **Chốt danh sách & sinh nhánh**, phân trọng tài ở "Xếp sân & trọng tài".
 6. **15:54–16:05 · Điểm danh rồi nhập tỉ số** 3 trận (BTC điểm danh ở danh sách VĐV hoặc trọng tài ở tab Điểm danh → Nhập tỉ số). Xem sơ đồ đẩy đội thắng vào chung kết.
