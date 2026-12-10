@@ -40,7 +40,9 @@ export const inviteToTournament = (childId, { userId, phone, teamId, message }) 
   post(`${url(childId)}/invitations`, { userId: userId || null, phone: phone || null, teamId: teamId || null, message: message || null })
 export const getTournamentInvitations = async childId => (await getList(`${url(childId)}/invitations`)).items
 export const cancelTournamentInvitation = invitationId => del(`/api/v1/tournaments/invitations/${path(invitationId)}`)
-export const removeParticipant = (id, participantId) => del(`${url(id)}/participants/${path(participantId)}`)
+// BE bắt buộc lý do (gửi kèm thông báo cho người bị xóa), nhận qua ?reason=
+export const removeParticipant = (id, participantId, reason) =>
+  del(`${url(id)}/participants/${path(participantId)}?reason=${encodeURIComponent(reason)}`)
 // Điểm danh theo trận (BE 01/12): { qrCode: "TM-…" | "TN-…" } hoặc { participantId, matchId? } (bỏ matchId = trận sớm nhất chưa điểm danh)
 export const checkInParticipant = (id, { participantId = null, qrCode = null, matchId = null }) =>
   post(`${url(id)}/check-in`, { participantId, qrCode, matchId })

@@ -140,8 +140,7 @@ export const SLOT_LEAD_DAYS = 4
 export const minScheduleDate = (today = toDateKey()) => addDays(today, SLOT_LEAD_DAYS)
 
 // rows: [{ date, session, courtIds }]. Trả câu lỗi đầu tiên hoặc ''. Sân còn trống hay không do BE kiểm tra.
-// required: người chơi tạo giải phải chọn sân (ca được giữ ngay khi gửi, Admin duyệt thì giữ hẳn cho giải);
-// chủ sân không có mục này, tự giữ sân ở màn quản lý giải.
+// required: form tạo giải (người chơi và chủ sân) bắt buộc chọn sân; ca được giữ ngay khi gửi, Admin duyệt thì giữ hẳn cho giải.
 export function validateSchedule(rows, { startDate, endDate }, today = toDateKey(), { required = false } = {}) {
   if (!rows?.length) return required ? 'Chọn ít nhất 1 ngày thi đấu và sân cần dùng.' : ''
   if (!startDate) return 'Chọn ngày bắt đầu trước khi nhập lịch sân.'
@@ -249,4 +248,40 @@ export function matchFacilities(facilities, query) {
   })
   const first = foldText(query).trim()
   return hits.sort((a, b) => Number(foldText(b.name).startsWith(first)) - Number(foldText(a.name).startsWith(first)))
+}
+
+// ---------- Hình thức đăng ký theo môn ----------
+// categoryType gửi dạng số: 0 = đơn, 1 = đội cố định (PREMADE_TEAMS), 2 = đôi bốc thăm.
+// Số người mỗi đội theo BE (SportTeamFormats): bóng đá sân 5 / 7 / 11, bóng rổ 3x3 / 5x5, môn vợt đôi = 2.
+// Môn đồng đội gửi minTeamSize = số người ra sân (BE kiểm tra lúc đội đăng ký), tối đa theo cấu hình môn để có dự bị.
+const teamOptions = (sizes, label) => sizes.map((size) => ({
+  value: `1-${size}`, categoryType: 1, teamSize: size, label: label(size),
+  hint: `Đăng ký theo đội, mỗi đội tối thiểu ${size} thành viên (tính cả đội trưởng)`,
+}))
+const SINGLE = { value: '0', categoryType: 0, teamSize: null, label: 'Đấu đơn (cá nhân)', hint: 'Người chơi đăng ký cá nhân' }
+const FIXED_PAIR = { value: '1-2', categoryType: 1, teamSize: null, label: 'Đôi cố định', hint: 'Đăng ký theo đôi 2 người (teamId)' }
+const RANDOM_PAIR = { value: '2', categoryType: 2, teamSize: null, label: 'Đôi bốc thăm', hint: 'Đăng ký cá nhân, BTC bốc thăm ghép cặp' }
+
+// scoringRule lấy từ GET /master-data/sports (FOOTBALL, BASKETBALL, BADMINTON, TENNIS, PICKLEBALL…)
+export function registrationOptions(scoringRule) {
+  const rule = String(scoringRule || '').toUpperCase()
+  if (rule === 'FOOTBALL') return teamOptions([5, 7, 11], (size) => `Đội ${size} người (sân ${size})`)
+  if (rule === 'BASKETBALL') return teamOptions([3, 5], (size) => `Đội ${size} người (${size}x${size})`)
+  if (['BADMINTON', 'TENNIS', 'PICKLEBALL'].includes(rule)) return [SINGLE, FIXED_PAIR, RANDOM_PAIR]
+  return [SINGLE, { ...FIXED_PAIR, value: '1', label: 'Đội / đôi cố định', hint: 'Đăng ký theo đội (teamId)' }, RANDOM_PAIR]
+}
+
+// Nhãn hình thức đăng ký của giải đã tạo (thẻ giải). categoryType BE trả dạng chữ (SINGLES | PREMADE_TEAMS | RANDOM_DOUBLES) hoặc số.
+// Đội cố định ghi rõ số người theo minTeamSize: 2 = đôi, > 2 = "Đội 7 người".
+const TYPE_KEYS = ['SINGLES', 'PREMADE_TEAMS', 'RANDOM_DOUBLES']
+const typeKey = (categoryType) => (typeof categoryType === 'number' ? TYPE_KEYS[categoryType] : String(categoryType ?? '').toUpperCase())
+export const isTeamRegistration = (categoryType) => typeKey(categoryType) === 'PREMADE_TEAMS'
+export function registrationLabel({ categoryType, minTeamSize } = {}) {
+  const key = typeKey(categoryType)
+  if (key === 'SINGLES') return 'Đấu đơn (cá nhân)'
+  if (key === 'RANDOM_DOUBLES') return 'Đôi bốc thăm'
+  if (key !== 'PREMADE_TEAMS') return ''
+  const size = Number(minTeamSize)
+  if (size === 2) return 'Đôi cố định'
+  return size > 2 ? `Đội ${size} người` : 'Đội / đôi cố định'
 }

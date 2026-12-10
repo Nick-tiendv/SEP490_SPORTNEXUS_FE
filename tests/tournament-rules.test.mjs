@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   TEST_RULES,
+  registrationLabel,
+  registrationOptions,
   addMonths,
   canOrganizerCancel,
   checkInGate,
@@ -188,4 +190,29 @@ test('điểm danh: đủ hai bên mới nhập tỉ số, thiếu một bên ch
   assert.equal(checkInGate([a, b], list(false, false)).mode, 'BLOCKED')
   assert.equal(checkInGate([{ id: '', name: 'An' }, { id: '', name: 'Bình' }], list(true, true)).mode, 'OK', 'thiếu id thì so theo tên')
   assert.equal(checkInGate([a, b], []), null, 'chưa có danh sách thì để BE quyết')
+})
+
+test('giải đấu: hình thức đăng ký theo môn', () => {
+  const labels = (rule) => registrationOptions(rule).map((option) => option.label)
+  assert.deepEqual(labels('FOOTBALL'), ['Đội 5 người (sân 5)', 'Đội 7 người (sân 7)', 'Đội 11 người (sân 11)'])
+  assert.deepEqual(labels('BASKETBALL'), ['Đội 3 người (3x3)', 'Đội 5 người (5x5)'])
+  assert.deepEqual(labels('BADMINTON'), ['Đấu đơn (cá nhân)', 'Đôi cố định', 'Đôi bốc thăm'])
+  assert.deepEqual(labels('pickleball'), labels('BADMINTON'))
+  // Bóng đá: đội cố định, gửi minTeamSize = số người ra sân
+  const seven = registrationOptions('FOOTBALL')[1]
+  assert.equal(seven.categoryType, 1)
+  assert.equal(seven.teamSize, 7)
+  // Môn vợt đôi: BE tự đặt 2 người, không gửi teamSize
+  assert.equal(registrationOptions('TENNIS')[1].teamSize, null)
+  // Môn chưa rõ luật: đủ 3 hình thức cũ
+  assert.equal(registrationOptions(undefined).length, 3)
+})
+
+test('giải đấu: nhãn hình thức đăng ký trên thẻ giải', () => {
+  assert.equal(registrationLabel({ categoryType: 'PREMADE_TEAMS', minTeamSize: 7 }), 'Đội 7 người')
+  assert.equal(registrationLabel({ categoryType: 1, minTeamSize: 2 }), 'Đôi cố định')
+  assert.equal(registrationLabel({ categoryType: 'PREMADE_TEAMS' }), 'Đội / đôi cố định')
+  assert.equal(registrationLabel({ categoryType: 'SINGLES', minTeamSize: 5 }), 'Đấu đơn (cá nhân)')
+  assert.equal(registrationLabel({ categoryType: 'RANDOM_DOUBLES' }), 'Đôi bốc thăm')
+  assert.equal(registrationLabel({}), '')
 })
