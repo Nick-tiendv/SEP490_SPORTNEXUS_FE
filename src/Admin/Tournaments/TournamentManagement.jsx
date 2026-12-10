@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Trophy, UserRoundPlus, Clock3, BadgeCheck, Users, Download, ListFilter, Search, RefreshCw } from 'lucide-react'
 import TournamentTable from './TournamentTable.jsx'
 import TournamentDetails from './TournamentDetails.jsx'
-import { TournamentActionDialog } from './TournamentDialogs.jsx'
+import { TournamentActionDialog, TournamentDemoFillDialog } from './TournamentDialogs.jsx'
 import { useDebounced, usePagedList } from '../components/listHooks.js'
 import { tournamentStats, statusLabels, statusFilterOptions, approvalLabels, number, money, exportTournaments } from './tournamentData.js'
 import { getTournamentStatistics, listAdminTournaments } from '../../api/admin/tournamentApi.js'
@@ -73,5 +73,6 @@ export default function TournamentManagement() {
     </section>
     <div className={`tournaments-content-grid ${detail ? 'with-details' : ''}`}><TournamentTable tournaments={tournaments} total={list.total} totalPages={list.totalPages} loading={list.loading} detailId={detailId} onDetail={setDetailId} page={page} pageSize={pageSize} onPage={setPage} onPageSize={value => { setPageSize(value); setPage(1) }} />{detail && <TournamentDetails key={`${detail.id}#${reload}`} tournament={detail} onClose={() => setDetailId(null)} onAction={onAction} />}</div>
     {['cancel', 'lock', 'unlock', 'approve', 'reject'].includes(dialog?.type) && <TournamentActionDialog type={dialog.type} context={dialog.context} onClose={() => setDialog(null)} onDone={done} />}
+    {dialog?.type === 'demoFill' && <TournamentDemoFillDialog context={dialog.context} onClose={() => setDialog(null)} onDone={done} />}
   </div>
 }

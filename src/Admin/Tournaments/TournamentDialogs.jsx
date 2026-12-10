@@ -1,15 +1,16 @@
 import { useState } from 'react'
 import { DemoDialog } from '../Users/UserDialogs.jsx'
-import { approveTournament, cancelTournament, lockTournament, rejectTournament, unlockTournament } from '../../api/admin/tournamentApi.js'
+import { approveTournament, cancelTournament, demoFillTournament, lockTournament, rejectTournament, unlockTournament } from '../../api/admin/tournamentApi.js'
+import { money } from './tournamentData.js'
 
 const noop = () => {}
-// Chạy một thao tác API trong hộp thoại: quản lý trạng thái đang gửi và lỗi.
+// Chạy một thao tác API trong hộp thoại: quản lý trạng thái đang gửi và lỗi. message có thể là hàm nhận kết quả API.
 function useSubmit(onDone) {
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
   const run = async (task, message) => {
     setSubmitting(true); setError('')
-    try { await task(); onDone(message) } catch (err) {
+    try { const result = await task(); onDone(typeof message === 'function' ? message(result) : message) } catch (err) {
       // 409: trạng thái giải vừa thay đổi (vd Ban tổ chức rút form / quá hạn duyệt) → đóng hộp, báo message BE và tải lại.
       if (err.status === 409) return onDone(err.message)
       setError(err.message); setSubmitting(false)
@@ -57,5 +58,28 @@ export function TournamentActionDialog({ type, context, onClose, onDone }) {
     </div>}
     {error && <p className="users-form-error" role="alert">{error}</p>}
     <footer><button className="users-button" onClick={onClose} disabled={submitting}>Giữ nguyên</button><button className={`users-button ${action.danger ? 'users-danger' : 'primary'}`} onClick={confirm} disabled={submitting}>{submitting ? 'Đang xử lý…' : action.button}</button></footer>
+  </DemoDialog>
+}
+
+// Demo: lấp suất trống của giải (POST /api/v1/admin/tournaments/{id}/demo-fill). Người chơi / đội đăng ký qua luồng thật nên bị trừ lệ phí.
+export function TournamentDemoFillDialog({ context, onClose, onDone }) {
+  const [count, setCount] = useState('')
+  const [createTeams, setCreateTeams] = useState(true)
+  const { submitting, error, setError, run } = useSubmit(onDone)
+  const { tournament, targetId, entryFee } = context
+  const confirm = () => {
+    const value = count.trim() ? Number(count) : undefined
+    if (value !== undefined && (!Number.isInteger(value) || value < 1)) return setError('Số lượng phải là số nguyên từ 1 trở lên, hoặc để trống để lấp đủ.')
+    run(() => demoFillTournament(targetId, { count: value, createTeams }), result => result?.message || `Đã lấp người cho giải ${tournament.name}.`)
+  }
+  return <DemoDialog title="Lấp người demo" onClose={submitting ? noop : onClose}>
+    <p><strong>{tournament.name}</strong></p>
+    <p className="tournaments-dialog-explanation">Kéo người chơi (giải đội: kéo đội) vào các suất còn trống. Mỗi lượt đi qua đúng luồng đăng ký thật: {entryFee > 0 ? `trừ lệ phí ${money(entryFee)} vào ví người đăng ký (giải đội: ví đội trưởng)` : 'giải miễn phí'}, kiểm tra Elo và hạn đăng ký; ai không đủ điều kiện hoặc không đủ tiền thì bỏ qua.</p>
+    <div className="users-form">
+      <label>Số lượng cần thêm<input type="number" min={1} value={count} onChange={event => setCount(event.target.value)} placeholder="Để trống = lấp đủ suất còn trống" /></label>
+      <label style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', gap: 8 }}><input type="checkbox" checked={createTeams} onChange={event => setCreateTeams(event.target.checked)} />Thiếu thì tự tạo tài khoản người chơi (ví nạp sẵn 2.000.000 Điểm, mật khẩu Demo@123) và lập đội mới</label>
+    </div>
+    {error && <p className="users-form-error" role="alert">{error}</p>}
+    <footer><button className="users-button" onClick={onClose} disabled={submitting}>Đóng</button><button className="users-button primary" onClick={confirm} disabled={submitting}>{submitting ? 'Đang lấp người…' : 'Lấp người'}</button></footer>
   </DemoDialog>
 }
