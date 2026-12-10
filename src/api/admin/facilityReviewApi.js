@@ -24,6 +24,10 @@ export function toFacilityReview(raw) {
     hidden: typeof hiddenFlag === 'boolean' ? hiddenFlag : /hidden/i.test(status),
     hiddenReason: pick(raw, 'hiddenReason', 'hideReason') || '',
     createdAt: pick(raw, 'createdAt') || '',
+    // Lượt chơi được đánh giá (null với đánh giá cũ): sân con, giờ chơi, tên giải
+    courtName: pick(raw, 'courtName') || '',
+    playedAt: pick(raw, 'playedAt') || '',
+    tournamentName: pick(raw, 'tournamentName') || '',
     // Chỉ có ở GET /admin/facility-reviews/{id} (AdminFacilityReviewResponse)
     userEmail: pick(raw, 'userEmail') || '',
     ownerName: pick(raw, 'facilityOwnerName') || '',

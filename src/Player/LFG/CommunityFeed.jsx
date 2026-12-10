@@ -31,6 +31,7 @@ import LfgReasonPicker from './LfgReasonPicker.jsx'
 import { finalReason } from './lfgReason.js'
 import { LFG_POLICY, lfgRefundTier } from './lfgPolicy.js'
 import { parseVnTime } from '../Booking/splitBooking.js'
+import FacilityReviewAction from '../Rating/FacilityReviewAction.jsx'
 
 const TEAM_ONLY_CLAIM_TEXT = 'Kèo đội (Team vs Team): chỉ đội trưởng của một đội mới nhận được kèo này.'
 // Số liệu chính sách chỉ để hiển thị chữ (xem lfgPolicy.js)
@@ -2192,6 +2193,11 @@ function CommunityFeed() {
                                   <span className="material-symbols-outlined text-[18px]">qr_code_2</span>
                                   <span>Mở Vé QR Check-in</span>
                                 </button>
+                              )}
+
+                              {/* Đánh giá sân theo kèo (người nhận suất): gửi lfgCardId; chủ kèo đánh giá ở đơn đặt sân của kèo */}
+                              {!isPending && card.isStarted && (
+                                <FacilityReviewAction target={{ lfgCardId: card.id }} subject={card.facilityName || card.courtName} />
                               )}
                             </>
                           )}

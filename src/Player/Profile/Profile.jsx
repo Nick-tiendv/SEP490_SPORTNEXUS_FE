@@ -24,6 +24,8 @@ import { getMyRatings, getMyAssessments } from '../../api/player/ratingApi.js'
 import { initialsOf } from '../../hooks/useCurrentUser.js'
 import { getMyBookings } from '../../api/player/bookingApi.js'
 import SplitBookings from '../Booking/SplitBookings.jsx'
+import FacilityReviewAction from '../Rating/FacilityReviewAction.jsx'
+import { canEditReview, reviewPlayLine, REVIEW_DELETE_CONFIRM, REVIEW_EDIT_ONCE_NOTE } from '../../utils/facilityReview.js'
 import { enrichPlayerBookings } from '../../api/player/bookingApi.js'
 import { uploadImage } from '../../api/player/uploadApi.js'
 import { canEscalateComplaint } from '../../CourtOwner/Tournament/tournamentRules.js'
@@ -593,7 +595,7 @@ export default function Profile() {
 
   // Xóa đánh giá cơ sở: DELETE /api/v1/facility-reviews/{reviewId}
   const handleDeleteFacilityReview = async (reviewId) => {
-    if (!(await confirmDialog('Bạn có chắc chắn muốn xóa đánh giá cơ sở này không?'))) return
+    if (!(await confirmDialog(REVIEW_DELETE_CONFIRM, { title: 'Xóa đánh giá', confirmLabel: 'Xóa đánh giá' }))) return
     try {
       await deleteFacilityReview(reviewId)
       triggerToast('Đã xóa đánh giá cơ sở.')
@@ -2623,8 +2625,11 @@ export default function Profile() {
                   myFacilityReviews.map((rev, idx) => {
                     const rId = rev.id || rev.reviewId || idx
                     const facilityTitle = rev.facilityName || rev.facility?.name || 'Cơ sở SportNexus'
-                    const ratingScore = rev.rating || rev.stars || 5
-                    const commentText = rev.comment || rev.content || 'Đã đánh giá chất lượng sân tốt.'
+                    // Không tự điền số sao / nhận xét giả khi BE không trả
+                    const ratingScore = Number(rev.rating ?? rev.stars) || 0
+                    const commentText = rev.comment || rev.content || ''
+                    // FacilityReviewResponse: phản hồi của chủ sân là ownerReply
+                    const ownerReplyText = rev.ownerReply || rev.response || ''
                     const reviewDate = rev.createdAt ? new Date(rev.createdAt).toLocaleDateString('vi-VN') : 'Gần đây'
 
                     return (
@@ -2669,6 +2674,10 @@ export default function Profile() {
                               <div style={{ fontSize: '14px', fontWeight: 700, color: '#1F2937' }}>
                                 {facilityTitle}
                               </div>
+                              {/* Lượt chơi được đánh giá: "Sân 2 · 19:00 05/12" / tên giải; đánh giá cũ không có thì bỏ trống */}
+                              {reviewPlayLine(rev) && (
+                                <div style={{ fontSize: '11.5px', color: '#475569', fontWeight: 600 }}>{reviewPlayLine(rev)}</div>
+                              )}
                               <div style={{ fontSize: '11px', color: '#6B7280' }}>
                                 Ngày đánh giá: {reviewDate}
                               </div>
@@ -2684,18 +2693,18 @@ export default function Profile() {
                               ))}
                             </div>
                             <span style={{ fontSize: '12px', fontWeight: 700, color: '#1F2937' }}>
-                              {ratingScore}/5
+                              {ratingScore || '—'}/5
                             </span>
                           </div>
                         </div>
 
                         <div style={{ fontSize: '13px', color: '#374151', padding: '8px 12px', background: '#F9FAFB', borderRadius: '10px', marginBottom: '10px' }}>
-                          “{commentText}”
+                          {commentText ? `“${commentText}”` : <em style={{ color: '#9CA3AF' }}>Không có nhận xét.</em>}
                         </div>
 
-                        {rev.response && (
+                        {ownerReplyText && (
                           <div style={{ fontSize: '12px', color: '#15803D', background: '#F0FDF4', padding: '8px 12px', borderRadius: '8px', marginBottom: '10px', borderLeft: '3px solid #15803D' }}>
-                            <strong>Phản hồi từ chủ sân:</strong> {rev.response}
+                            <strong>Phản hồi từ chủ sân:</strong> {ownerReplyText}
                           </div>
                         )}
 
@@ -2723,11 +2732,13 @@ export default function Profile() {
                             Xem chi tiết
                           </button>
 
+                          {/* Sửa được 1 lần trong 48 giờ: editableUntil = null khi đã sửa */}
+                          {canEditReview(rev) ? (
                           <button
                             type="button"
                             onClick={() => {
                               setEditingFacilityReview(rev)
-                              setEditFacilityRating(ratingScore)
+                              setEditFacilityRating(ratingScore || 5)
                               setEditFacilityComment(commentText)
                             }}
                             style={{
@@ -2749,6 +2760,9 @@ export default function Profile() {
                             </span>
                             Chỉnh sửa
                           </button>
+                          ) : (
+                            <span style={{ alignSelf: 'center', fontSize: '11px', color: '#94A3B8' }}>Đã hết lượt sửa</span>
+                          )}
 
                           <button
                             type="button"
@@ -2808,8 +2822,11 @@ export default function Profile() {
                 </div>
                 <div style={{ fontSize: '12.5px', color: '#374151', display: 'flex', flexDirection: 'column', gap: '6px' }}>
                   <div><strong>Mã đánh giá:</strong> #{selectedFacilityReviewDetail.id || selectedFacilityReviewDetail.reviewId}</div>
-                  <div><strong>Điểm sao:</strong> {selectedFacilityReviewDetail.rating || 5}/5 ⭐</div>
-                  <div><strong>Nội dung:</strong> “{selectedFacilityReviewDetail.comment || selectedFacilityReviewDetail.content}”</div>
+                  <div><strong>Điểm sao:</strong> {selectedFacilityReviewDetail.rating || '—'}/5 ⭐</div>
+                  <div><strong>Nội dung:</strong> {selectedFacilityReviewDetail.comment || selectedFacilityReviewDetail.content ? `“${selectedFacilityReviewDetail.comment || selectedFacilityReviewDetail.content}”` : 'Không có nhận xét.'}</div>
+                  {(selectedFacilityReviewDetail.ownerReply || selectedFacilityReviewDetail.response) && (
+                    <div><strong>Phản hồi từ chủ sân:</strong> {selectedFacilityReviewDetail.ownerReply || selectedFacilityReviewDetail.response}</div>
+                  )}
                   {selectedFacilityReviewDetail.tags && (
                     <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '4px' }}>
                       {(Array.isArray(selectedFacilityReviewDetail.tags) ? selectedFacilityReviewDetail.tags : [selectedFacilityReviewDetail.tags]).map((t, idx) => (
@@ -2837,6 +2854,7 @@ export default function Profile() {
                 <h4 style={{ margin: '0 0 10px', fontSize: '14px', fontWeight: 800, color: '#1D4ED8' }}>
                   Chỉnh sửa đánh giá cơ sở #{editingFacilityReview.id || editingFacilityReview.reviewId}
                 </h4>
+                <p style={{ margin: '0 0 10px', fontSize: '12px', fontWeight: 600, color: '#B45309' }}>{REVIEW_EDIT_ONCE_NOTE}</p>
 
                 <div style={{ marginBottom: '10px' }}>
                   <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#374151', marginBottom: '4px' }}>
@@ -3082,6 +3100,12 @@ export default function Profile() {
                       >
                         Vé QR →
                       </button>
+                      {/* Đánh giá sân theo đơn: chỉ đơn đã check-in mới có thể đánh giá (BE yêu cầu thêm check-out) */}
+                      {['CHECKED_IN', 'COMPLETED'].includes(String(b.bookingStatus || b.status || '').toUpperCase()) && (b.bookingId || b.id) && (
+                        <div style={{ marginTop: '6px' }}>
+                          <FacilityReviewAction target={{ bookingId: b.bookingId || b.id }} subject={b.facilityName || b.courtName} onChanged={loadMyFacilityReviews} />
+                        </div>
+                      )}
                     </div>
                   </div>
                 ))

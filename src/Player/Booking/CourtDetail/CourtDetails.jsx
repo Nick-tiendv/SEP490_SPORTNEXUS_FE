@@ -15,6 +15,7 @@ import { useRepeatBooking } from '../Recurring/useRepeatBooking.js'
 import RepeatBookingPanel from '../Recurring/RepeatBookingPanel.jsx'
 import { MAX_SLOTS_PER_BOOKING, tooManySlotsText } from '../slotLimit.js'
 import { useCurrentUser } from '../../../hooks/useCurrentUser.js'
+import { reviewPlayLine } from '../../../utils/facilityReview.js'
 
 // Chu kỳ tải lại lưới ca ngầm để thấy ca vừa bị người khác đặt
 const SLOT_REFRESH_MS = 20000
@@ -1085,9 +1086,13 @@ function CourtDetails() {
                         <div className="w-7 h-7 rounded-full bg-emerald-800 text-white flex items-center justify-center font-bold text-xs">
                           {(rev.userFullName || rev.authorName || 'P')[0]?.toUpperCase()}
                         </div>
-                        <span className="text-sm font-bold text-on-surface">
-                          {rev.userFullName || rev.authorName || 'Người chơi SportNexus'}
-                        </span>
+                        <div className="flex flex-col">
+                          <span className="text-sm font-bold text-on-surface">
+                            {rev.userFullName || rev.authorName || 'Người chơi SportNexus'}
+                          </span>
+                          {/* Lượt chơi: "Sân 2 · 19:00 05/12" hoặc tên giải (đánh giá cũ không có thì ẩn) */}
+                          {reviewPlayLine(rev) && <span className="text-xs text-on-surface-variant">{reviewPlayLine(rev)}</span>}
+                        </div>
                       </div>
                       <div className="flex items-center gap-1">
                         {Array.from({ length: 5 }).map((_, i) => (
