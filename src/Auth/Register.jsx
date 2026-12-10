@@ -5,7 +5,6 @@ import './auth-pages.css'
 import { toast } from 'sonner'
 import { checkPhone, registerUser, sendOtp } from '../api/auth/authApi.js'
 import SocialLoginButtons from './SocialLoginButtons.jsx'
-import { clearPhoneVerification, confirmPhoneCode, isFirebasePhoneEnabled, sendPhoneCode } from './firebasePhone.js'
 
 // Vai trò đăng ký công khai: chỉ Player / Owner (Admin không đăng ký qua form này)
 const ROLE_OPTIONS = [
@@ -38,8 +37,8 @@ function validateField(name, v) {
       if (!PHONE_RE.test(v.phone.trim())) return 'Số điện thoại không đúng định dạng Việt Nam (10 chữ số, ví dụ: 0912345678).'
       return ''
     case 'otp':
-      if (!v.otpSent) return 'Vui lòng bấm "Gửi mã OTP" để xác thực số điện thoại.'
-      if (!v.otpCode) return 'Vui lòng nhập mã OTP đã gửi tới số điện thoại.'
+      if (!v.otpSent) return 'Vui lòng bấm "Gửi mã qua email" để xác thực số điện thoại.'
+      if (!v.otpCode) return 'Vui lòng nhập mã OTP đã gửi tới email của bạn.'
       if (!/^\d{6}$/.test(v.otpCode)) return 'Mã OTP gồm 6 chữ số.'
       return ''
     case 'email': {
@@ -69,8 +68,8 @@ function Register() {
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
   const [phone, setPhone] = useState('')
-  // Xác thực SĐT bắt buộc. Firebase (khi có cấu hình): SMS thật, gửi firebaseIdToken khi đăng ký.
-  // Luồng cũ: send-otp (REGISTER) rồi gửi kèm otpCode; không gọi verify-otp trước vì BE sẽ đánh dấu mã đã dùng.
+  // Xác thực SĐT bắt buộc: send-otp (REGISTER + email) → BE gửi mã về email → đăng ký kèm otpCode và đúng email đó.
+  // Không gọi verify-otp trước vì BE sẽ đánh dấu mã đã dùng.
   const [otpCode, setOtpCode] = useState('')
   const [otpSent, setOtpSent] = useState(false)
   const [otpBusy, setOtpBusy] = useState(false)
@@ -124,13 +123,7 @@ function Register() {
     submitting.current = true
     setLoading(true)
     try {
-      // Firebase: kiểm tra mã SMS trên Firebase rồi gửi ID token cho BE thay vì otpCode.
-      if (isFirebasePhoneEnabled) {
-        payload.firebaseIdToken = await confirmPhoneCode(payload.phone, payload.otpCode)
-        delete payload.otpCode
-      }
       await registerUser(payload)
-      clearPhoneVerification()
       try {
         localStorage.setItem('sportnexus_user_role', role)
         localStorage.setItem('sportnexus_registered_role', role)
@@ -172,25 +165,30 @@ function Register() {
     if (otpSent) { setOtpSent(false); setOtpCode('') }
   }
 
+  // Đổi email thì mã đã gửi (gắn với email cũ) không còn dùng được
+  const handleEmailChange = (event) => {
+    setEmail(event.target.value.replace(/\s/g, ''))
+    if (otpSent) { setOtpSent(false); setOtpCode('') }
+  }
+
   const handleSendOtp = async () => {
     if (fieldErrors.phone) { touch('phone'); return }
+    if (fieldErrors.email) { touch('email'); return }
     setOtpBusy(true)
     try {
-      // GET /api/auth/check-phone: SĐT đã có tài khoản → báo ngay, không gửi SMS
+      // GET /api/auth/check-phone: SĐT đã có tài khoản → báo ngay, không gửi mã
       if (await checkPhone(phone.trim())) {
         setPhoneTaken(true)
         touch('phone')
         return
       }
-      let devOtp = null
-      // Có cấu hình Firebase → gửi SMS thật qua Firebase (giống app). Chưa có → luồng send-otp cũ của BE.
-      if (isFirebasePhoneEnabled) await sendPhoneCode(phone.trim())
-      else devOtp = (await sendOtp(phone.trim(), 'REGISTER'))?.devOtp
+      const data = await sendOtp(phone.trim(), 'REGISTER', email.trim().toLowerCase())
       setOtpSent(true)
       setOtpCode('')
       setOtpCooldown(OTP_COOLDOWN_SECONDS)
       setTouched((prev) => ({ ...prev, otp: false }))
-      toast.success(devOtp ? `Đã gửi mã OTP (môi trường thử nghiệm: ${devOtp}).` : 'Đã gửi mã OTP tới số điện thoại.')
+      const sentTo = data?.email || email.trim().toLowerCase()
+      toast.success(data?.devOtp ? `Đã gửi mã OTP tới ${sentTo} (môi trường thử nghiệm: ${data.devOtp}).` : `Đã gửi mã OTP tới email ${sentTo}. Vui lòng kiểm tra hộp thư (kể cả mục Spam).`)
     } catch (error) {
       toast.error(error?.message || 'Không gửi được mã OTP.')
     } finally {
@@ -367,8 +365,8 @@ function Register() {
                   </div>
                   {errors.phone && <p id="phone-error" role="alert" className="mt-1 text-sm text-red-600">{errors.phone}</p>}
                   <div className="snx-row" style={{ marginTop: 8 }}>
-                    <button type="button" className="snx-btn snx-btn--secondary snx-btn--sm" disabled={otpBusy || otpCooldown > 0 || !!fieldErrors.phone} onClick={handleSendOtp}>
-                      {otpBusy ? 'Đang gửi...' : otpCooldown > 0 ? `Gửi lại sau ${otpCooldown}s` : otpSent ? 'Gửi lại mã OTP' : 'Gửi mã OTP'}
+                    <button type="button" className="snx-btn snx-btn--secondary snx-btn--sm" disabled={otpBusy || otpCooldown > 0 || !!fieldErrors.phone || !!fieldErrors.email} title={fieldErrors.email ? 'Nhập email hợp lệ để nhận mã' : undefined} onClick={handleSendOtp}>
+                      {otpBusy ? 'Đang gửi...' : otpCooldown > 0 ? `Gửi lại sau ${otpCooldown}s` : otpSent ? 'Gửi lại mã qua email' : 'Gửi mã qua email'}
                     </button>
                     {otpSent && (
                         <input className="snx-input" style={{ flex: '1 1 110px', minHeight: 32, height: 32 }} inputMode="numeric" maxLength={6} placeholder="Mã OTP (6 số)" aria-label="Mã OTP" value={otpCode} aria-invalid={!!errors.otp} onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ''))} onBlur={() => touch('otp')} />
@@ -393,7 +391,7 @@ function Register() {
                       id="email"
                       name="email"
                       value={email}
-                      onChange={(event) => setEmail(event.target.value.replace(/\s/g, ''))}
+                      onChange={handleEmailChange}
                       onBlur={() => touch('email')}
                       autoComplete="email"
                       maxLength={254}
