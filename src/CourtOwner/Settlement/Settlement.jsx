@@ -14,6 +14,7 @@ import {
 import { Link } from 'react-router-dom'
 import { useOwnerContext } from '../Layout/ownerContext.js'
 import { csvDateTime } from '../../utils/vnTime.js'
+import { VIETQR_BANKS, findVietqrBank } from '../../utils/vietqrBanks.js'
 
 const VN_TIME_ZONE = 'Asia/Ho_Chi_Minh'
 const daysAgoVN = (days) => new Intl.DateTimeFormat('en-CA', { timeZone: VN_TIME_ZONE }).format(new Date(Date.now() - days * 86400000))
@@ -24,7 +25,6 @@ const parseAmount = (text) => Number(String(text).replace(/\D/g, '')) || 0
 
 const PERIOD_OPTIONS = [7, 30, 90]
 const PAGE_SIZE = 10
-const COMMON_BANKS = ['Vietcombank', 'VietinBank', 'BIDV', 'Agribank', 'Techcombank', 'MB Bank', 'ACB', 'VPBank', 'TPBank', 'Sacombank', 'VIB', 'HDBank', 'SHB', 'OCB', 'MSB', 'SeABank']
 
 const TXN_TABS = [
   { key: '', label: 'Tất cả' },
@@ -38,6 +38,8 @@ const TXN_TYPE_LABEL = Object.fromEntries(TXN_TABS.filter((tab) => tab.key).map(
 
 const WITHDRAWAL_STATUS = {
   PENDING: { label: 'Chờ duyệt', bg: '#FEF3C7', color: '#B45309' },
+  // Admin đã gửi lệnh chi qua PayOS, đang chờ kết quả: không hủy được
+  PROCESSING: { label: 'Đang chuyển tiền', bg: '#DBEAFE', color: '#1D4ED8' },
   COMPLETED: { label: 'Đã chuyển', bg: '#DCFCE7', color: '#15803D' },
   REJECTED: { label: 'Bị từ chối', bg: '#FEE2E2', color: '#B91C1C' },
   CANCELLED: { label: 'Đã hủy', bg: '#F1F5F9', color: '#475569' },
@@ -79,7 +81,7 @@ export default function Settlement() {
   const [showWithdrawModal, setShowWithdrawModal] = useState(false)
   const [withdrawAmount, setWithdrawAmount] = useState('')
   const [showBankModal, setShowBankModal] = useState(false)
-  const [bankForm, setBankForm] = useState({ bankName: '', bankAccountNumber: '', bankAccountHolder: '' })
+  const [bankForm, setBankForm] = useState({ bankBin: '', bankAccountNumber: '', bankAccountHolder: '' })
   const [busy, setBusy] = useState(false)
   const [cancellingId, setCancellingId] = useState(null)
 
@@ -94,7 +96,8 @@ export default function Settlement() {
   const availableBalance = Number(wallet?.availableBalance ?? wallet?.balance ?? 0)
   const bankAccount = bank.data?.bankAccountNumber ? bank.data : null
   const withdrawalItems = withdrawals.data?.items || []
-  const pendingWithdrawal = withdrawalItems.find((item) => String(item.status).toUpperCase() === 'PENDING')
+  // PROCESSING (đang chuyển qua PayOS) cũng tính là đang có yêu cầu: BE không cho tạo thêm
+  const pendingWithdrawal = withdrawalItems.find((item) => ['PENDING', 'PROCESSING'].includes(String(item.status).toUpperCase()))
   const config = withdrawConfig.data
   const minWithdrawal = Number(config?.minAmount) || 0
   const withdrawFee = Number(config?.fee) || 0
@@ -105,7 +108,8 @@ export default function Settlement() {
 
   const openBankModal = () => {
     setBankForm({
-      bankName: bank.data?.bankName || '',
+      // Tài khoản lưu trước khi có BIN: đoán theo tên ngân hàng, không khớp thì để người dùng chọn lại
+      bankBin: findVietqrBank(bank.data || {})?.bin || '',
       bankAccountNumber: bank.data?.bankAccountNumber || '',
       bankAccountHolder: bank.data?.bankAccountHolder || '',
     })
@@ -125,8 +129,14 @@ export default function Settlement() {
   // PUT /wallet/bank-account
   const handleSaveBank = async (event) => {
     event.preventDefault()
+    const selectedBank = VIETQR_BANKS.find((item) => item.bin === bankForm.bankBin)
+    if (!selectedBank) {
+      showToast('Vui lòng chọn ngân hàng.', 'error')
+      return
+    }
     const payload = {
-      bankName: bankForm.bankName.trim(),
+      bankName: selectedBank.name,
+      bankBin: selectedBank.bin,
       bankAccountNumber: bankForm.bankAccountNumber.replace(/\s/g, ''),
       bankAccountHolder: bankForm.bankAccountHolder.trim().toUpperCase(),
     }
@@ -283,7 +293,7 @@ export default function Settlement() {
           className="snx-btn snx-btn--primary"
         >
           <span className="material-symbols-outlined" style={{ fontSize: '22px' }}>payments</span>
-          <span>{pendingWithdrawal ? 'Đang chờ duyệt rút tiền' : blocked?.blockedCode === 'NO_BANK_ACCOUNT' ? 'Thêm tài khoản để rút tiền' : 'Tạo yêu cầu rút tiền'}</span>
+          <span>{pendingWithdrawal ? 'Đang xử lý yêu cầu rút tiền' : blocked?.blockedCode === 'NO_BANK_ACCOUNT' ? 'Thêm tài khoản để rút tiền' : 'Tạo yêu cầu rút tiền'}</span>
         </button>
       </div>
 
@@ -410,6 +420,11 @@ export default function Settlement() {
               Chưa lưu tài khoản ngân hàng. Cần lưu trước khi rút tiền.
             </div>
           )}
+          {bankAccount && !bankAccount.bankBin && (
+            <div className="snx-alert snx-alert--warning" style={{ marginTop: 10 }}>
+              Tài khoản chưa có mã ngân hàng nên chỉ được chuyển khoản thủ công (chậm hơn). Bấm "Sửa" và chọn lại ngân hàng để nhận tiền tự động.
+            </div>
+          )}
           {bankAccount?.holderMatchesKyc === false && (
             <div className="snx-alert snx-alert--warning" style={{ marginTop: 10 }}>
               Tên chủ tài khoản khác tên đã xác minh danh tính, Quản trị viên có thể từ chối chuyển tiền.
@@ -449,6 +464,7 @@ export default function Settlement() {
                         Xử lý lúc {formatDateTimeVN(item.processedAt)}{item.bankTransactionRef ? ` • Mã GD: ${item.bankTransactionRef}` : ''}
                       </div>
                     )}
+                    {String(item.status).toUpperCase() === 'PROCESSING' && <div style={{ fontSize: '12px', color: '#1D4ED8', fontWeight: 700 }}>Đang chuyển tiền tự động, kết quả cập nhật sau vài phút.</div>}
                     {item.rejectReason && <div style={{ fontSize: '12px', color: '#B91C1C', fontWeight: 700 }}>Lý do từ chối: {item.rejectReason}</div>}
                     {String(item.status).toUpperCase() === 'PENDING' && (
                       <button
@@ -574,10 +590,10 @@ export default function Settlement() {
               </button>
             </div>
             <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#0F172A', marginBottom: '6px' }}>Ngân hàng</label>
-            <input list="sportnexus-banks" required maxLength={100} placeholder="VD: Vietcombank" value={bankForm.bankName} onChange={(event) => setBankForm((f) => ({ ...f, bankName: event.target.value }))} style={{ ...inputStyle, marginBottom: '14px' }} />
-            <datalist id="sportnexus-banks">
-              {COMMON_BANKS.map((name) => <option key={name} value={name} />)}
-            </datalist>
+            <select required value={bankForm.bankBin} onChange={(event) => setBankForm((f) => ({ ...f, bankBin: event.target.value }))} style={{ ...inputStyle, marginBottom: '14px' }}>
+              <option value="">-- Chọn ngân hàng --</option>
+              {VIETQR_BANKS.map((item) => <option key={item.bin} value={item.bin}>{item.name}</option>)}
+            </select>
             <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#0F172A', marginBottom: '6px' }}>Số tài khoản (6–20 chữ số)</label>
             <input required inputMode="numeric" placeholder="VD: 0071000987654" value={bankForm.bankAccountNumber} onChange={(event) => setBankForm((f) => ({ ...f, bankAccountNumber: event.target.value.replace(/[^\d]/g, '') }))} style={{ ...inputStyle, marginBottom: '14px', fontFamily: 'monospace' }} />
             <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#0F172A', marginBottom: '6px' }}>Tên chủ tài khoản</label>

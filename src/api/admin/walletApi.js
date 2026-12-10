@@ -117,6 +117,10 @@ export function toWithdrawal(raw) {
     bankName: pick(raw, 'bankName', 'bank.name', 'bankCode') || '',
     bankAccountNumber: pick(raw, 'bankAccountNumber', 'accountNumber', 'bankAccountNo', 'bank.accountNumber') || '',
     bankAccountName: pick(raw, 'bankAccountName', 'accountHolderName', 'bankAccountHolder', 'bank.accountName') || '',
+    // Mã BIN (VietQR): không có thì chỉ chuyển tay được, không chuyển tự động qua PayOS
+    bankBin: pick(raw, 'bankBin') || '',
+    // Id lệnh chi PayOS (chỉ có khi chuyển tự động)
+    payoutId: pick(raw, 'payoutId') || '',
     bankTransactionRef: pick(raw, 'bankTransactionRef', 'transactionRef') || '',
     rejectReason: pick(raw, 'rejectReason', 'rejectedReason', 'reason') || '',
     createdAt: pick(raw, 'createdAt', 'requestedAt') || '',
@@ -130,6 +134,14 @@ export async function listWithdrawals(params) {
 }
 // bankTransactionRef bắt buộc (≤ 100 ký tự), không được trùng mã của yêu cầu đã chuyển khác.
 export const completeWithdrawal = async (id, bankTransactionRef) => unwrap((await apiClient.patch(`/api/v1/admin/withdrawals/${path(id)}/complete`, { bankTransactionRef })).data)
+// POST /api/v1/admin/withdrawals/{id}/payout — chi hộ qua PayOS (số tiền = amount - fee).
+// 200 = đã có kết quả (thành công hoặc thất bại, đọc status), 202 = đang chờ PayOS (PROCESSING, job hỏi lại mỗi 2 phút).
+// 502 = PayOS từ chối, 503 = chưa cấu hình chi hộ: yêu cầu vẫn PENDING, chuyển tay được. Trả { status, message }.
+export async function payoutWithdrawal(id) {
+  const body = (await apiClient.post(`/api/v1/admin/withdrawals/${path(id)}/payout`)).data
+  const data = unwrap(body)
+  return { status: String(data?.status || '').toUpperCase(), message: body?.message || '' }
+}
 export const rejectWithdrawal = async (id, reason) => unwrap((await apiClient.patch(`/api/v1/admin/withdrawals/${path(id)}/reject`, { reason: reason || null })).data)
 
 // ---------- Đối soát ví (chỉ đọc): GET /api/v1/admin/wallets/reconciliation?userId&includeAll ----------
