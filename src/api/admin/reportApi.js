@@ -1,5 +1,5 @@
 import apiClient from '../apiClient.js'
-import { fetchAllPages, pick, toList, unwrap } from './dashboardApi.js'
+import { pick, toList, unwrap } from './dashboardApi.js'
 
 const toIsoDate = value => {
   if (!value) return ''
@@ -38,12 +38,28 @@ export function toReport(raw) {
     description: pick(raw, 'description', 'content', 'detail') || '',
     evidence: asArray(pick(raw, 'evidenceImageUrls', 'evidenceUrls', 'images')).filter(url => typeof url === 'string'),
     requestedRefund: pick(raw, 'requestedRefundPercentage'),
+    // Đơn vãng lai trả tại quầy: BE không cho REFUND qua ví (400).
+    isWalkInBooking: Boolean(pick(raw, 'isWalkInBooking')),
+    // Hạn chủ sân phản hồi (createdAt + 48h), chỉ có với BOOKING / FACILITY.
+    ownerResponseDeadline: toTime(pick(raw, 'ownerResponseDeadline')),
+    isOwnerResponseOverdue: Boolean(pick(raw, 'isOwnerResponseOverdue')),
+    refundedAmount: Number(pick(raw, 'refundedAmount')) || 0,
     pendingFairPlayDelta,
     hasOwnerResponded: Boolean(pick(raw, 'hasOwnerResponded') ?? ownerResponse),
     ownerResponse: ownerResponse || '',
     status: String(pick(raw, 'status', 'reportStatus') ?? 'PENDING').replace(/([a-z])([A-Z])/g, '$1_$2').toUpperCase(),
     decision: pick(raw, 'decision', 'adminDecision') || '',
     notes: pick(raw, 'adminNote', 'adminNotes', 'resolutionNote') || '',
+    // Khiếu nại kết quả trận (targetType MATCH): targetObjectId = matchId; biên bản trọng tài → quyết định BTC → chuyển Admin
+    targetObjectId: String(pick(raw, 'targetObjectId') ?? ''),
+    refereeNote: pick(raw, 'refereeNote') || '',
+    refereeAt: toTime(pick(raw, 'refereeSubmittedAt')),
+    organizerNote: pick(raw, 'organizerDecisionNote') || '',
+    organizerAt: toTime(pick(raw, 'organizerDecidedAt')),
+    escalated: Boolean(pick(raw, 'isEscalatedToAdmin')),
+    escalatedReason: pick(raw, 'escalatedReason') || '',
+    escalatedAt: toTime(pick(raw, 'escalatedAt')),
+    escalationClosed: Boolean(pick(raw, 'escalationClosedAt')),
     date: toIsoDate(pick(raw, 'createdAt', 'createdDate', 'reportedAt')),
     resolvedAt: toTime(pick(raw, 'resolvedAt', 'updatedAt')),
     history: asArray(pick(raw, 'history', 'histories', 'timeline', 'logs')).map(entry => ({
@@ -58,11 +74,9 @@ export async function listAdminReports(params) {
   const { items, total, totalPages } = toList(unwrap((await apiClient.get('/api/v1/reports/admin', { params: clean(params) })).data))
   return { items: items.map(toReport), total, totalPages }
 }
-// Ticket cảnh báo bạo lực mạng (review bombing) đang chờ: BE chưa có bộ lọc riêng nên lấy mọi báo cáo PENDING
-// rồi giữ những phiếu có pendingFairPlayDelta (điểm Fair Play đang treo). Tối đa 5 trang × 100.
+// Ticket cảnh báo bạo lực mạng (review bombing) đang chờ: bộ lọc FairPlayHold=true (phiếu có điểm Fair Play đang treo).
 export async function listFairPlayAlertReports() {
-  const items = await fetchAllPages((page, size) => listAdminReports({ Status: 'PENDING', PageIndex: page, PageSize: size }), 5)
-  return items.filter(report => report.pendingFairPlayDelta != null)
+  return (await listAdminReports({ FairPlayHold: true, Status: 'PENDING', PageSize: 100 })).items
 }
 export async function countAdminReports(params) {
   return (await listAdminReports({ ...params, PageIndex: 1, PageSize: 1 })).total
@@ -76,7 +90,8 @@ export async function getReportStatistics(params) {
   const num = (...keys) => { const value = Number(pick(data, ...keys)); return Number.isFinite(value) ? value : undefined }
   return {
     total: num('totalReports', 'total', 'totalCount'),
-    pending: num('pendingReports', 'pending', 'pendingCount', 'openReports'),
+    // openReports = PENDING + OWNER_RESPONDED: cùng số với badge menu
+    pending: num('openReports', 'pendingReports', 'pending', 'pendingCount'),
     // BE tách đã giải quyết thành có hoàn tiền / không hoàn tiền.
     resolved: sumDefined(num('resolvedRefundedReports'), num('resolvedNoRefundReports')) ?? num('resolvedReports', 'resolved', 'resolvedCount'),
     rejected: num('rejectedReports', 'rejected', 'rejectedCount', 'dismissed'),
@@ -91,5 +106,14 @@ export async function resolveAdminReport(reportId, { decision, adminNote, refund
     lockSlotForMaintenance: Boolean(lockSlotForMaintenance),
     deductTargetUserFairPlayPoints: deductTargetUserFairPlayPoints ?? null,
     deleteCommunityPost: Boolean(deleteCommunityPost),
+  })).data)
+}
+// Khiếu nại kết quả trận: Admin sửa tỉ số và đóng trong 1 bước (phán quyết cuối, đóng yêu cầu phân xử).
+// POST /api/v1/match-complaints/{id}/resolve { action: KEEP_SCORE | UPDATE_SCORE, score (như PUT /matches/{id}/score), note }
+export async function resolveMatchComplaint(reportId, { action, score, note }) {
+  return unwrap((await apiClient.post(`/api/v1/match-complaints/${encodeURIComponent(reportId)}/resolve`, {
+    action,
+    score: score || null,
+    note: note || null,
   })).data)
 }

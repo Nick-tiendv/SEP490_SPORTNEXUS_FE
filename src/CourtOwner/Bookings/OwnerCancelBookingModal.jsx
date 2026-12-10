@@ -222,7 +222,7 @@ export default function OwnerCancelBookingModal({ booking, onClose, onSuccess })
               )}
 
               <div style={{ fontSize: 12, fontWeight: 600 }}>
-                Người đặt được hoàn 100% và nhận voucher 10%. Hủy dưới 48h phạt 20% + trừ 10 điểm Fair Play; từ 48h trở lên phạt 10%; đơn vãng lai tại quầy không phạt.
+                Người đặt được hoàn 100% và nhận mã giảm giá đền bù. Hủy dưới 48h phạt 20% + trừ 10 điểm Fair Play; từ 48h trở lên phạt 10%; đơn vãng lai tại quầy không phạt.
               </div>
             </div>
           )}

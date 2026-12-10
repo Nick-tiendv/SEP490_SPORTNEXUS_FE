@@ -6,24 +6,24 @@ import apiClient, { normalizeApiError } from '../apiClient.js'
  * - GET  /api/v1/wallet/transactions/{transactionId}
  */
 
-export const MIN_MAINTENANCE_FEE = 50000 // 50.000 Điểm phí duy trì tài khoản Player
-
 export const WITHDRAW_STATUS = {
   PENDING: 'PENDING',
+  PROCESSING: 'PROCESSING', // Admin đã gửi lệnh chi qua PayOS, không hủy được
   APPROVED: 'APPROVED',
   REJECTED: 'REJECTED',
   CANCELLED: 'CANCELLED',
 }
 
+// bin: mã ngân hàng VietQR, gửi kèm khi lưu tài khoản để Admin chuyển tự động qua PayOS (MoMo không có)
 export const POPULAR_BANKS = [
-  { id: 'vcb', code: 'VCB', name: 'Vietcombank', shortName: 'VCB', logo: '🏦' },
-  { id: 'tcb', code: 'TCB', name: 'Techcombank', shortName: 'TCB', logo: '💳' },
-  { id: 'mb', code: 'MB', name: 'MB Bank (Quân Đội)', shortName: 'MB', logo: '⭐' },
-  { id: 'vtb', code: 'CTG', name: 'VietinBank', shortName: 'VTB', logo: '🏛️' },
-  { id: 'bidv', code: 'BIDV', name: 'BIDV', shortName: 'BIDV', logo: '💎' },
-  { id: 'acb', code: 'ACB', name: 'ACB (Á Châu)', shortName: 'ACB', logo: '🌐' },
-  { id: 'tpb', code: 'TPB', name: 'TPBank (Tiên Phong)', shortName: 'TPB', logo: '✨' },
-  { id: 'vpb', code: 'VPB', name: 'VPBank', shortName: 'VPB', logo: '🍀' },
+  { id: 'vcb', code: 'VCB', bin: '970436', name: 'Vietcombank', shortName: 'VCB', logo: '🏦' },
+  { id: 'tcb', code: 'TCB', bin: '970407', name: 'Techcombank', shortName: 'TCB', logo: '💳' },
+  { id: 'mb', code: 'MB', bin: '970422', name: 'MB Bank (Quân Đội)', shortName: 'MB', logo: '⭐' },
+  { id: 'vtb', code: 'CTG', bin: '970415', name: 'VietinBank', shortName: 'VTB', logo: '🏛️' },
+  { id: 'bidv', code: 'BIDV', bin: '970418', name: 'BIDV', shortName: 'BIDV', logo: '💎' },
+  { id: 'acb', code: 'ACB', bin: '970416', name: 'ACB (Á Châu)', shortName: 'ACB', logo: '🌐' },
+  { id: 'tpb', code: 'TPB', bin: '970423', name: 'TPBank (Tiên Phong)', shortName: 'TPB', logo: '✨' },
+  { id: 'vpb', code: 'VPB', bin: '970432', name: 'VPBank', shortName: 'VPB', logo: '🍀' },
   { id: 'momo', code: 'MOMO', name: 'Ví Điện Tử MoMo', shortName: 'MoMo', logo: '📱' },
 ]
 
@@ -66,7 +66,6 @@ export async function getTransactionById(transactionId) {
 }
 
 export default {
-  MIN_MAINTENANCE_FEE,
   WITHDRAW_STATUS,
   POPULAR_BANKS,
   formatVND,

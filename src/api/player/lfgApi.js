@@ -185,10 +185,9 @@ export async function createLfg(payload) {
       // Số ca liên tiếp từ courtSlotId (cùng sân) cho buổi chơi; BE gộp thành 1 ca dài
       numberOfSlots: Number(payload.numberOfSlots) > 1 ? Number(payload.numberOfSlots) : 1,
       slotsNeeded: typeof payload.slotsNeeded === 'number' ? payload.slotsNeeded : 2,
-      pricePerPerson: payload.pricePerPerson != null && payload.pricePerPerson !== '' ? Number(payload.pricePerPerson) : null,
+      // Không gửi pricePerPerson / requireApproval: BE bỏ qua (giá = tiền sân chia đều, lấy từ response)
       skillLevelTag: toSkillTag(payload.skillLevelTag),
       description: payload.description ? String(payload.description).trim() : null,
-      requireApproval: Boolean(payload.requireApproval),
       sideSize: payload.sideSize ? Number(payload.sideSize) : null,
       friendIds: Array.isArray(payload.friendIds) ? payload.friendIds : null,
       friendPayMode: payload.friendPayMode || null,
@@ -356,7 +355,9 @@ export async function removeLfgParticipant(cardId, userId) {
 /**
  * Bước 5 (Chủ kèo): Hủy kèo ghép LFG (đơn phương, không còn bước bỏ phiếu)
  * POST /api/v1/lfgs/{cardId}/cancel
- * Hoàn 100% cho người tham gia; hủy trước 48h hoàn tiền sân theo chính sách, hủy dưới 48h (isLocked) trừ compensationTotal (50% tiền sân) và -20 Fair Play.
+ * Người tham gia được hoàn 100% và nhận mã giảm giá (% do Admin cấu hình). Tiền sân của chủ kèo hoàn theo bậc thời gian còn lại
+ * (từ 7 ngày 100%, từ 3 ngày 80%, từ 48 giờ 50%, dưới 48 giờ 0%); chủ kèo bị trừ 10 Fair Play.
+ * data: { refundPercent, policyTier, vouchersIssued, hostRefund, fairPlayPenalty, refundedParticipants, totalRefundedToParticipants }
  * @param {string} cardId - UUID kèo ghép
  * @param {Object} [payload]
  * @param {string} [payload.reason] - Lý do hủy kèo
@@ -379,15 +380,17 @@ export async function cancelLfg(cardId, payload = {}) {
 
 /**
  * Câu tóm tắt kết quả hủy kèo từ data của POST /lfgs/{cardId}/cancel
- * ({ refundedParticipants, totalRefundedToParticipants, hostRefund, fairPlayPenalty }).
- * Dưới 48h trước giờ chơi, totalRefundedToParticipants gồm cả tiền bồi thường từ chủ kèo.
+ * ({ refundedParticipants, totalRefundedToParticipants, vouchersIssued, hostRefund, refundPercent, fairPlayPenalty }).
  */
 export function describeLfgCancelResult(result) {
   const points = (value) => `${new Intl.NumberFormat('vi-VN').format(Number(value) || 0)} Điểm`
   const parts = []
   const people = Number(result?.refundedParticipants) || 0
   if (people > 0) parts.push(`Đã hoàn ${points(result.totalRefundedToParticipants)} cho ${people} người tham gia.`)
-  parts.push(`Bạn được hoàn ${points(result?.hostRefund)} tiền sân.`)
+  const vouchers = Array.isArray(result?.vouchersIssued) ? result.vouchersIssued.length : Number(result?.vouchersIssued) || 0
+  if (vouchers > 0) parts.push(`${vouchers} người tham gia nhận mã giảm giá bù đắp.`)
+  const percent = result?.refundPercent != null && Number.isFinite(Number(result.refundPercent)) ? ` (${Number(result.refundPercent)}%)` : ''
+  parts.push(`Bạn được hoàn ${points(result?.hostRefund)} tiền sân${percent}.`)
   const penalty = Math.abs(Number(result?.fairPlayPenalty) || 0)
   if (penalty) parts.push(`Bạn bị trừ ${penalty} điểm Fair Play vì tự hủy kèo.`)
   return parts.join(' ')
@@ -396,7 +399,8 @@ export function describeLfgCancelResult(result) {
 /**
  * Bước 4 (Người tham gia): Rời kèo hoặc rút yêu cầu đang chờ
  * POST /api/v1/lfgs/{cardId}/leave
- * Hoàn 100% tiền cọc. Không rời được trong vòng 2 giờ trước giờ chơi.
+ * Hoàn tiền cọc theo bậc thời gian còn lại (từ 7 ngày 100%, từ 3 ngày 80%, từ 48 giờ 50%, dưới 48 giờ 0% và trừ 10 Fair Play);
+ * phần không được hoàn chuyển cho chủ kèo. Trả kèm message của BE (đã có số tiền và tỉ lệ hoàn) để hiện cho người dùng.
  * @param {string} cardId - UUID kèo ghép
  * @param {Object} [payload]
  * @param {string} [payload.reason] - Lý do rời kèo
@@ -410,7 +414,8 @@ export async function leaveLfg(cardId, payload = {}) {
     }
     const response = await apiClient.post(`${LFGS_ENDPOINT}/${cardId}/leave`, bodyPayload)
     const body = response.data
-    return body?.data || body?.result || body
+    const data = body?.data || body?.result
+    return { ...(data && typeof data === 'object' && !Array.isArray(data) ? data : {}), message: body?.message || '' }
   } catch (error) {
     console.warn(`[lfgApi] Lỗi khi rời kèo LFG ${cardId}:`, error)
     throw normalizeApiError(error)

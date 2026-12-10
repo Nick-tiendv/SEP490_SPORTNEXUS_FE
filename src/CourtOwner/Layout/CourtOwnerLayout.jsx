@@ -4,6 +4,8 @@ import { getMyFacilities, getMyProfile, getMyWallet, logout as logoutApi } from 
 import { useAuth } from '../../context/authContext.js'
 import { AppFooter, AppSidebar, AppTopbar, SidebarNav, UserMenu } from '../../components/layout/AppShell.jsx'
 import NotificationBell from '../../Player/Layout/NotificationBell.jsx'
+import FloatingMascot from '../../components/mascot/FloatingMascot.jsx'
+import { useLiveRefresh } from '../../hooks/useLiveRefresh.js'
 import { FACILITY_STORAGE_KEY } from './ownerContext.js'
 
 const toFacilitySummary = (raw) => {
@@ -14,6 +16,8 @@ const toFacilitySummary = (raw) => {
     address: raw.address || '',
     approvalStatus: String(raw.approvalStatus || '').toUpperCase(),
     isLocked: raw.isLocked === true,
+    // Tạm ngưng do khiếu nại quá hạn phản hồi (BE: isSuspended), khác khóa của Admin (isLocked)
+    isSuspended: raw.isSuspended === true,
     courtCount: courts.length,
     activeCourtCount: courts.filter((court) => String(court.status).toUpperCase() === 'ACTIVE').length,
     sportCount: new Set(courts.map((court) => court.categoryId)).size,
@@ -71,6 +75,12 @@ export default function CourtOwnerLayout() {
 
   const refreshProfile = useCallback(() => getMyProfile().then((data) => { setProfile(data); return data }), [])
   const refreshWallet = useCallback(() => getMyWallet().then((data) => { setWallet(data); return data }), [])
+  // Có giao dịch mới (đặt sân, hoàn tiền…), quay lại tab → cập nhật số dư và điểm Fair Play trên thanh trên cùng
+  // (hủy đơn của khách < 48h bị trừ điểm Fair Play)
+  useLiveRefresh(() => {
+    refreshWallet().catch(() => {})
+    refreshProfile().catch(() => {})
+  })
   // Tải lại danh sách cơ sở (gồm số sân) — gọi sau khi thêm / đổi trạng thái sân.
   const refreshFacilities = useCallback(() => fetchFacilities().then(applyFacilities), [applyFacilities])
 
@@ -92,7 +102,10 @@ export default function CourtOwnerLayout() {
   }, [applyFacilities])
 
   const facility = facilities.find((item) => item.id === facilityId) || null
-  const outletContext = { profile, wallet, facilities, facilityId, facility, selectFacility, refreshProfile, refreshWallet, refreshFacilities, loading, error }
+  // Chủ sân bị Admin khóa (GET /api/auth/me: isActive = false): vẫn đăng nhập, vận hành đơn đã có (quét QR, điểm danh,
+  // kết thúc ca); không tạo cơ sở / giải mới, không rút tiền, không nhận đơn mới (cả khách vãng lai).
+  const ownerLocked = profile?.isActive === false
+  const outletContext = { profile, wallet, facilities, facilityId, facility, selectFacility, refreshProfile, refreshWallet, refreshFacilities, loading, error, ownerLocked }
 
   const formatVND = (num) => (num === null || num === undefined ? '—' : new Intl.NumberFormat('vi-VN').format(num) + ' Điểm')
   const displayName = profile?.fullName || profile?.username || 'Chủ sân'
@@ -166,15 +179,31 @@ export default function CourtOwnerLayout() {
                 <span><span className="snx-pill-label">Đang tạm giữ</span><span className="snx-pill-value">{formatVND(wallet?.frozenBalance)}</span></span>
               </span>
               <NotificationBell linkable={false} />
-              <UserMenu name={displayName} subtitle="Chủ cơ sở" avatarUrl={profile?.avatarUrl} profileTo="/owner/profile" onLogout={handleLogout} />
+              <UserMenu name={displayName} subtitle={profile?.fairPlayScore != null ? `Chủ cơ sở · Fair Play ${profile.fairPlayScore}` : 'Chủ cơ sở'} avatarUrl={profile?.avatarUrl} profileTo="/owner/profile" onLogout={handleLogout} />
             </>
           )}
         />
         <main className="snx-main">
+          {ownerLocked && (
+            <div className="snx-alert snx-alert--error" role="alert" style={{ marginBottom: 12, fontWeight: 600, position: 'sticky', top: 0, zIndex: 5 }}>
+              <span className="material-symbols-outlined" style={{ fontSize: 18 }}>lock</span>
+              <span>Tài khoản chủ sân đang bị Quản trị viên khóa: các cơ sở tạm ngừng nhận đặt sân mới, không tạo được cơ sở / giải đấu mới và không rút tiền được. Bạn vẫn vận hành được các đơn đã có (quét QR, điểm danh, kết thúc ca).</span>
+            </div>
+          )}
+          {facilities.filter((item) => item.isSuspended).map((item) => (
+            <div key={item.id} className="snx-alert snx-alert--error" role="alert" style={{ marginBottom: 12, fontWeight: 600 }}>
+              <span className="material-symbols-outlined" style={{ fontSize: 18 }}>gpp_maybe</span>
+              <span>
+                {facilities.length > 1 ? `${item.name}: ` : ''}Cơ sở bị Tạm Ngưng do có Khiếu nại quá hạn 48h. Vui lòng phản hồi Admin để được mở lại.{' '}
+                <Link to="/owner/reports" style={{ textDecoration: 'underline' }}>Xem khiếu nại</Link>
+              </span>
+            </div>
+          ))}
           <Outlet context={outletContext} />
         </main>
         <AppFooter />
       </div>
+      <FloatingMascot />
     </div>
   )
 }

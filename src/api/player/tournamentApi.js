@@ -1,5 +1,5 @@
 import apiClient, { normalizeApiError } from '../apiClient.js'
-import { get, getList, post } from '../owner/request.js'
+import { get, getList, post, put } from '../owner/request.js'
 import { toTournament } from '../admin/tournamentApi.js'
 
 const TOURNAMENTS_ENDPOINT = '/api/v1/tournaments'
@@ -41,13 +41,17 @@ export async function checkInTournament(tournamentId, payload = {}) {
   }
 }
 
+// POST /tournaments/{id}/check-in/preview: kiểm tra mã trước khi điểm danh (không ghi gì).
+// Body như check-in: { qrCode } hoặc { participantId, matchId }. 200: { canCheckIn, reason, fullName, avatarUrl, teamName, matchId, roundName, startTime, courtName }
+export const previewTournamentCheckIn = (tournamentId, payload) => post(`${TOURNAMENTS_ENDPOINT}/${encodeURIComponent(tournamentId)}/check-in/preview`, payload)
+
 // ---------- Danh sách & đăng ký giải (phía Player) ----------
 // GET /api/v1/tournaments/search: Keyword, Status, RegistrationOpen, Page, PageSize
 export async function searchTournaments({ keyword, registrationOpen, page = 1, pageSize = 20 } = {}) {
   const { items, total } = await getList(`${TOURNAMENTS_ENDPOINT}/search`, { Keyword: keyword, RegistrationOpen: registrationOpen, Page: page, PageSize: pageSize })
   return { items: items.map(toTournament), total }
 }
-// GET /api/v1/tournaments/{id} trả về MẢNG TournamentDetailResponse (giải mẹ kèm children)
+// GET /api/v1/tournaments/{id}: chi tiết giải (giải 1 tầng). BE cũ trả MẢNG gồm giải mẹ kèm children.
 export const getTournament = async id => {
   const data = await get(`${TOURNAMENTS_ENDPOINT}/${encodeURIComponent(id)}`)
   const list = Array.isArray(data) ? data : [data]
@@ -56,7 +60,8 @@ export const getTournament = async id => {
 // GET /api/v1/tournaments/my-registrations: các giải tôi đã đăng ký
 export async function getMyRegistrations() {
   const { items } = await getList(`${TOURNAMENTS_ENDPOINT}/my-registrations`)
-  // MyTournamentRegistrationResponse: tournamentId (bảng đã đăng ký), parentTournamentId/Name, paymentStatus, tournamentStatus, qrCode
+  // MyTournamentRegistrationResponse: tournamentId, tournamentName, paymentStatus, tournamentStatus, qrCode.
+  // parentTournamentId / Name chỉ còn ở BE cũ (giải 2 tầng): mở chi tiết bằng id giải mẹ.
   return items.map(raw => ({
     ...toTournament(raw),
     id: String(raw.tournamentId),
@@ -65,8 +70,10 @@ export async function getMyRegistrations() {
     status: raw.tournamentStatus || '',
     registrationStatus: raw.tournamentStatus || '',
     paymentStatus: raw.paymentStatus || '',
+    teamId: raw.teamId ? String(raw.teamId) : '',
     teamName: raw.teamName || '',
     qrCode: raw.qrCode || '',
+    isCheckedIn: raw.isCheckedIn === true,
   }))
 }
 // POST /api/v1/tournaments/{id}/join?teamId= (teamId chỉ cần với nội dung thi đấu theo đội).
@@ -85,7 +92,7 @@ export const getFacilityTournaments = async facilityId =>
   (await getList(`/api/v1/facilities/${encodeURIComponent(facilityId)}/tournaments`)).items.map(toTournament)
 
 // GET /api/v1/tournaments/my-matches?from&to: lịch thi đấu của tôi
-// MyMatchResponse: matchId, tournamentName, parentTournamentName, roundName, status, startTime, endTime, courtName, facilityName, mySideName, opponentName, winnerName
+// MyMatchResponse: matchId, tournamentName, roundName, status, startTime, endTime, courtName, facilityName, mySideName, opponentName, winnerName
 export const getMyMatches = async ({ from, to } = {}) => (await getList(`${TOURNAMENTS_ENDPOINT}/my-matches`, { from, to })).items
 
 // GET /api/v1/tournaments/{id}/court-schedule: các khung giờ sân đã giữ và các trận đã xếp sân
@@ -110,6 +117,12 @@ export async function getTournamentBracket(id) {
   return rounds
 }
 
+// GET /api/v1/tournaments/{id}/standings (công khai, id là bảng đấu): [{ group, rows[{ rank, participantId, name, played, won, drawn, lost, points, diff, scored }] }]
+export const getTournamentStandings = async id => {
+  const data = await get(`${TOURNAMENTS_ENDPOINT}/${encodeURIComponent(id)}/standings`)
+  return Array.isArray(data) ? data : data ? [data] : []
+}
+
 // GET /api/v1/matches/{matchId}: BE trả MẢNG MatchDetailResponse (lấy phần tử đầu)
 export async function getMatch(matchId) {
   const data = await get(`/api/v1/matches/${encodeURIComponent(matchId)}`)
@@ -122,7 +135,27 @@ export const getMyTournamentInvitations = async (status) => (await getList(`${TO
 export const respondTournamentInvitation = (invitationId, accept) =>
   post(`${TOURNAMENTS_ENDPOINT}/invitations/${encodeURIComponent(invitationId)}/respond`, { accept: Boolean(accept) })
 
+// ---------- Nhân sự giải (trọng tài / người nhập điểm có tài khoản) ----------
+// GET /tournaments/my-staff-matches: trận chưa xong của các giải tôi là nhân sự. StaffMatchResponse: matchId, tournamentId,
+// tournamentName, staffRole, isAssignedOfficial, roundName, status,
+// participant1Name, participant2Name, startTime, endTime, courtName, facilityName. Gồm trận chưa đá và trận đã xong
+// trong 72 giờ (BE xác nhận 23/11). Hết giải thì danh sách rỗng.
+export const getMyStaffMatches = async () => (await getList(`${TOURNAMENTS_ENDPOINT}/my-staff-matches`)).items
+// PUT /matches/{id}/score: BTC, nhân sự có tài khoản hoặc Admin. Body: { sets, winnerId, tiebreakP1, tiebreakP2, resultType }
+export const updateMatchScore = (matchId, payload) => put(`/api/v1/matches/${encodeURIComponent(matchId)}/score`, payload)
+
 export default {
   getTournamentQrTicket,
   checkInTournament,
 }
+
+// Hồ sơ giải theo ô (góp ý 27/11): GET /api/v1/tournaments/document-templates (không cần đăng nhập).
+// Mỗi ô: { type (RULES | STAFF_LIST | PLAN | CONTRACT), label, description, required, requiredNote,
+//          templateUrl (tương đối), templateFileName, accept (".pdf"), maxSizeMb }.
+export const getTournamentDocumentTemplates = async () => {
+  const data = await get('/api/v1/tournaments/document-templates')
+  return Array.isArray(data) ? data : Array.isArray(data?.items) ? data.items : []
+}
+// Link tải file mẫu: ghép templateUrl tương đối với địa chỉ API
+export const templateDownloadUrl = (templateUrl) =>
+  !templateUrl || /^https?:\/\//i.test(templateUrl) ? templateUrl || '' : `${apiClient.defaults.baseURL}${templateUrl}`

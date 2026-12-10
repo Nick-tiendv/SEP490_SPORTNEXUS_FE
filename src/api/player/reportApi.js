@@ -7,82 +7,21 @@ export const REPORTS_ENDPOINT = '/api/v1/reports'
  * GET /api/v1/reports/reasons?targetType=...
  * @param {string} [targetType] - 'FACILITY' | 'BOOKING' | 'USER' | 'COMMUNITY_POST' | 'MATCH'
  * Mỗi lý do: { code, targetType, title, description, suggestedRefundPercentage } (vd USER có SKILL_MISREPRESENTATION)
+ * Lỗi thì ném lỗi (không dùng danh sách dự phòng) để màn hình báo lỗi.
  * @returns {Promise<Array>}
  */
-const DEFAULT_REASONS_BY_TYPE = {
-  COMMUNITY_POST: [
-    {
-      code: 'SPAM_OR_INAPPROPRIATE_POST',
-      targetType: 'COMMUNITY_POST',
-      title: 'Bài viết spam / quảng cáo trái phép / nội dung phản cảm',
-      description: 'Bài đăng cộng đồng vi phạm tiêu chuẩn cộng đồng, lừa đảo hoặc spam.',
-    },
-    {
-      code: 'TOXIC_BEHAVIOR',
-      targetType: 'COMMUNITY_POST',
-      title: 'Ngôn từ kích động, xúc phạm hoặc quấy rối người chơi khác',
-      description: 'Bài viết chứa nội dung công kích cá nhân, phân biệt đối xử hoặc gây thù địch.',
-    },
-    {
-      code: 'OTHER',
-      targetType: 'ALL',
-      title: 'Lý do khác (Vi phạm tiêu chuẩn cộng đồng)',
-      description: 'Các hành vi vi phạm tiêu chuẩn cộng đồng khác cần Ban quản trị xử lý.',
-    },
-  ],
-  POST_COMMENT: [
-    {
-      code: 'INAPPROPRIATE_COMMENT',
-      targetType: 'POST_COMMENT',
-      title: 'Bình luận xúc phạm / spam / nội dung phản cảm',
-      description: 'Bình luận vi phạm quy tắc cộng đồng. Admin xác nhận có thể ẩn bình luận và trừ điểm Fair Play người viết.',
-    },
-    {
-      code: 'TOXIC_BEHAVIOR',
-      targetType: 'POST_COMMENT',
-      title: 'Quấy rối, công kích cá nhân hoặc ngôn từ thiếu văn hóa',
-      description: 'Bình luận nhắm vào cá nhân hoặc gây mất đoàn kết trong cộng đồng thể thao.',
-    },
-    {
-      code: 'OTHER',
-      targetType: 'ALL',
-      title: 'Lý do khác (Vi phạm quy tắc cộng đồng)',
-      description: 'Các vấn đề phát sinh khác cần Ban quản trị hỗ trợ giải quyết.',
-    },
-  ],
-  FACILITY: [
-    { code: 'FACILITY_POOR_QUALITY', targetType: 'FACILITY', label: 'Cơ sở vật chất xuống cấp, không đúng mô tả' },
-    { code: 'ATTITUDE_COMPLAINT', targetType: 'FACILITY', label: 'Thái độ phục vụ của nhân viên không tốt' },
-    { code: 'OVERBOOKING_OR_CLOSED', targetType: 'FACILITY', label: 'Sân bị trùng lịch hoặc đóng cửa không báo trước' },
-    { code: 'UNSPORTSMANLIKE', targetType: 'FACILITY', label: 'Hành vi phi thể thao / Bùng kèo / Trễ hẹn' },
-    { code: 'OTHER', targetType: 'ALL', label: 'Lý do khác' },
-  ],
-}
-
 export async function getReportReasons(targetType = 'FACILITY') {
   const normalizedType = String(targetType || 'FACILITY').toUpperCase()
-  const defaults = DEFAULT_REASONS_BY_TYPE[normalizedType] || DEFAULT_REASONS_BY_TYPE.FACILITY
   try {
     const response = await apiClient.get(`${REPORTS_ENDPOINT}/reasons`, {
       params: { targetType: normalizedType },
       skipAuth: true,
     })
     const body = response.data
-    const data = body?.data || body?.result || body
-    if (Array.isArray(data) && data.length > 0) {
-      if (normalizedType === 'COMMUNITY_POST' || normalizedType === 'POST_COMMENT') {
-        const merged = [...data]
-        for (const item of defaults) {
-          if (!merged.some((r) => r.code === item.code)) merged.push(item)
-        }
-        return merged
-      }
-      return data
-    }
-    return defaults
+    const data = body?.data ?? body
+    return Array.isArray(data) ? data : []
   } catch (error) {
-    console.warn('[reportApi] Lỗi lấy lý do báo cáo, sử dụng mặc định:', error)
-    return defaults
+    throw normalizeApiError(error)
   }
 }
 
@@ -236,6 +175,21 @@ export async function withdrawReport(reportId, note = '') {
     return body?.data || body?.result || body
   } catch (error) {
     console.warn(`[reportApi] Lỗi rút báo cáo ${reportId}:`, error)
+    throw normalizeApiError(error)
+  }
+}
+
+
+/**
+ * Chuyển khiếu nại kết quả trận lên Admin phân xử (chỉ người khiếu nại, mỗi khiếu nại 1 lần)
+ * POST /api/v1/match-complaints/{id}/escalate  body { reason } (bắt buộc, ≤ 1000 ký tự)
+ */
+export async function escalateMatchComplaint(reportId, reason) {
+  try {
+    const response = await apiClient.post(`/api/v1/match-complaints/${encodeURIComponent(reportId)}/escalate`, { reason })
+    const body = response.data
+    return body?.data || body?.result || body
+  } catch (error) {
     throw normalizeApiError(error)
   }
 }

@@ -4,6 +4,7 @@ import { confirmDialog } from '../../components/common/confirm.js'
 import { toast } from 'sonner'
 import { createCourt, deleteCourt, getCourt, getCourts, getFacility, getSports, updateCourt, updateFacility } from '../../api/owner'
 import { useOwnerContext } from '../Layout/ownerContext.js'
+import { offerRegenerateSlots } from '../slotFollowUps.js'
 import NoFacilityState from '../NoFacilityState.jsx'
 import { PageHeader } from '../../components/layout/AppShell.jsx'
 import CourtFormModal from './CourtFormModal.jsx'
@@ -26,8 +27,8 @@ const toMinutes = clock => {
   return h * 60 + m
 }
 const fromMinutes = total => `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
-// Thời lượng 1 ca chủ sân chọn cho từng sân (BE: bội số 15 phút, 15 - 480)
-const SLOT_MINUTE_OPTIONS = [30, 45, 60, 90, 120, 150, 180, 240]
+// Thời lượng 1 ca chủ sân chọn cho từng sân (BE: bội số 30 phút, 30 - 120)
+const SLOT_MINUTE_OPTIONS = [30, 60, 90, 120]
 
 function toCourt(raw) {
   return {
@@ -42,8 +43,9 @@ function toCourt(raw) {
     surfaceType: raw.surfaceType ?? null,
     maxPlayers: raw.maxPlayers ?? null,
     teamSize: raw.teamSize ?? null,
-    // null = theo thời lượng mặc định của môn
-    slotMinutes: raw.slotMinutes ?? null,
+    // null = theo thời lượng mặc định của môn. Giá trị cũ không còn hợp lệ (vd 45, 150) BE cũng tính theo môn,
+    // và gửi lại sẽ bị 400 nên coi như null (PUT gửi null = giữ nguyên, BE không kiểm tra).
+    slotMinutes: SLOT_MINUTE_OPTIONS.includes(raw.slotMinutes) ? raw.slotMinutes : null,
     effectiveSlotMinutes: Number(raw.effectiveSlotMinutes) || 120,
   }
 }
@@ -181,15 +183,19 @@ export default function CourtManage() {
   const handleChangeSlotMinutes = async (court, value) => {
     setBusyId(court.id)
     setPreviewCourtId(court.id)
+    let configChanged
     try {
-      await updateCourt(facilityId, court.id, courtPayload(court, { slotMinutes: value === '' ? 0 : Number(value) }))
+      const res = await updateCourt(facilityId, court.id, courtPayload(court, { slotMinutes: value === '' ? 0 : Number(value) }))
+      configChanged = !!res.data?.slotConfigChanged
       await reloadCourts()
-      showToast(`Đã đổi thời lượng ca ${court.name}: ${value === '' ? 'theo môn' : `${value} phút`}. Áp dụng cho ca sinh từ bây giờ.`)
+      showToast(res.message || `Đã đổi thời lượng ca ${court.name}: ${value === '' ? 'theo môn' : `${value} phút`}.`)
     } catch (error) {
       showToast(error.message, 'error')
+      return
     } finally {
       setBusyId(null)
     }
+    if (configChanged) await offerRegenerateSlots([court])
   }
 
   // Xóa sân: DELETE /facilities/{facilityId}/courts/{courtId} (BE xóa luôn các ca tương lai chưa đặt)
@@ -233,19 +239,28 @@ export default function CourtManage() {
     if (busyId) return
     const editing = courtForm?.court
     setBusyId('court-form')
+    let configChanged = false
     try {
-      if (editing) await updateCourt(facilityId, editing.id, { ...courtPayload(editing), ...payload, status: editing.status })
-      else await createCourt(facilityId, payload)
+      if (editing) {
+        const res = await updateCourt(facilityId, editing.id, { ...courtPayload(editing), ...payload, status: editing.status })
+        configChanged = !!res.data?.slotConfigChanged
+        showToast(res.message || `Đã cập nhật ${payload.name}.`)
+      } else {
+        await createCourt(facilityId, payload)
+        showToast(`Đã thêm sân "${payload.name}".`)
+      }
       await reloadCourts()
       syncLayout()
       setSelectedZoneId(payload.categoryId)
-      showToast(editing ? `Đã cập nhật ${payload.name}.` : `Đã thêm sân "${payload.name}".`)
       setCourtForm(null)
     } catch (error) {
       showToast(error.message, 'error')
+      return
     } finally {
       setBusyId(null)
     }
+    // BE báo đổi giá mặc định / thời lượng ca / khung giá → hỏi áp dụng cho ca đã sinh
+    if (configChanged) await offerRegenerateSlots([editing])
   }
 
   // Sửa giá chuẩn của Khu trên giao diện (lưu về defaultPrice khi rời ô nhập)
@@ -262,16 +277,20 @@ export default function CourtManage() {
     const changed = zone.courts.filter(court => court.defaultPrice !== zone.basePrice)
     if (!changed.length) return
     setBusyId(zone.id)
+    let configChanged
     try {
-      await Promise.all(changed.map(court => updateCourt(facilityId, court.id, courtPayload(court, { defaultPrice: zone.basePrice }))))
+      const results = await Promise.all(changed.map(court => updateCourt(facilityId, court.id, courtPayload(court, { defaultPrice: zone.basePrice }))))
+      configChanged = changed.filter((_, index) => results[index].data?.slotConfigChanged)
       setCourts(prev => prev.map(court => (court.categoryId === zone.id ? { ...court, defaultPrice: zone.basePrice } : court)))
       showToast(`Đã cập nhật giá chuẩn ${zone.name}: ${formatVND(zone.basePrice)}/h`)
     } catch (error) {
       showToast(error.message, 'error')
       await reloadCourts().catch(() => {})
+      return
     } finally {
       setBusyId(null)
     }
+    await offerRegenerateSlots(configChanged)
   }
 
   // Lưu giờ mở / đóng cửa: PUT /facilities/{id} (field null thì BE giữ nguyên)
@@ -281,19 +300,24 @@ export default function CourtManage() {
       return
     }
     setBusyId('timegrid')
+    let changedCourts = []
     try {
-      await updateFacility(facilityId, {
+      const res = await updateFacility(facilityId, {
         name: null, address: null, latitude: null, longitude: null, description: null, phone: null,
         openTime: `${gridConfig.openingTime}:00`, closeTime: `${gridConfig.closingTime}:00`,
         status: null, amenityIds: null, imageUrls: null,
       })
+      if (res.data?.slotConfigChanged) changedCourts = (res.data.courts || []).map(toCourt)
       setFacility(prev => ({ ...prev, openTime: gridConfig.openingTime, closeTime: gridConfig.closingTime }))
-      showToast('Đã lưu giờ mở cửa / đóng cửa của cơ sở!')
+      showToast(res.message || 'Đã lưu giờ mở cửa / đóng cửa của cơ sở!')
     } catch (error) {
       showToast(error.message, 'error')
+      return
     } finally {
       setBusyId(null)
     }
+    // Giờ mở cửa mới: áp dụng lại cho từng sân con của cơ sở
+    await offerRegenerateSlots(changedCourts)
   }
 
   const formatVND = (num) => new Intl.NumberFormat('vi-VN').format(num) + ' Điểm'
@@ -963,7 +987,6 @@ export default function CourtManage() {
                       style={{ padding: '8px 10px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '14px', fontWeight: 700, color: '#0F172A' }}
                     >
                       <option value="">Theo môn ({court.effectiveSlotMinutes} phút)</option>
-                      {court.slotMinutes != null && !SLOT_MINUTE_OPTIONS.includes(court.slotMinutes) && <option value={String(court.slotMinutes)}>{court.slotMinutes} phút</option>}
                       {SLOT_MINUTE_OPTIONS.map((m) => <option key={m} value={String(m)}>{m} phút</option>)}
                     </select>
                   </label>

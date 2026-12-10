@@ -153,7 +153,7 @@ export default function OnBoarding() {
     if (sports.length === 0) { toast.error('Vui lòng chọn ít nhất 1 môn hay chơi.'); return }
     if (slots.length === 0) { toast.error('Vui lòng thêm ít nhất 1 khung giờ rảnh.'); return }
     const price = maxPrice === '' ? null : Number(maxPrice)
-    if (price != null && (!Number.isFinite(price) || price < 0)) { toast.error('Mức giá sân không hợp lệ.'); return }
+    if (price != null && (!Number.isFinite(price) || price <= 0 || price > 10000000)) { toast.error('Mức giá sân phải lớn hơn 0 và không quá 10.000.000.'); return }
     setSaving(true)
     try {
       await saveOnboarding({
@@ -289,7 +289,7 @@ export default function OnBoarding() {
                 </label>
               )}
               <label className="snx-field">Giá sân chấp nhận được (đ / giờ)
-                <input type="number" min="0" step="10000" className="snx-input" placeholder="VD: 150000" value={maxPrice} onChange={e => setMaxPrice(e.target.value)} />
+                <input type="number" min="1" max="10000000" step="10000" className="snx-input" placeholder="VD: 150000" value={maxPrice} onChange={e => setMaxPrice(e.target.value)} />
               </label>
             </Section>
 

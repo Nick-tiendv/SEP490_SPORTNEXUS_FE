@@ -4,7 +4,7 @@ body {
   -moz-osx-font-smoothing: grayscale;
   background-color: #eef9f1;
   color: #1f2937;
-  font-family: 'Inter', sans-serif;
+  font-family: Calibri, Carlito, 'Segoe UI', Arial, sans-serif;
 }
 
 #root {

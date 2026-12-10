@@ -102,10 +102,12 @@ test('Dọn dẹp dữ liệu hardcode quận cũ TP.HCM, tọa độ mặc đ�
       assert.doesNotMatch(src, /\b(haversineKm|calculateDistanceFromRegisteredAddress|realDistanceKm)\b/)
     }
 
-    // Câu chữ giải thích mốc hủy kèo LFG trong CommunityFeed phải là 48h
-    assert.match(feedSrc, /HOST_CANCEL_BEFORE_MS = 48 \* 60 \* 60 \* 1000/)
-    assert.match(feedSrc, /dưới 48 giờ trước giờ chơi/)
-    assert.match(feedSrc, /trước giờ chơi từ 48 tiếng trở lên/)
+    // Mốc hủy kèo LFG: số liệu chính sách gom ở lfgPolicy.js (48h); FE không tự tính mốc khóa mà dùng isLocked / hostCancelUntil của BE
+    const policySrc = await readFile(new URL('../src/Player/LFG/lfgPolicy.js', import.meta.url), 'utf8')
+    assert.match(policySrc, /lockHours: 48/)
+    assert.doesNotMatch(feedSrc, /HOST_CANCEL_BEFORE_MS/)
+    assert.match(feedSrc, /hostCancelUntil/)
+    assert.match(feedSrc, /RefundTierTable/)
     assert.doesNotMatch(feedSrc, /tới 24 giờ trước giờ chơi|Mốc T − 24 giờ|tới trước giờ chơi 24 tiếng|dưới 24 tiếng trước giờ chơi/)
 
     assert.equal(engine.haversineKm, undefined)
@@ -269,14 +271,18 @@ test('Dọn dẹp dữ liệu hardcode quận cũ TP.HCM, tọa độ mặc đ�
     )
     assert.doesNotMatch(feedSrc, /Yêu Cầu Hủy \(Bỏ Phiếu\)|Bỏ Phiếu Hủy Kèo|Biểu Quyết Hủy Kèo/)
 
-    // 3. Có luồng kiểm tra isLocked + popup cảnh báo đỏ với compensationTotal & -20 điểm FairPlay
-    assert.match(feedSrc, /const isCardLocked = \(card\)/)
-    assert.match(feedSrc, /compensationTotal/)
-    assert.match(feedSrc, /Hủy kèo sát giờ:/)
-    assert.match(feedSrc, /50% tiền sân/)
-    assert.match(feedSrc, /-20 điểm FairPlay/)
+    // 3. Chính sách mới: hoàn theo bậc 100/80/50/0%, chủ kèo hủy -10 Fair Play; bỏ phạt 50% tiền sân / -20 Fair Play
+    const policy = await server.ssrLoadModule('/src/Player/LFG/lfgPolicy.js')
+    assert.deepEqual(policy.LFG_POLICY.refundTiers.map((tier) => tier.percent), [100, 80, 50, 0])
+    assert.equal(policy.lfgRefundTier(8 * 24).percent, 100)
+    assert.equal(policy.lfgRefundTier(5 * 24).percent, 80)
+    assert.equal(policy.lfgRefundTier(50).percent, 50)
+    assert.equal(policy.lfgRefundTier(10).percent, 0)
+    assert.equal(policy.LFG_POLICY.hostCancelFairPlay, 10)
+    assert.equal(policy.LFG_POLICY.lateHostPenaltyPercent, undefined)
+    assert.doesNotMatch(feedSrc, /compensationTotal|LATE_PCT|LATE_FP/)
 
-    // 4. Kiểm tra runtime gọi POST /api/v1/lfgs/{id}/cancel nhận compensationTotal cho kèo dưới 48h (isLocked = true)
+    // 4. Kiểm tra runtime gọi POST /api/v1/lfgs/{id}/cancel với data mới (refundPercent, vouchersIssued…)
     const prevAdapter = clientMod.default.defaults.adapter
     const requests = []
     clientMod.default.defaults.adapter = async (config) => {
@@ -290,7 +296,7 @@ test('Dọn dẹp dữ liệu hardcode quận cũ TP.HCM, tọa độ mặc đ�
         data: {
           statusCode: 200,
           message: 'Đã hủy kèo sát giờ',
-          data: { id: 'card-48h', status: 'CANCELLED', isLocked: true, compensationTotal: 150000 },
+          data: { id: 'card-48h', status: 'CANCELLED', refundPercent: 0, policyTier: 'UNDER_48H', vouchersIssued: 2, hostRefund: 0, fairPlayPenalty: -10, refundedParticipants: 2, totalRefundedToParticipants: 100000 },
         },
         headers: {},
         config,
@@ -305,7 +311,10 @@ test('Dọn dẹp dữ liệu hardcode quận cũ TP.HCM, tọa độ mặc đ�
     assert.equal(requests[0].method, 'POST')
     assert.equal(requests[0].url, '/api/v1/lfgs/card-48h/cancel')
     assert.deepEqual(requests[0].data, { reason: 'Bận đột xuất' })
-    assert.equal(res.isLocked, true)
-    assert.equal(res.compensationTotal, 150000)
+    assert.equal(res.refundPercent, 0)
+    const summary = lfgApi.describeLfgCancelResult(res)
+    assert.match(summary, /2 người tham gia nhận mã giảm giá/)
+    assert.match(summary, /\(0%\)/)
+    assert.match(summary, /trừ 10 điểm Fair Play/)
   })
 })

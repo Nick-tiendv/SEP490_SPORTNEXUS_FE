@@ -23,16 +23,15 @@ import {
   validateDepositAmount,
 } from '../../api/player/walletApi.js'
 import {
-  MIN_MAINTENANCE_FEE,
   POPULAR_BANKS,
   WITHDRAW_STATUS,
   cancelWithdrawalRequest,
   getTransactionById,
 } from '../../api/player/withdrawApi.js'
-import { createWithdrawal, getBankAccount, getMyWithdrawals, updateBankAccount } from '../../api/owner/walletApi.js'
+import { createWithdrawal, getBankAccount, getMyWithdrawals, getWithdrawalConfig, updateBankAccount } from '../../api/owner/walletApi.js'
 
-// Rút tiền / tài khoản ngân hàng chỉ dành cho chủ sân (WithdrawalController = Owner): ẩn với người chơi.
-// Giữ code để bật lại nếu BE mở lại cho Player.
+// Rút tiền / tài khoản ngân hàng đang ẩn với người chơi. Mức tối thiểu, phí và điều kiện lấy từ
+// GET /api/v1/wallet/withdrawals/config (BE: Player cần eKYC, tối thiểu và phí do BE quy định).
 const PLAYER_CAN_WITHDRAW = false
 
 // Yêu cầu rút tiền từ GET /api/v1/wallet/withdrawals -> dạng hiển thị trong lịch sử
@@ -41,7 +40,7 @@ const toWithdrawalItem = (raw) => {
   return {
     id: String(raw.id || raw.withdrawalId || ''),
     amount: Number(raw.amount) || 0,
-    status: status === 'COMPLETED' || status === 'APPROVED' ? WITHDRAW_STATUS.APPROVED : status === 'REJECTED' || status === 'CANCELLED' ? WITHDRAW_STATUS.REJECTED : WITHDRAW_STATUS.PENDING,
+    status: status === 'COMPLETED' || status === 'APPROVED' ? WITHDRAW_STATUS.APPROVED : status === 'REJECTED' || status === 'CANCELLED' ? WITHDRAW_STATUS.REJECTED : status === 'PROCESSING' ? WITHDRAW_STATUS.PROCESSING : WITHDRAW_STATUS.PENDING,
     createdAt: raw.createdAt || raw.requestedAt || null,
     note: raw.note || '',
     adminNote: raw.rejectReason || raw.adminNote || raw.reason || '',
@@ -273,6 +272,7 @@ export default function WalletEscrow() {
 
   // Lịch sử rút tiền: GET /api/v1/wallet/withdrawals; tài khoản ngân hàng: GET /api/v1/wallet/bank-account
   const [myWithdrawals, setMyWithdrawals] = useState([])
+  const [withdrawConfig, setWithdrawConfig] = useState(null)
   const loadWithdrawals = useCallback(() => {
     getMyWithdrawals({ page: 1, pageSize: 50 })
       .then(({ items }) => setMyWithdrawals(items.map(toWithdrawalItem)))
@@ -282,6 +282,9 @@ export default function WalletEscrow() {
   useEffect(() => {
     if (!PLAYER_CAN_WITHDRAW || !isAuthenticated || isMockSession) return
     loadWithdrawals()
+    getWithdrawalConfig()
+      .then(setWithdrawConfig)
+      .catch(() => {})
     getBankAccount()
       .then((bank) => {
         if (!bank) return
@@ -303,38 +306,43 @@ export default function WalletEscrow() {
     return 0
   }, [wallet])
 
-  const maxWithdrawable = Math.max(0, currentAvailableBalance - MIN_MAINTENANCE_FEE)
+  // Theo BE: số tiền rút ≥ minAmount, là số nguyên, không vượt số dư; phí trừ vào số tiền rút
+  const minWithdrawal = Number(withdrawConfig?.minAmount) || 0
+  const withdrawFee = Number(withdrawConfig?.fee) || 0
+  const withdrawBlocked = withdrawConfig?.canWithdraw === false
+  const maxWithdrawable = Math.max(0, currentAvailableBalance)
+  const withdrawAmountInvalid =
+    !withdrawAmount ||
+    !Number.isInteger(withdrawAmount) ||
+    withdrawAmount < minWithdrawal ||
+    withdrawAmount > maxWithdrawable
 
   const handleOpenWithdrawModal = () => {
-    if (currentAvailableBalance < MIN_MAINTENANCE_FEE) {
+    if (withdrawBlocked || currentAvailableBalance < minWithdrawal) {
       setShowIneligibleModal(true)
       return
     }
-    setWithdrawAmount(Math.min(100000, maxWithdrawable || 50000))
+    setWithdrawAmount(Math.max(minWithdrawal, Math.min(100000, maxWithdrawable)))
     setShowWithdrawModal(true)
   }
 
   // Thực hiện rút tiền: POST /api/v1/wallet/withdrawals & PUT /api/v1/wallet/bank-account
   const handleExecuteWithdraw = async (e) => {
     if (e) e.preventDefault()
-    if (currentAvailableBalance < MIN_MAINTENANCE_FEE) {
-      toast.error(
-        `Số dư của bạn (${formatVND(
-          currentAvailableBalance
-        )} Điểm) chưa đủ mức tối thiểu 50.000 Điểm (phí duy trì ví Player bắt buộc).`
-      )
+    if (withdrawBlocked) {
+      toast.error(withdrawConfig?.blockedReason || 'Bạn chưa đủ điều kiện rút tiền.')
       return
     }
-    if (!withdrawAmount || withdrawAmount <= 0) {
-      toast.error('Vui lòng nhập số tiền muốn rút hợp lệ.')
+    if (!withdrawAmount || !Number.isInteger(withdrawAmount) || withdrawAmount <= 0) {
+      toast.error('Vui lòng nhập số tiền muốn rút hợp lệ (số nguyên).')
+      return
+    }
+    if (withdrawAmount < minWithdrawal) {
+      toast.error(`Số tiền rút tối thiểu là ${formatVND(minWithdrawal)} Điểm.`)
       return
     }
     if (withdrawAmount > maxWithdrawable) {
-      toast.error(
-        `Số tiền rút tối đa là ${formatVND(
-          maxWithdrawable
-        )} Điểm (Quy định: bắt buộc giữ lại tối thiểu 50.000 Điểm phí duy trì ví của Player).`
-      )
+      toast.error(`Số tiền rút tối đa là ${formatVND(maxWithdrawable)} Điểm (số dư khả dụng).`)
       return
     }
     if (!withdrawAccount.trim() || !withdrawHolder.trim()) {
@@ -345,7 +353,7 @@ export default function WalletEscrow() {
     setWithdrawSubmitting(true)
     try {
       // BE chỉ lưu 1 tài khoản nhận tiền: cập nhật trước, rồi tạo lệnh rút (POST /api/v1/wallet/withdrawals)
-      await updateBankAccount({ bankName: withdrawBank, bankAccountNumber: withdrawAccount.trim(), bankAccountHolder: withdrawHolder.trim() })
+      await updateBankAccount({ bankName: withdrawBank, bankBin: POPULAR_BANKS.find((b) => b.name === withdrawBank)?.bin, bankAccountNumber: withdrawAccount.trim(), bankAccountHolder: withdrawHolder.trim() })
       const created = await createWithdrawal(withdrawAmount)
       const receipt = toWithdrawalItem({
         ...(created || {}),
@@ -766,9 +774,6 @@ export default function WalletEscrow() {
                   <span className="material-symbols-outlined text-[18px]">account_balance_wallet</span>
                   Số dư khả dụng
                 </span>
-                <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-white/20 text-emerald-50 border border-white/25">
-                  Phí duy trì: 50.000 Điểm
-                </span>
                 {Number(wallet?.frozenBalance) > 0 && (
                   <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-amber-500/30 text-amber-100 border border-amber-300/30 flex items-center gap-1">
                     <span className="material-symbols-outlined text-[13px]">lock</span>
@@ -796,7 +801,7 @@ export default function WalletEscrow() {
               </button>
               <div className="text-[11px] text-emerald-100/85 text-center sm:text-right flex items-center justify-center sm:justify-end gap-1 font-medium">
                 <span className="material-symbols-outlined text-[14px]">shield</span>
-                <span>Yêu cầu số dư tối thiểu 50.000 Điểm</span>
+                <span>Rút tối thiểu {formatVND(minWithdrawal)} Điểm</span>
               </div>
             </div>
             )}
@@ -819,7 +824,7 @@ export default function WalletEscrow() {
                   <span>Kho Mã giảm giá (Voucher)</span>
                 </h2>
                 <p className="text-xs text-[#64748B] mt-1">
-                  Voucher bồi thường 10% do chủ sân hủy đơn bị phạt và các ưu đãi dành riêng cho tài khoản của bạn.
+                  Voucher bồi thường do chủ sân hủy đơn bị phạt và các ưu đãi dành riêng cho tài khoản của bạn.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -873,7 +878,7 @@ export default function WalletEscrow() {
                     {vouchers.length === 0 ? 'Bạn chưa có mã giảm giá nào' : 'Không có mã giảm giá ở trạng thái này'}
                   </p>
                   <p className="text-xs text-[#64748B] mt-1 max-w-md mx-auto">
-                    Khi chủ sân hủy đơn đặt sân của bạn và bị phạt, hệ thống sẽ tự động gửi tặng Voucher giảm 10% vào mục này.
+                    Khi chủ sân hủy đơn đặt sân của bạn và bị phạt, hệ thống sẽ tự động gửi tặng Voucher giảm giá vào mục này.
                   </p>
                 </div>
               ) : (
@@ -934,10 +939,10 @@ export default function WalletEscrow() {
                             )}
 
                             <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#64748B]">
-                              {v.facilityName && (
+                              {(v.facilityId || v.facilityName) && (
                                 <span className="inline-flex items-center gap-1">
                                   <span className="material-symbols-outlined text-[13px] text-[#15803D]">stadium</span>
-                                  {v.facilityName}
+                                  {v.facilityId ? `Chỉ áp dụng tại ${v.facilityName || 'cơ sở đã cấp mã'}` : v.facilityName}
                                 </span>
                               )}
                               {v.bookingCode && (
@@ -1447,12 +1452,13 @@ export default function WalletEscrow() {
           ) : (
             /* Tab Yêu cầu rút tiền */
             <div className="divide-y divide-[#F1F5F9]">
-              {/* Alert quy định 50k */}
+              {/* Alert quy định rút tiền */}
               <div className="p-4 bg-emerald-50/60 border-b border-emerald-100/70 flex items-start gap-3">
                 <span className="material-symbols-outlined text-emerald-700 text-[20px] shrink-0 mt-0.5">verified_user</span>
                 <div className="text-xs text-emerald-900 leading-relaxed">
                   <span className="font-bold">Quy định rút tiền cho Player: </span>
-                  Hệ thống bắt buộc giữ lại tối thiểu <span className="font-extrabold text-emerald-700">50.000 Điểm</span> trong ví làm phí duy trì tài khoản. 
+                  Số tiền rút tối thiểu <span className="font-extrabold text-emerald-700">{formatVND(minWithdrawal)} Điểm</span>
+                  {withdrawFee > 0 && <>, phí rút tiền <span className="font-extrabold text-emerald-700">{formatVND(withdrawFee)} Điểm</span> trừ vào số tiền rút</>}. 
                   Yêu cầu rút tiền sau khi gửi sẽ được Admin SportNexus đối soát và giải ngân qua tài khoản ngân hàng trong vòng 24 giờ làm việc.
                 </div>
               </div>
@@ -1464,7 +1470,7 @@ export default function WalletEscrow() {
                   </div>
                   <p className="text-sm text-[#111827] font-bold">Bạn chưa có yêu cầu rút tiền nào</p>
                   <p className="text-xs text-[#6B7280] mt-1 max-w-sm mx-auto">
-                    Khi số dư khả dụng trên 50.000 Điểm, bạn có thể tạo yêu cầu rút số tiền khả dụng về tài khoản ngân hàng cá nhân.
+                    Khi số dư khả dụng từ {formatVND(minWithdrawal)} Điểm, bạn có thể tạo yêu cầu rút số tiền khả dụng về tài khoản ngân hàng cá nhân.
                   </p>
                   <button
                     type="button"
@@ -1498,6 +1504,12 @@ export default function WalletEscrow() {
                               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
                                 <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
                                 Chờ Admin duyệt
+                              </span>
+                            )}
+                            {item.status === WITHDRAW_STATUS.PROCESSING && (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
+                                <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
+                                Đang chuyển tiền
                               </span>
                             )}
                             {isApproved && (
@@ -1551,9 +1563,6 @@ export default function WalletEscrow() {
                       <div className="text-left sm:text-right shrink-0 border-t sm:border-t-0 pt-2 sm:pt-0 border-dashed border-gray-200 sm:pl-4">
                         <p className="text-base font-black text-rose-600">
                           - {formatVND(item.amount)} Điểm
-                        </p>
-                        <p className="text-[11px] text-[#64748B] mt-0.5">
-                          Số dư giữ lại: <span className="font-bold text-[#15803D]">50.000 Điểm</span>
                         </p>
                         <p className="text-[10.5px] text-[#94A3B8]">
                           Số dư sau rút: {formatVND(item.remainingBalance ?? 0)} Điểm
@@ -1744,7 +1753,9 @@ export default function WalletEscrow() {
 
               <h3 className="text-xl font-black text-gray-900">Chưa Đủ Điều Kiện Rút Tiền</h3>
               <p className="text-xs text-gray-500 mt-1.5 leading-relaxed px-2">
-                Theo quy định của hệ thống SportNexus, tài khoản của role <strong className="text-emerald-700">Player</strong> phải duy trì số dư khả dụng tối thiểu <strong className="text-gray-900">50.000 Điểm</strong> làm phí duy trì tài khoản.
+                {withdrawBlocked
+                  ? withdrawConfig?.blockedReason || 'Bạn chưa đủ điều kiện rút tiền.'
+                  : <>Số tiền rút tối thiểu là <strong className="text-gray-900">{formatVND(minWithdrawal)} Điểm</strong>.</>}
               </p>
 
               <div className="my-5 p-4 rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] text-left space-y-2.5 text-xs">
@@ -1753,14 +1764,14 @@ export default function WalletEscrow() {
                   <span className="font-extrabold text-rose-600 text-sm">{formatVND(currentAvailableBalance)} Điểm</span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-gray-500 font-medium">Mức phí duy trì bắt buộc:</span>
-                  <span className="font-bold text-gray-800 text-sm">50.000 Điểm</span>
+                  <span className="text-gray-500 font-medium">Số tiền rút tối thiểu:</span>
+                  <span className="font-bold text-gray-800 text-sm">{formatVND(minWithdrawal)} Điểm</span>
                 </div>
                 <div className="h-px bg-gray-200 my-1" />
                 <div className="flex items-center justify-between">
                   <span className="text-gray-600 font-semibold">Cần có thêm tối thiểu:</span>
                   <span className="font-black text-amber-600">
-                    {formatVND(Math.max(0, MIN_MAINTENANCE_FEE - currentAvailableBalance))} Điểm
+                    {formatVND(Math.max(0, minWithdrawal - currentAvailableBalance))} Điểm
                   </span>
                 </div>
               </div>
@@ -1828,11 +1839,10 @@ export default function WalletEscrow() {
                 <span className="font-extrabold text-gray-900">{formatVND(currentAvailableBalance)} Điểm</span>
               </div>
               <div className="flex items-center justify-between text-xs">
-                <span className="text-[#334155] font-medium flex items-center gap-1">
-                  <span>Phí duy trì bắt buộc:</span>
-                  <span className="material-symbols-outlined text-[14px] text-emerald-700" title="Bắt buộc giữ lại làm phí duy trì ví Player">shield</span>
+                <span className="text-[#334155] font-medium">Rút tối thiểu / phí rút tiền:</span>
+                <span className="font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-md">
+                  {formatVND(minWithdrawal)} / {formatVND(withdrawFee)} Điểm
                 </span>
-                <span className="font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-md">50.000 Điểm</span>
               </div>
               <div className="h-px bg-emerald-200/60 my-1" />
               <div className="flex items-center justify-between text-xs">
@@ -1910,12 +1920,12 @@ export default function WalletEscrow() {
                   <input
                     type="number"
                     step={1000}
-                    min={10000}
+                    min={minWithdrawal}
                     max={maxWithdrawable}
                     value={withdrawAmount || ''}
                     onChange={(e) => setWithdrawAmount(Number(e.target.value))}
                     className={`w-full px-3.5 py-3 rounded-xl border text-lg font-black outline-none transition pr-16 ${
-                      withdrawAmount > maxWithdrawable
+                      withdrawAmount && withdrawAmountInvalid
                         ? 'border-rose-400 bg-rose-50/40 text-rose-700 focus:ring-2 focus:ring-rose-200'
                         : 'border-gray-300 text-gray-900 focus:border-[#15803D] focus:ring-2 focus:ring-[#15803D]/20'
                     }`}
@@ -1928,7 +1938,7 @@ export default function WalletEscrow() {
                 {/* Quick amount chips */}
                 <div className="flex flex-wrap gap-1.5 mt-2">
                   {[50000, 100000, 200000, 500000]
-                    .filter((val) => val <= maxWithdrawable)
+                    .filter((val) => val >= minWithdrawal && val <= maxWithdrawable)
                     .map((val) => (
                       <button
                         key={val}
@@ -1946,16 +1956,21 @@ export default function WalletEscrow() {
                 </div>
 
                 {/* Validation warnings */}
-                {withdrawAmount > maxWithdrawable ? (
+                {withdrawAmount && withdrawAmountInvalid ? (
                   <p className="mt-1.5 text-xs text-rose-600 font-semibold flex items-center gap-1">
                     <span className="material-symbols-outlined text-[15px]">error</span>
-                    <span>Số tiền rút vượt quá hạn mức! Phải giữ lại tối thiểu 50.000 Điểm phí duy trì ví.</span>
+                    <span>
+                      {withdrawAmount > maxWithdrawable
+                        ? 'Số tiền rút vượt quá số dư khả dụng.'
+                        : `Số tiền rút phải là số nguyên, tối thiểu ${formatVND(minWithdrawal)} Điểm.`}
+                    </span>
                   </p>
                 ) : (
                   <div className="mt-2 text-xs text-[#64748B] flex items-center justify-between px-1">
                     <span>Số dư ví còn lại sau rút:</span>
                     <span className="font-bold text-[#111827]">
-                      {formatVND(Math.max(0, currentAvailableBalance - withdrawAmount))} Điểm (≥ 50.000 Điểm phí duy trì)
+                      {formatVND(Math.max(0, currentAvailableBalance - withdrawAmount))} Điểm
+                      {withdrawFee > 0 && ` · thực nhận ${formatVND(Math.max(0, withdrawAmount - withdrawFee))} Điểm`}
                     </span>
                   </div>
                 )}
@@ -1998,10 +2013,7 @@ export default function WalletEscrow() {
                 <button
                   type="submit"
                   disabled={
-                    withdrawSubmitting ||
-                    !withdrawAmount ||
-                    withdrawAmount <= 0 ||
-                    withdrawAmount > maxWithdrawable
+                    withdrawSubmitting || withdrawAmountInvalid
                   }
                   className="flex-2 py-3 rounded-xl bg-[#15803D] hover:bg-[#166534] disabled:opacity-50 text-white font-extrabold text-sm transition shadow-md flex items-center justify-center gap-2 cursor-pointer"
                 >
@@ -2050,8 +2062,8 @@ export default function WalletEscrow() {
                 <span className="font-extrabold text-rose-600 text-sm">- {formatVND(withdrawReceipt.amount)} Điểm</span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-gray-500">Phí duy trì giữ lại:</span>
-                <span className="font-bold text-[#15803D]">50.000 Điểm</span>
+                <span className="text-gray-500">Phí rút tiền:</span>
+                <span className="font-bold text-[#15803D]">{formatVND(withdrawReceipt.fee ?? withdrawFee)} Điểm</span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-gray-500">Số dư còn lại:</span>

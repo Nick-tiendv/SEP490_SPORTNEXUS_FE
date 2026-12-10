@@ -124,7 +124,7 @@ export function buildOwnerCancelPenaltyPreview({
 export function formatOwnerCancelResultMessage(result, formatPoints) {
   const penaltyAmount = toPositiveNumber(result?.ownerPenaltyAmount ?? result?.penaltyAmount)
   const fairPlayPenalty = Math.abs(toPositiveNumber(result?.ownerFairPlayPenalty ?? result?.fairPlayPenalty) || 0)
-  const parts = ['Đã hủy đơn. Người đặt được hoàn 100% và nhận voucher 10%.']
+  const parts = ['Đã hủy đơn. Người đặt được hoàn 100% và nhận mã giảm giá đền bù.']
   if (penaltyAmount != null && penaltyAmount > 0) {
     parts.push(`Tiền phạt đã trừ vào ví: ${formatPoints(penaltyAmount)}.`)
   }

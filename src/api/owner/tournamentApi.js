@@ -1,5 +1,5 @@
 import { toBracket } from '../admin/tournamentApi.js'
-import { del, get, getList, patch, path, post, put } from './request.js'
+import { del, get, getList, patch, path, post, postWithMessage, put } from './request.js'
 
 const url = id => `/api/v1/tournaments/${path(id)}`
 
@@ -9,13 +9,22 @@ const url = id => `/api/v1/tournaments/${path(id)}`
 export const getMyTournaments = async (scope) => (await getList('/api/v1/tournaments/my-tournaments', scope ? { scope } : undefined)).items
 export const getFacilityTournaments = async facilityId => (await getList(`/api/v1/facilities/${path(facilityId)}/tournaments`)).items
 export const getTournament = id => get(url(id))
-// CreateTournamentRequest: facilityId, categoryId, name, startDate, endDate, registrationDeadline, rules,
+// CreateTournamentRequest: facilityId, categoryId, name, startDate, endDate, registrationDeadline, rules, rulesFileUrl (PDF),
+// defaultBracketFormat (KNOCKOUT | ROUND_ROBIN | GROUP_KNOCKOUT), requestedSchedule[{ date, session, courtIds }]
+// (BE gom mọi ca của các sân trong ngày / buổi và giữ ngay khi gửi; 409 kèm data.conflicts nếu có ca vừa bị đặt mất),
 // tier (AMATEUR | SEMI_PRO | PRO), purpose (EXCHANGE | COMMERCIAL | DEVELOPMENT | INTERNAL), minRating, maxRating, minRatedMatches,
-// children[{ name, categoryType, maxParticipants, minParticipants, entryFee, prizes, minTeamSize, maxTeamSize }].
-// Giải thưởng chỉ để hiển thị (BTC trao ngoài hệ thống), không giữ quỹ trong ví. Owner hoặc Player tạo; giải của Player chờ Admin duyệt.
+// categoryType (0 đơn | 1 đội | 2 đôi bốc thăm), maxParticipants, minParticipants, entryFee, prizes, minTeamSize, maxTeamSize (giải 1 tầng, BE 24/11).
+// Response: { tournamentId, approvalStatus }.
+// Giải thưởng chỉ để hiển thị (BTC trao ngoài hệ thống), không giữ quỹ trong ví. Owner hoặc Player tạo; mọi giải chờ Admin duyệt (nhóm chốt 23/11).
 export const createTournament = payload => post('/api/v1/tournaments', payload)
-// UpdateTournamentInfoRequest: name, startDate, endDate, registrationDeadline, imageUrl, rules (null = giữ nguyên). Dùng id giải mẹ hoặc bảng con.
-// entryFee: lệ phí bảng đấu, gửi với id bảng con, chỉ khi bảng còn mở và chưa có ai đăng ký.
+// Cửa sổ chọn sân khi tạo giải: sân con cùng môn đang hoạt động của cơ sở trong ngày (yyyy-MM-dd) / buổi.
+// Mỗi sân: { courtId, courtName, available, reason, totalSlots, freeSlots, slots[{ slotId, startTime, endTime, available, reason }] }
+export const getCourtAvailability = async ({ facilityId, categoryId, date, session }) => {
+  const data = await get('/api/v1/tournaments/court-availability', { facilityId, categoryId, date, session })
+  return Array.isArray(data) ? data : []
+}
+// UpdateTournamentInfoRequest: name, startDate, endDate, registrationDeadline, imageUrl, rules (null = giữ nguyên). Mọi API giải đấu dùng id giải.
+// entryFee: chỉ sửa khi giải còn mở và chưa có ai đăng ký.
 export const updateTournamentInfo = (id, payload) => put(url(id), payload)
 export const deleteTournament = id => del(url(id))
 export const cancelTournament = (id, reason) => patch(`${url(id)}/cancel-tournament`, { reason })
@@ -26,13 +35,18 @@ export const getParticipants = async id => (await getList(`${url(id)}/participan
 export const addParticipant = (id, payload) => post(`${url(id)}/participants`, payload)
 
 // ---------- Lời mời giải nội bộ (purpose = INTERNAL) ----------
-// Mời VĐV (userId / phone) hoặc đội (teamId; đội trưởng nhận lời mời) vào bảng đấu; người được mời chấp nhận mới được đăng ký
+// Mời VĐV (userId / phone) hoặc đội (teamId; đội trưởng nhận lời mời) vào giải; người được mời chấp nhận mới được đăng ký
 export const inviteToTournament = (childId, { userId, phone, teamId, message }) =>
   post(`${url(childId)}/invitations`, { userId: userId || null, phone: phone || null, teamId: teamId || null, message: message || null })
 export const getTournamentInvitations = async childId => (await getList(`${url(childId)}/invitations`)).items
 export const cancelTournamentInvitation = invitationId => del(`/api/v1/tournaments/invitations/${path(invitationId)}`)
 export const removeParticipant = (id, participantId) => del(`${url(id)}/participants/${path(participantId)}`)
-export const checkInParticipant = (id, { participantId, qrCode }) => post(`${url(id)}/check-in`, { participantId, qrCode })
+// Điểm danh theo trận (BE 01/12): { qrCode: "TM-…" | "TN-…" } hoặc { participantId, matchId? } (bỏ matchId = trận sớm nhất chưa điểm danh)
+export const checkInParticipant = (id, { participantId = null, qrCode = null, matchId = null }) =>
+  post(`${url(id)}/check-in`, { participantId, qrCode, matchId })
+// Kiểm tra mã trước, không ghi gì: { canCheckIn, reason, fullName, avatarUrl, teamName, matchId, roundName, startTime, courtName }
+export const previewCheckIn = (id, { participantId = null, qrCode = null, matchId = null }) =>
+  post(`${url(id)}/check-in/preview`, { participantId, qrCode, matchId })
 
 // ---------- Bốc thăm & nhánh đấu ----------
 export const executeRandomPairing = id => post(`${url(id)}/execute-random-pairing`)
@@ -57,7 +71,8 @@ export const assignMatchCourt = (matchId, courtSlotId) => put(`/api/v1/matches/$
 // ---------- Giữ sân cho giải ----------
 // TournamentCourtBlockRequest: courtIds, dateFrom, dateTo, startTime, endTime.
 export const blockCourts = (id, payload) => post(`${url(id)}/court-blocks`, payload)
-export const releaseCourts = (id, payload) => post(`${url(id)}/court-blocks/release`, payload)
+// Trả { data: { matchedSlots, ... }, message }: message báo số ca Ban tổ chức đã thuê vẫn giữ (chỉ Admin trả được).
+export const releaseCourts = (id, payload) => postWithMessage(`${url(id)}/court-blocks/release`, payload)
 export const getCourtSchedule = id => get(`${url(id)}/court-schedule`)
 
 // PUT /api/v1/matches/{matchId}/officials: phân trọng tài cho trận
@@ -65,7 +80,7 @@ export const assignMatchOfficials = (matchId, staffIds) => put(`/api/v1/matches/
 
 // ---------- Nhân sự giải (trọng tài, người ghi điểm): người có accountId nhập được tỉ số ----------
 export const getTournamentStaff = async id => (await getList(`${url(id)}/staff`)).items
-// { fullName, phone, role: REFEREE | SCORER | OTHER, accountId?, note? }
+// { fullName, phone, role: REFEREE | CHECKIN | OTHER, accountId?, usernameOrEmail?, note? } (CHECKIN bắt buộc tài khoản)
 export const addTournamentStaff = (id, payload) => post(`${url(id)}/staff`, payload)
 export const removeTournamentStaff = (id, staffId) => del(`${url(id)}/staff/${path(staffId)}`)
 // PUT /api/v1/tournaments/{id}/staff/{staffId}: body giống thêm nhân sự (ghi đè toàn bộ)
@@ -73,5 +88,16 @@ export const updateTournamentStaff = (id, staffId, payload) => put(`${url(id)}/s
 
 // POST /auto-schedule: tự xếp ca + đề xuất trọng tài
 export const autoScheduleTournament = id => post(`${url(id)}/auto-schedule`)
-// Thiếu người khi hết hạn đăng ký: BTC chọn trong 24 giờ { decision: CANCEL | EXTEND | CONTINUE, newDeadline?, reason? }
+// Thiếu người khi hết hạn đăng ký: BTC chọn trong 24 giờ { decision: CANCEL | CONTINUE, reason? } (FE không dùng EXTEND: không cho gia hạn đăng ký)
 export const decideRegistration = (id, payload) => post(`${url(id)}/registration-decision`, payload)
+
+// ---------- Khiếu nại kết quả trận (BTC / Admin) ----------
+// GET /tournaments/{id}/match-complaints?status=OPEN|ALL (khiếu nại các trận của giải). MatchComplaintResponse: id, matchId,
+// tournamentId, tournamentName, roundName, participant1Name, participant2Name, winnerName, reporterId, reporterName, reason,
+// description, evidenceImageUrls, status, resolutionNote, createdAt, resolvedAt.
+export const getMatchComplaints = async (id, status = 'OPEN') => (await getList(`${url(id)}/match-complaints`, { status })).items
+// POST /match-complaints/{id}/decide: { decision: ACCEPT | REJECT, note } (note bắt buộc). Người khiếu nại có 24 giờ chuyển Admin.
+export const decideMatchComplaint = (complaintId, decision, note) => post(`/api/v1/match-complaints/${path(complaintId)}/decide`, { decision, note })
+// POST /match-complaints/{id}/resolve: { action: KEEP_SCORE | UPDATE_SCORE, score (như PUT /score), note } — sửa tỉ số và đóng trong 1 bước
+export const resolveMatchComplaint = (complaintId, { action, score, note }) =>
+  post(`/api/v1/match-complaints/${path(complaintId)}/resolve`, { action, score: score || null, note: note || null })

@@ -1,11 +1,11 @@
 import apiClient, { normalizeApiError } from '../apiClient.js'
+import { reviewTarget } from '../../utils/facilityReview.js'
 
 /**
  * Service quản lý đánh giá cơ sở và fair-play
  * Backend API:
  * - GET  /api/v1/fair-play/pending-ratings
- * - POST /api/v1/reviews/facility
- * - GET  /api/v1/facility-reviews/eligibility/{facilityId}
+ * - GET  /api/v1/facility-reviews/eligibility?bookingId= | lfgCardId= | tournamentId=
  * - POST /api/v1/facility-reviews
  * - GET  /api/v1/facility-reviews/my-reviews
  * - GET  /api/v1/facility-reviews/{reviewId}
@@ -47,72 +47,52 @@ export async function getMyGivenRatings(page = 1, pageSize = 10) {
 }
 
 /**
- * Kiểm tra điều kiện được phép đánh giá cơ sở (đã chơi tại sân)
- * GET /api/v1/facility-reviews/eligibility/{facilityId}
- * @param {string} facilityId
- * BE trả FacilityReviewEligibilityResponse { canReview, reason?, existingReviewId? } (docs 14.1).
+ * Kiểm tra được đánh giá 1 lượt chơi không (đã check-in và check-out, chưa đánh giá, không phải chủ sân)
+ * GET /api/v1/facility-reviews/eligibility?bookingId= (hoặc lfgCardId= / tournamentId=, đúng 1 trong 3)
+ * BE trả FacilityReviewEligibilityResponse { canReview, reason?, existingReviewId? }.
+ * @param {{ bookingId?: string, lfgCardId?: string, tournamentId?: string }} target
  * @returns {Promise<{ isEligible: boolean, message: string, existingReviewId: string|null }>}
  */
-export async function checkFacilityReviewEligibility(facilityId) {
-  if (!facilityId) return { isEligible: false, message: '', existingReviewId: null }
+export async function checkFacilityReviewEligibility(target) {
+  const params = reviewTarget(target || {})
+  if (!params) return { isEligible: false, message: '', existingReviewId: null }
   try {
-    const response = await apiClient.get(`/api/v1/facility-reviews/eligibility/${facilityId}`)
+    const response = await apiClient.get('/api/v1/facility-reviews/eligibility', { params })
     const data = response.data?.data ?? response.data?.result ?? response.data ?? {}
     return {
-      isEligible: Boolean(data.canReview ?? data.isEligible),
-      message: data.reason || data.message || '',
+      isEligible: Boolean(data.canReview),
+      message: data.reason || '',
       existingReviewId: data.existingReviewId || null,
     }
   } catch (error) {
     // Không tự cho phép khi lỗi: hiện lỗi để người dùng biết, BE vẫn kiểm tra lại khi gửi.
     const normalized = normalizeApiError(error)
-    return { isEligible: false, message: normalized.message || 'Không kiểm tra được điều kiện đánh giá cơ sở.', existingReviewId: null }
+    return { isEligible: false, message: normalized.message || 'Không kiểm tra được điều kiện đánh giá.', existingReviewId: null }
   }
 }
 
 /**
- * Gửi đánh giá cơ sở thể thao
- * POST /api/v1/facility-reviews
- * @param {Object} payload
- * @param {string} payload.facilityId - UUID cơ sở
- * @param {number} payload.rating - Số sao (1 - 5)
- * @param {string} payload.comment - Nhận xét
- * @returns {Promise<Object>}
+ * Gửi đánh giá sân cho 1 lượt chơi
+ * POST /api/v1/facility-reviews { bookingId | lfgCardId | tournamentId (đúng 1), rating (1-5), comment? }
+ * Không gửi facilityId nữa; gửi 2 id hoặc không có id nào BE trả 400.
+ * @returns {Promise<Object>} MyFacilityReviewResponse
  */
-export async function createFacilityReview(payload) {
-  if (!payload || !payload.facilityId || !payload.rating) {
-    throw new Error('Vui lòng chọn số sao đánh giá cơ sở')
-  }
+export async function createFacilityReview(payload = {}) {
+  const target = reviewTarget(payload)
+  if (!target) throw new Error('Không xác định được lượt chơi cần đánh giá')
+  if (!payload.rating) throw new Error('Vui lòng chọn số sao đánh giá sân')
   try {
-    const bodyPayload = {
-      facilityId: payload.facilityId,
+    const response = await apiClient.post('/api/v1/facility-reviews', {
+      ...target,
       rating: Number(payload.rating),
       comment: payload.comment ? String(payload.comment).trim() : '',
-    }
-    const response = await apiClient.post('/api/v1/facility-reviews', bodyPayload)
+    })
     const body = response.data
     return body?.data || body?.result || body
   } catch (error) {
-    console.warn('[reviewApi] Lỗi gửi đánh giá cơ sở (thử fallback /api/v1/reviews/facility):', error)
-    // Fallback sang endpoint /api/v1/reviews/facility nếu cần
-    try {
-      const fbResponse = await apiClient.post('/api/v1/reviews/facility', {
-        facilityId: payload.facilityId,
-        rating: Number(payload.rating),
-        comment: payload.comment ? String(payload.comment).trim() : '',
-      })
-      return fbResponse.data?.data || fbResponse.data
-    } catch {
-      throw normalizeApiError(error)
-    }
+    throw normalizeApiError(error)
   }
 }
-
-/**
- * Đánh giá cơ sở thể thao (endpoint thay thế)
- * POST /api/v1/reviews/facility
- */
-export const rateFacility = createFacilityReview
 
 /**
  * Lấy danh sách đánh giá sân của tôi
@@ -131,8 +111,7 @@ export async function getMyFacilityReviews(params = {}) {
     if (Array.isArray(data)) return { items: data, totalItems: data.length }
     return { items: [], totalItems: 0 }
   } catch (error) {
-    console.warn('[reviewApi] Lỗi lấy đánh giá sân của tôi:', error)
-    return { items: [], totalItems: 0 }
+    throw normalizeApiError(error)
   }
 }
 
@@ -199,7 +178,6 @@ export default {
   getPendingFairPlayRatings,
   checkFacilityReviewEligibility,
   createFacilityReview,
-  rateFacility,
   getMyFacilityReviews,
   getFacilityReviewById,
   updateFacilityReview,

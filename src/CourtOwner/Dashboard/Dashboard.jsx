@@ -6,7 +6,8 @@ import { Link } from 'react-router-dom'
 import { getOwnerBookings, getOwnerDashboard } from '../../api/owner'
 import { useOwnerContext } from '../Layout/ownerContext.js'
 import NoFacilityState from '../NoFacilityState.jsx'
-import { BookingComparisonPanel, CourtBookingsPanel, OwnerKpiCard } from './OwnerDashboardCharts.jsx'
+import { useLiveRefresh } from '../../hooks/useLiveRefresh.js'
+import { BookingComparisonPanel, CancellationReasonsPanel, CourtBookingsPanel, OwnerKpiCard } from './OwnerDashboardCharts.jsx'
 import './ownerDashboard.css'
 import './ownerPanels.css'
 
@@ -207,6 +208,9 @@ export default function Dashboard() {
   const [stats, setStats] = useState(null) // { key, data }
   const [statsError, setStatsError] = useState(null) // { key, message }
   const [todayBookings, setTodayBookings] = useState(null) // { facilityId, items }
+  // Có đơn mới / bị hủy, quay lại tab → tải lại số liệu (giữ số cũ trong lúc tải)
+  const [liveKey, setLiveKey] = useState(0)
+  useLiveRefresh(() => setLiveKey((value) => value + 1), { enabled: !!facilityId })
 
   useEffect(() => {
     if (!facilityId) return
@@ -216,7 +220,7 @@ export default function Dashboard() {
       .then((data) => !cancelled && setStats({ key, data }))
       .catch((error) => !cancelled && setStatsError({ key, message: error.message }))
     return () => { cancelled = true }
-  }, [facilityId, periodDays])
+  }, [facilityId, periodDays, liveKey])
 
   // Đơn hôm nay (đã thanh toán / đã check-in), sắp xếp theo giờ chơi
   useEffect(() => {
@@ -232,7 +236,7 @@ export default function Dashboard() {
       })
       .catch(() => !cancelled && setTodayBookings({ facilityId, items: [] }))
     return () => { cancelled = true }
-  }, [facilityId])
+  }, [facilityId, liveKey])
 
   const data = stats?.key === statsKey ? stats.data : null
   const statsLoadError = statsError?.key === statsKey ? statsError.message : ''
@@ -333,10 +337,30 @@ export default function Dashboard() {
           })()}
         </OwnerKpiCard>
 
-        <OwnerKpiCard tone="teal" label={`Doanh thu (${periodDays} ngày)`} icon="trending_up" value={statValue(data?.totalRevenue, formatVND)}>
-          {data ? `Online ${formatVND(data.onlineRevenue)} • Tại quầy ${formatVND(data.walkInRevenue)}` : 'Đơn đã thanh toán + phí hủy'}
+        {/* totalRevenue: giá trị đơn gộp (khách trả + bù voucher − hoàn khiếu nại), chưa trừ phí nền tảng, gồm cả đơn tại quầy */}
+        <OwnerKpiCard tone="teal" label={`Giá trị đơn (gộp, ${periodDays} ngày)`} icon="trending_up" value={statValue(data?.totalRevenue, formatVND)}>
+          <span title="Chưa trừ phí nền tảng, gồm cả đơn trả tại quầy">{data ? `Online ${formatVND(data.onlineRevenue)} • Tại quầy ${formatVND(data.walkInRevenue)}` : 'Chưa trừ phí nền tảng, gồm cả đơn trả tại quầy'}</span>
         </OwnerKpiCard>
       </div>
+
+      {/* Tiền thực về ví (đã trừ phí) + tiền thuê sân giải + Shop tại quầy */}
+      {data && (
+        <div className="owner-kpi-grid" style={{ marginTop: 18 }}>
+          <OwnerKpiCard tone="emerald" label={`Thực nhận về ví (${periodDays} ngày)`} icon="savings" value={statValue(data.walletRevenue, formatVND)}>
+            Chờ quyết toán: {formatVND(data.pendingSettlement)} • Phí nền tảng: {formatVND(data.platformFee)}
+          </OwnerKpiCard>
+          {Number(data.tournamentRentRevenue) > 0 && (
+            <OwnerKpiCard tone="amber" label="Thuê sân giải" icon="emoji_events" value={formatVND(data.tournamentRentRevenue)}>
+              Tiền thuê ca sân giải đã về ví (đã trừ phí)
+            </OwnerKpiCard>
+          )}
+          {data.shopRevenue != null && (
+            <OwnerKpiCard tone="blue" label="Shop tại quầy" icon="storefront" value={formatVND(data.shopRevenue)} unit={`(${data.shopOrders || 0} đơn)`}>
+              Tiền mặt tại quầy, không qua ví
+            </OwnerKpiCard>
+          )}
+        </div>
+      )}
 
       {/* SECTION 1: BIỂU ĐỒ DOANH THU THEO NGÀY & VIỆC CẦN XỬ LÝ */}
       <div className="owner-section-grid">
@@ -381,6 +405,9 @@ export default function Dashboard() {
           <BookingComparisonPanel facilityId={facilityId} />
           <CourtBookingsPanel courts={data?.revenueByCourt} periodDays={periodDays} loading={!data && !statsLoadError} error={statsLoadError} />
         </div>
+      )}
+      {facilityId && (
+        <CancellationReasonsPanel reasons={data?.cancellationReasons} periodDays={periodDays} loading={!data && !statsLoadError} error={statsLoadError} />
       )}
 
       {/* SECTION 2: KHÁCH ĐẶT SÂN HÔM NAY & HIỆU QUẢ TỪNG SÂN */}

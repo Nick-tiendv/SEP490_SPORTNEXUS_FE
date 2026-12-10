@@ -23,8 +23,13 @@ import { getMyFairPlay } from '../../api/player/lfgApi.js'
 import { getMyRatings, getMyAssessments } from '../../api/player/ratingApi.js'
 import { initialsOf } from '../../hooks/useCurrentUser.js'
 import { getMyBookings } from '../../api/player/bookingApi.js'
+import SplitBookings from '../Booking/SplitBookings.jsx'
+import FacilityReviewAction from '../Rating/FacilityReviewAction.jsx'
+import { canEditReview, reviewPlayLine, REVIEW_DELETE_CONFIRM, REVIEW_EDIT_ONCE_NOTE } from '../../utils/facilityReview.js'
 import { enrichPlayerBookings } from '../../api/player/bookingApi.js'
 import { uploadImage } from '../../api/player/uploadApi.js'
+import { canEscalateComplaint } from '../../CourtOwner/Tournament/tournamentRules.js'
+import IdentityVerificationRow from './IdentityVerification.jsx'
 import { clearPhoneVerification, confirmPhoneCode, isFirebasePhoneEnabled, sendPhoneCode } from '../../Auth/firebasePhone.js'
 import {
   getMyFacilityReviews,
@@ -37,21 +42,13 @@ import {
   createReport,
   getMyReports,
   withdrawReport,
+  escalateMatchComplaint,
 } from '../../api/player/reportApi.js'
 import {
   getNotificationSettings,
   updateNotificationSettings,
 } from '../../api/player/notificationApi.js'
 
-// Danh mục loại thông báo đồng bộ với GET/PUT /api/v1/notifications/settings (NotificationBell)
-const NOTIFICATION_TYPES_CATALOG = [
-  { code: 'BOOKING', label: 'Đặt sân & Lịch thi đấu', desc: 'Xác nhận đặt sân, đổi lịch và thông báo giờ chơi' },
-  { code: 'PAYMENT', label: 'Giao dịch ví & Nạp rút Escrow', desc: 'Biến động số dư, hoàn tiền cọc và thanh toán chia tiền' },
-  { code: 'CHECK_IN', label: 'Vé điện tử & Check-in QR', desc: 'Mã QR check-in, vé chia sẻ nhóm và cảnh báo giờ vào sân' },
-  { code: 'FEEDBACK', label: 'Đánh giá & Điểm Fair Play', desc: 'Lời khen bạn chơi, cập nhật uy tín và mời đánh giá sau trận' },
-  { code: 'COMMUNITY', label: 'Cộng đồng & Kèo LFG', desc: 'Lời mời ghép trận, bình luận bài viết và tương tác nhóm' },
-  { code: 'SYSTEM', label: 'Thông báo hệ thống & Bảo trì', desc: 'Cập nhật tính năng mới, bảo trì cụm sân và cảnh báo bảo mật' },
-]
 
 // Kiểm tra mật khẩu theo AccountRules của BE (6-64 ký tự, khác mật khẩu cũ, xác nhận khớp)
 const validateChangePasswordForm = (form) => {
@@ -119,6 +116,13 @@ const toUiSport = (sport) => {
 
 
 // Nhãn nguồn biến động điểm Fair Play (FairPlayAdjustment.Source)
+// Đơn đã hủy chỉ khiếu nại được tới 24 giờ sau mốc muộn hơn giữa lúc hủy và giờ kết thúc ca (quá hạn BE trả 400).
+const isCancelledComplaintExpired = (b) => {
+  if (String(b?.bookingStatus || b?.status || '').toUpperCase() !== 'CANCELLED') return false
+  const marks = [b.cancelledAt, b.endTime].map((value) => new Date(value).getTime()).filter(Number.isFinite)
+  return marks.length > 0 && Date.now() > Math.max(...marks) + 24 * 3600 * 1000
+}
+
 const FAIR_PLAY_SOURCES = {
   RATING: { label: 'Đánh giá từ bạn chơi', icon: 'star' },
   LATE: { label: 'Check-in muộn', icon: 'schedule' },
@@ -234,7 +238,8 @@ export default function Profile() {
   // Lịch sử cộng / trừ điểm Fair Play của tôi (GET /api/v1/fair-play/me)
   const [fairPlayHistory, setFairPlayHistory] = useState([])
   const [showNotificationModal, setShowNotificationModal] = useState(false)
-  const [disabledNotifTypes, setDisabledNotifTypes] = useState([])
+  const [notifSettingTypes, setNotifSettingTypes] = useState([])
+  const [notifSettingsError, setNotifSettingsError] = useState('')
   const [loadingNotifSettings, setLoadingNotifSettings] = useState(false)
   const [savingNotifSettings, setSavingNotifSettings] = useState(false)
   const [showHelpModal, setShowHelpModal] = useState(false)
@@ -474,20 +479,12 @@ export default function Profile() {
   const handleOpenNotificationModal = async () => {
     setShowNotificationModal(true)
     setLoadingNotifSettings(true)
+    setNotifSettingsError('')
     try {
-      const data = await getNotificationSettings()
-      if (data && Array.isArray(data.disabledTypes)) {
-        setDisabledNotifTypes(data.disabledTypes)
-      } else {
-        const saved = localStorage.getItem('sportnexus_disabled_notif_types')
-        if (saved) setDisabledNotifTypes(JSON.parse(saved))
-      }
+      setNotifSettingTypes(await getNotificationSettings())
     } catch (err) {
-      console.warn('[Profile] getNotificationSettings error:', err)
-      try {
-        const saved = localStorage.getItem('sportnexus_disabled_notif_types')
-        if (saved) setDisabledNotifTypes(JSON.parse(saved))
-      } catch { /* bỏ qua */ }
+      setNotifSettingTypes([])
+      setNotifSettingsError(err?.message || 'Không tải được cài đặt thông báo.')
     } finally {
       setLoadingNotifSettings(false)
     }
@@ -497,8 +494,7 @@ export default function Profile() {
   const handleSaveNotificationSettings = async () => {
     setSavingNotifSettings(true)
     try {
-      await updateNotificationSettings({ disabledTypes: disabledNotifTypes })
-      localStorage.setItem('sportnexus_disabled_notif_types', JSON.stringify(disabledNotifTypes))
+      await updateNotificationSettings(notifSettingTypes)
       triggerToast('✅ Đã lưu cài đặt thông báo!')
       setShowNotificationModal(false)
     } catch (err) {
@@ -571,6 +567,20 @@ export default function Profile() {
     }
   }
 
+  // Khiếu nại kết quả trận không đồng ý với BTC: chuyển Admin (POST /match-complaints/{id}/escalate, 1 lần)
+  const [escalating, setEscalating] = useState(null) // { id, reason }
+  const handleEscalateReport = async () => {
+    if (!escalating?.reason.trim()) { triggerToast('⚠️ Nhập lý do chuyển Admin.'); return }
+    try {
+      await escalateMatchComplaint(escalating.id, escalating.reason.trim())
+      triggerToast('Đã chuyển khiếu nại lên Admin phân xử.')
+      setEscalating(null)
+      loadReportData()
+    } catch (err) {
+      triggerToast(`⚠️ ${err?.message || 'Không chuyển được khiếu nại'}`)
+    }
+  }
+
   // Rút khiếu nại: POST /{reportId}/withdraw
   const handleWithdrawReport = async (reportId) => {
     if (!(await confirmDialog('Bạn có chắc chắn muốn rút khiếu nại này không?'))) return
@@ -585,7 +595,7 @@ export default function Profile() {
 
   // Xóa đánh giá cơ sở: DELETE /api/v1/facility-reviews/{reviewId}
   const handleDeleteFacilityReview = async (reviewId) => {
-    if (!(await confirmDialog('Bạn có chắc chắn muốn xóa đánh giá cơ sở này không?'))) return
+    if (!(await confirmDialog(REVIEW_DELETE_CONFIRM, { title: 'Xóa đánh giá', confirmLabel: 'Xóa đánh giá' }))) return
     try {
       await deleteFacilityReview(reviewId)
       triggerToast('Đã xóa đánh giá cơ sở.')
@@ -794,12 +804,11 @@ export default function Profile() {
       triggerToast('⚠️ Vui lòng nhập họ tên.')
       return
     }
-    // Họ tên, tên định danh (tên đăng nhập) và giới thiệu lưu lên backend (PUT /api/auth/me).
-    // SĐT đổi ở "Bảo mật tài khoản" (xác thực OTP), tổng số trận do hệ thống đếm, khu vực lấy từ khảo sát.
-    const username = (editForm.username || '').trim().replace(/^@/, '')
+    // Họ tên và giới thiệu lưu lên backend (PUT /api/auth/me). Tên đăng nhập (handle) bị khóa, không gửi.
+    // SĐT đổi ở "Bảo mật tài khoản" (xác thực OTP), khu vực lấy từ khảo sát.
     let saved
     try {
-      saved = await updateMyProfile({ fullName: editForm.name.trim(), avatarUrl: profile.avatarUrl ?? null, username: username || undefined, bio: editForm.bio ?? '' })
+      saved = await updateMyProfile({ fullName: editForm.name.trim(), avatarUrl: profile.avatarUrl ?? null, bio: editForm.bio ?? '' })
     } catch (error) {
       triggerToast(`⚠️ ${error?.message || 'Không cập nhật được hồ sơ.'}`)
       return
@@ -812,10 +821,7 @@ export default function Profile() {
     }))
     window.dispatchEvent(new CustomEvent('player-profile-updated', { detail: { name: saved?.fullName || editForm.name.trim() } }))
     setShowEditModal(false)
-    const usernameChanged = saved?.username && `@${saved.username}` !== profile.username
-    triggerToast(usernameChanged
-      ? `✅ Đã lưu hồ sơ. Từ nay đăng nhập bằng tên đăng nhập mới: ${saved.username}`
-      : '✅ Cập nhật thông tin hồ sơ người chơi thành công!')
+    triggerToast('✅ Cập nhật thông tin hồ sơ người chơi thành công!')
   }
 
   return (
@@ -1397,6 +1403,9 @@ export default function Profile() {
                   </span>
                 </div>
               </div>
+
+              {/* Xác minh danh tính (eKYC): cần để tổ chức giải */}
+              <IdentityVerificationRow defaultName={profile.name} />
 
               {/* 2. Cài đặt thông báo (GET/PUT /api/v1/notifications/settings) */}
               <div
@@ -2149,16 +2158,23 @@ export default function Profile() {
                 <input
                   type="text"
                   value={editForm.username}
-                  onChange={(e) => setEditForm({ ...editForm, username: e.target.value })}
+                  readOnly
+                  disabled
                   style={{
                     width: '100%',
                     padding: '10px 14px',
                     borderRadius: '12px',
-                    border: '1px solid #D1D5DB',
+                    border: '1px solid #E5E7EB',
                     fontSize: '14px',
                     outline: 'none',
+                    background: '#F9FAFB',
+                    color: '#4B5563',
+                    cursor: 'not-allowed',
                   }}
                 />
+                <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#6B7280' }}>
+                  Tên đăng nhập không thể thay đổi.
+                </p>
               </div>
 
               <div>
@@ -2180,28 +2196,6 @@ export default function Profile() {
                 </div>
                 <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#6B7280' }}>
                   Đổi số trong mục "Bảo mật tài khoản" (cần xác thực mã OTP gửi tới số mới).
-                </p>
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#374151', marginBottom: '6px' }}>
-                  Tổng số trận đã đấu
-                </label>
-                <div
-                  style={{
-                    width: '100%',
-                    padding: '10px 14px',
-                    borderRadius: '12px',
-                    border: '1px solid #E5E7EB',
-                    fontSize: '14px',
-                    background: '#F9FAFB',
-                    color: '#4B5563',
-                  }}
-                >
-                  {profile.matchesPlayed ?? 0}
-                </div>
-                <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#6B7280' }}>
-                  Hệ thống tự đếm theo số lần check-in (đặt sân, kèo, giải đấu).
                 </p>
               </div>
 
@@ -2631,8 +2625,11 @@ export default function Profile() {
                   myFacilityReviews.map((rev, idx) => {
                     const rId = rev.id || rev.reviewId || idx
                     const facilityTitle = rev.facilityName || rev.facility?.name || 'Cơ sở SportNexus'
-                    const ratingScore = rev.rating || rev.stars || 5
-                    const commentText = rev.comment || rev.content || 'Đã đánh giá chất lượng sân tốt.'
+                    // Không tự điền số sao / nhận xét giả khi BE không trả
+                    const ratingScore = Number(rev.rating ?? rev.stars) || 0
+                    const commentText = rev.comment || rev.content || ''
+                    // FacilityReviewResponse: phản hồi của chủ sân là ownerReply
+                    const ownerReplyText = rev.ownerReply || rev.response || ''
                     const reviewDate = rev.createdAt ? new Date(rev.createdAt).toLocaleDateString('vi-VN') : 'Gần đây'
 
                     return (
@@ -2677,6 +2674,10 @@ export default function Profile() {
                               <div style={{ fontSize: '14px', fontWeight: 700, color: '#1F2937' }}>
                                 {facilityTitle}
                               </div>
+                              {/* Lượt chơi được đánh giá: "Sân 2 · 19:00 05/12" / tên giải; đánh giá cũ không có thì bỏ trống */}
+                              {reviewPlayLine(rev) && (
+                                <div style={{ fontSize: '11.5px', color: '#475569', fontWeight: 600 }}>{reviewPlayLine(rev)}</div>
+                              )}
                               <div style={{ fontSize: '11px', color: '#6B7280' }}>
                                 Ngày đánh giá: {reviewDate}
                               </div>
@@ -2692,18 +2693,18 @@ export default function Profile() {
                               ))}
                             </div>
                             <span style={{ fontSize: '12px', fontWeight: 700, color: '#1F2937' }}>
-                              {ratingScore}/5
+                              {ratingScore || '—'}/5
                             </span>
                           </div>
                         </div>
 
                         <div style={{ fontSize: '13px', color: '#374151', padding: '8px 12px', background: '#F9FAFB', borderRadius: '10px', marginBottom: '10px' }}>
-                          “{commentText}”
+                          {commentText ? `“${commentText}”` : <em style={{ color: '#9CA3AF' }}>Không có nhận xét.</em>}
                         </div>
 
-                        {rev.response && (
+                        {ownerReplyText && (
                           <div style={{ fontSize: '12px', color: '#15803D', background: '#F0FDF4', padding: '8px 12px', borderRadius: '8px', marginBottom: '10px', borderLeft: '3px solid #15803D' }}>
-                            <strong>Phản hồi từ chủ sân:</strong> {rev.response}
+                            <strong>Phản hồi từ chủ sân:</strong> {ownerReplyText}
                           </div>
                         )}
 
@@ -2731,11 +2732,13 @@ export default function Profile() {
                             Xem chi tiết
                           </button>
 
+                          {/* Sửa được 1 lần trong 48 giờ: editableUntil = null khi đã sửa */}
+                          {canEditReview(rev) ? (
                           <button
                             type="button"
                             onClick={() => {
                               setEditingFacilityReview(rev)
-                              setEditFacilityRating(ratingScore)
+                              setEditFacilityRating(ratingScore || 5)
                               setEditFacilityComment(commentText)
                             }}
                             style={{
@@ -2757,6 +2760,9 @@ export default function Profile() {
                             </span>
                             Chỉnh sửa
                           </button>
+                          ) : (
+                            <span style={{ alignSelf: 'center', fontSize: '11px', color: '#94A3B8' }}>Đã hết lượt sửa</span>
+                          )}
 
                           <button
                             type="button"
@@ -2816,8 +2822,11 @@ export default function Profile() {
                 </div>
                 <div style={{ fontSize: '12.5px', color: '#374151', display: 'flex', flexDirection: 'column', gap: '6px' }}>
                   <div><strong>Mã đánh giá:</strong> #{selectedFacilityReviewDetail.id || selectedFacilityReviewDetail.reviewId}</div>
-                  <div><strong>Điểm sao:</strong> {selectedFacilityReviewDetail.rating || 5}/5 ⭐</div>
-                  <div><strong>Nội dung:</strong> “{selectedFacilityReviewDetail.comment || selectedFacilityReviewDetail.content}”</div>
+                  <div><strong>Điểm sao:</strong> {selectedFacilityReviewDetail.rating || '—'}/5 ⭐</div>
+                  <div><strong>Nội dung:</strong> {selectedFacilityReviewDetail.comment || selectedFacilityReviewDetail.content ? `“${selectedFacilityReviewDetail.comment || selectedFacilityReviewDetail.content}”` : 'Không có nhận xét.'}</div>
+                  {(selectedFacilityReviewDetail.ownerReply || selectedFacilityReviewDetail.response) && (
+                    <div><strong>Phản hồi từ chủ sân:</strong> {selectedFacilityReviewDetail.ownerReply || selectedFacilityReviewDetail.response}</div>
+                  )}
                   {selectedFacilityReviewDetail.tags && (
                     <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '4px' }}>
                       {(Array.isArray(selectedFacilityReviewDetail.tags) ? selectedFacilityReviewDetail.tags : [selectedFacilityReviewDetail.tags]).map((t, idx) => (
@@ -2845,6 +2854,7 @@ export default function Profile() {
                 <h4 style={{ margin: '0 0 10px', fontSize: '14px', fontWeight: 800, color: '#1D4ED8' }}>
                   Chỉnh sửa đánh giá cơ sở #{editingFacilityReview.id || editingFacilityReview.reviewId}
                 </h4>
+                <p style={{ margin: '0 0 10px', fontSize: '12px', fontWeight: 600, color: '#B45309' }}>{REVIEW_EDIT_ONCE_NOTE}</p>
 
                 <div style={{ marginBottom: '10px' }}>
                   <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#374151', marginBottom: '4px' }}>
@@ -3008,6 +3018,9 @@ export default function Profile() {
               </button>
             </div>
 
+            {/* Đơn chia tiền đang chờ góp: góp tiền / trả nốt / xem ai đã góp */}
+            <SplitBookings />
+
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
               {loadingBookings ? (
                 <div style={{ textAlign: 'center', padding: '24px', color: '#6B7280', fontSize: '13px' }}>
@@ -3061,6 +3074,12 @@ export default function Profile() {
                       <div style={{ fontSize: '13.5px', fontWeight: 800, color: '#15803D' }}>
                         {(Number(b.totalAmount ?? b.totalPrice) || 0).toLocaleString('vi-VN')} Điểm
                       </div>
+                      {/* Đơn đã chơi được hoàn do khiếu nại vẫn giữ trạng thái CHECKED_IN / PAID */}
+                      {String(b.bookingStatus || b.status || '').toUpperCase() !== 'CANCELLED' && Number(b.refundedAmount) > 0 && (
+                        <div style={{ fontSize: '11.5px', fontWeight: 700, color: '#B45309' }}>
+                          Đã hoàn {Number(b.refundedAmount).toLocaleString('vi-VN')} Điểm do khiếu nại
+                        </div>
+                      )}
                       <button
                         type="button"
                         onClick={() => {
@@ -3081,6 +3100,12 @@ export default function Profile() {
                       >
                         Vé QR →
                       </button>
+                      {/* Đánh giá sân theo đơn: chỉ đơn đã check-in mới có thể đánh giá (BE yêu cầu thêm check-out) */}
+                      {['CHECKED_IN', 'COMPLETED'].includes(String(b.bookingStatus || b.status || '').toUpperCase()) && (b.bookingId || b.id) && (
+                        <div style={{ marginTop: '6px' }}>
+                          <FacilityReviewAction target={{ bookingId: b.bookingId || b.id }} subject={b.facilityName || b.courtName} onChanged={loadMyFacilityReviews} />
+                        </div>
+                      )}
                     </div>
                   </div>
                 ))
@@ -3203,11 +3228,14 @@ export default function Profile() {
                   Chọn các loại thông báo bạn muốn nhận qua hệ thống:
                 </p>
 
-                {NOTIFICATION_TYPES_CATALOG.map((item) => {
-                  const isEnabled = !disabledNotifTypes.includes(item.code)
+                {notifSettingsError && (
+                  <p role="alert" style={{ margin: 0, fontSize: '13px', color: '#B91C1C' }}>{notifSettingsError}</p>
+                )}
+                {notifSettingTypes.map((item) => {
+                  const isEnabled = item.enabled
                   return (
                     <label
-                      key={item.code}
+                      key={item.type}
                       style={{
                         display: 'flex',
                         alignItems: 'flex-start',
@@ -3217,35 +3245,35 @@ export default function Profile() {
                         border: '1px solid',
                         borderColor: isEnabled ? '#BBF7D0' : '#E5E7EB',
                         background: isEnabled ? '#F0FDF4' : '#F9FAFB',
-                        cursor: 'pointer',
+                        cursor: item.mandatory ? 'not-allowed' : 'pointer',
                         transition: 'all 0.2s',
                       }}
                     >
                       <input
                         type="checkbox"
                         checked={isEnabled}
+                        disabled={item.mandatory}
                         onChange={(e) => {
-                          if (e.target.checked) {
-                            setDisabledNotifTypes(disabledNotifTypes.filter((t) => t !== item.code))
-                          } else {
-                            setDisabledNotifTypes([...disabledNotifTypes, item.code])
-                          }
+                          const enabled = e.target.checked
+                          setNotifSettingTypes((list) => list.map((t) => (t.type === item.type ? { ...t, enabled } : t)))
                         }}
                         style={{
                           marginTop: '3px',
                           width: '18px',
                           height: '18px',
                           accentColor: '#15803D',
-                          cursor: 'pointer',
+                          cursor: item.mandatory ? 'not-allowed' : 'pointer',
                         }}
                       />
                       <div style={{ flex: 1 }}>
                         <div style={{ fontSize: '13.5px', fontWeight: 700, color: isEnabled ? '#1C3524' : '#9CA3AF' }}>
                           {item.label}
                         </div>
-                        <div style={{ fontSize: '12px', color: '#6B7280', marginTop: '2px', lineHeight: 1.4 }}>
-                          {item.desc}
-                        </div>
+                        {item.mandatory && (
+                          <div style={{ fontSize: '12px', color: '#6B7280', marginTop: '2px', lineHeight: 1.4 }}>
+                            Bắt buộc, không tắt được
+                          </div>
+                        )}
                       </div>
                     </label>
                   )
@@ -3270,17 +3298,17 @@ export default function Profile() {
                   </button>
                   <button
                     type="button"
-                    disabled={savingNotifSettings}
+                    disabled={savingNotifSettings || notifSettingTypes.length === 0}
                     onClick={handleSaveNotificationSettings}
                     style={{
                       padding: '9px 20px',
                       borderRadius: '10px',
                       border: 'none',
-                      background: savingNotifSettings ? '#9CA3AF' : '#15803D',
+                      background: savingNotifSettings || notifSettingTypes.length === 0 ? '#9CA3AF' : '#15803D',
                       color: '#FFFFFF',
                       fontWeight: 700,
                       fontSize: '13px',
-                      cursor: savingNotifSettings ? 'not-allowed' : 'pointer',
+                      cursor: savingNotifSettings || notifSettingTypes.length === 0 ? 'not-allowed' : 'pointer',
                       display: 'flex',
                       alignItems: 'center',
                       gap: '6px',
@@ -3490,22 +3518,14 @@ export default function Profile() {
                       background: '#FFFFFF',
                     }}
                   >
-                    <option value="">-- Chọn lý do phản ánh --</option>
-                    {reportReasons.length > 0 ? (
-                      reportReasons.map((r) => (
-                        <option key={r.code || r.id} value={r.code || r.id}>
-                          {r.title || r.name || r.label || r.code}
-                        </option>
-                      ))
-                    ) : (
-                      <>
-                        <option value="SERVICE_QUALITY">Chất lượng dịch vụ sân (Mặt sân xấu, ánh sáng yếu)</option>
-                        <option value="UNAUTHORIZED_CANCEL">Chủ sân hủy lịch đột ngột / Trùng giờ</option>
-                        <option value="UNSPORTSMANLIKE">Người chơi cùng sân có hành vi thiếu chuẩn mực</option>
-                        <option value="PAYMENT_ISSUE">Sự cố thanh toán cọc / Hoàn tiền ví Escrow</option>
-                        <option value="OTHER">Lý do khác</option>
-                      </>
-                    )}
+                    <option value="">
+                      {reportReasons.length > 0 ? '-- Chọn lý do phản ánh --' : 'Không tải được danh sách lý do, vui lòng thử lại sau'}
+                    </option>
+                    {reportReasons.map((r) => (
+                      <option key={r.code || r.id} value={r.code || r.id}>
+                        {r.title || r.name || r.label || r.code}
+                      </option>
+                    ))}
                   </select>
                 </div>
 
@@ -3528,7 +3548,7 @@ export default function Profile() {
                       }}
                     >
                       <option value="">-- Chọn đơn đặt sân --</option>
-                      {myBookings.map((b) => (
+                      {myBookings.filter((b) => !isCancelledComplaintExpired(b)).map((b) => (
                         <option key={b.bookingId || b.id} value={b.bookingId || b.id}>
                           {b.facilityName || 'Đặt sân'}{b.courtName ? ` · ${b.courtName}` : ''} ({b.startTime ? new Date(b.startTime).toLocaleString('vi-VN') : ''})
                         </option>
@@ -3758,6 +3778,39 @@ export default function Profile() {
                             <strong>Kết quả xử lý từ BQT:</strong> {rpt.resolution}
                           </div>
                         )}
+
+                        {/* Khiếu nại kết quả trận giải: biên bản trọng tài, quyết định BTC, chuyển Admin */}
+                        {rpt.refereeNote && (
+                          <div style={{ fontSize: '12px', color: '#1E40AF', background: '#EFF6FF', padding: '8px 12px', borderRadius: '8px', marginBottom: '8px' }}>
+                            <strong>Biên bản trọng tài:</strong> {rpt.refereeNote}
+                          </div>
+                        )}
+                        {rpt.organizerDecisionNote && (
+                          <div style={{ fontSize: '12px', color: '#92400E', background: '#FFFBEB', padding: '8px 12px', borderRadius: '8px', marginBottom: '8px' }}>
+                            <strong>Quyết định của Ban tổ chức:</strong> {rpt.organizerDecisionNote}
+                          </div>
+                        )}
+                        {rpt.isEscalatedToAdmin && (
+                          <div style={{ fontSize: '12px', color: '#5B21B6', background: '#F5F3FF', padding: '8px 12px', borderRadius: '8px', marginBottom: '8px' }}>
+                            {rpt.escalationClosedAt ? 'Admin đã phân xử' : 'Đã chuyển Admin, đang chờ phân xử'}{rpt.adminNote ? `: ${rpt.adminNote}` : '.'}
+                          </div>
+                        )}
+                        {canEscalateComplaint(rpt) && (escalating?.id === rId ? (
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginBottom: '8px' }}>
+                            <textarea rows={2} maxLength={1000} value={escalating.reason} onChange={(e) => setEscalating({ id: rId, reason: e.target.value })}
+                              placeholder="Vì sao bạn không đồng ý với Ban tổ chức?" style={{ padding: '8px 10px', borderRadius: '8px', border: '1px solid #D1D5DB', fontSize: '12.5px' }} />
+                            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '6px' }}>
+                              <button type="button" onClick={() => setEscalating(null)} style={{ padding: '5px 12px', borderRadius: '8px', border: '1px solid #D1D5DB', background: '#FFFFFF', color: '#6B7280', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}>Thôi</button>
+                              <button type="button" onClick={handleEscalateReport} style={{ padding: '5px 12px', borderRadius: '8px', border: 'none', background: '#7C3AED', color: '#FFFFFF', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}>Gửi Admin</button>
+                            </div>
+                          </div>
+                        ) : (
+                          <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '6px' }}>
+                            <button type="button" onClick={() => setEscalating({ id: rId, reason: '' })} title="Chỉ chuyển được 1 lần, trong 24 giờ sau quyết định của Ban tổ chức" style={{ padding: '5px 12px', borderRadius: '8px', border: '1px solid #C4B5FD', background: '#FFFFFF', color: '#6D28D9', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}>
+                              Không đồng ý, chuyển Admin
+                            </button>
+                          </div>
+                        ))}
 
                         {isPending && (
                           <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '6px' }}>
@@ -4140,7 +4193,7 @@ export default function Profile() {
             {securityTab === 'email' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
                 <div style={{ padding: '12px', background: '#F0FDF4', borderRadius: '12px', border: '1px solid #DCFCE7', fontSize: '13px' }}>
-                  <strong>Email tài khoản:</strong> {profile.email || 'minh.nguyen@example.com'}
+                  <strong>Email tài khoản:</strong> {profile.email || '—'}
                 </div>
 
                 {!otpSent ? (

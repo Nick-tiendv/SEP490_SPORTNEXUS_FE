@@ -1,10 +1,11 @@
-import { VN_ADMIN_UNITS } from '../data/vnAdministrativeUnits.js'
+// Tiện ích địa chỉ cơ sở. Danh mục tỉnh / phường lấy từ API (GET /api/v1/master-data/provinces...),
+// các hàm đối chiếu ở đây nhận danh sách tên do API trả về, không giữ danh mục cứng trong FE.
 
 // Bỏ dấu tiếng Việt và đưa về chữ thường để tìm kiếm / đối chiếu không phân biệt dấu.
 export const normalizeVi = value =>
   String(value || '')
     .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[̀-ͯ]/g, '')
     .replace(/đ/gi, 'd')
     .toLowerCase()
     .trim()
@@ -26,93 +27,68 @@ const stripProvincePrefix = value =>
     .replace(/^(thành phố|tỉnh|tp\.?)\s+/i, '')
     .trim()
 
+// Cách viết tắt hay gặp trong dữ liệu cũ → khóa so khớp tên tỉnh (đã bỏ dấu, bỏ tiền tố)
 const PROVINCE_ALIASES = {
-  hcm: 'Thành phố Hồ Chí Minh',
-  tphcm: 'Thành phố Hồ Chí Minh',
-  hochiminhcity: 'Thành phố Hồ Chí Minh',
-  saigon: 'Thành phố Hồ Chí Minh',
-  sg: 'Thành phố Hồ Chí Minh',
-  hn: 'Thành phố Hà Nội',
-  hanoi: 'Thành phố Hà Nội',
-  dn: 'Thành phố Đà Nẵng',
-  danang: 'Thành phố Đà Nẵng',
-  hp: 'Thành phố Hải Phòng',
-  haiphong: 'Thành phố Hải Phòng',
-  ct: 'Thành phố Cần Thơ',
-  cantho: 'Thành phố Cần Thơ',
-  hue: 'Thành phố Huế',
-  thuathienhue: 'Thành phố Huế',
+  hcm: 'hochiminh',
+  tphcm: 'hochiminh',
+  hochiminhcity: 'hochiminh',
+  saigon: 'hochiminh',
+  sg: 'hochiminh',
+  hn: 'hanoi',
+  dn: 'danang',
+  hp: 'haiphong',
+  ct: 'cantho',
+  thuathienhue: 'hue',
 }
 
 const PROVINCE_SEARCH_KEYWORDS = {
-  'Thành phố Hồ Chí Minh': 'hcm tphcm tp hcm sai gon saigon sg',
-  'Thành phố Hà Nội': 'hn ha noi hanoi',
-  'Thành phố Đà Nẵng': 'dn da nang danang',
-  'Thành phố Hải Phòng': 'hp hai phong haiphong',
-  'Thành phố Cần Thơ': 'ct can tho cantho',
-  'Thành phố Huế': 'hue thua thien hue',
+  hochiminh: 'hcm tphcm tp hcm sai gon saigon sg',
+  hanoi: 'hn ha noi hanoi',
+  danang: 'dn da nang danang',
+  haiphong: 'hp hai phong haiphong',
+  cantho: 'ct can tho cantho',
+  hue: 'hue thua thien hue',
 }
 
-export const PROVINCE_OPTIONS = VN_ADMIN_UNITS.map(unit => ({
-  value: unit.name,
-  label: unit.name,
-  keywords: [stripProvincePrefix(unit.name), PROVINCE_SEARCH_KEYWORDS[unit.name] || ''].filter(Boolean).join(' '),
-}))
-
-export const findProvinceUnit = provinceName => VN_ADMIN_UNITS.find(unit => unit.name === provinceName) || null
-
-export const getWardOptions = provinceName => {
-  const unit = findProvinceUnit(provinceName)
-  if (!unit) return []
-  return unit.wards.map(ward => ({
-    value: ward,
-    label: ward,
-    keywords: stripWardPrefix(ward),
+// Lựa chọn cho SearchableSelect từ danh sách tên của API
+export const toProvinceOptions = names =>
+  names.map(name => ({
+    value: name,
+    label: name,
+    keywords: [stripProvincePrefix(name), PROVINCE_SEARCH_KEYWORDS[normalizeAreaKey(name)] || ''].filter(Boolean).join(' '),
   }))
-}
 
-export const canonicalProvince = value => {
+export const toWardOptions = names => names.map(name => ({ value: name, label: name, keywords: stripWardPrefix(name) }))
+
+// Tìm tên tỉnh trong danh mục khớp với chuỗi nhập (bỏ dấu, bỏ tiền tố, nhận viết tắt). Không khớp → ''.
+export const canonicalProvince = (provinceNames, value) => {
   const key = normalizeAreaKey(value)
   if (!key) return ''
-  return VN_ADMIN_UNITS.find(unit => normalizeAreaKey(unit.name) === key)?.name || PROVINCE_ALIASES[key] || ''
+  const target = PROVINCE_ALIASES[key] || key
+  return provinceNames.find(name => normalizeAreaKey(name) === target) || ''
 }
 
-export const canonicalWard = (provinceOrUnit, value) => {
-  const unit = typeof provinceOrUnit === 'string' ? findProvinceUnit(canonicalProvince(provinceOrUnit) || provinceOrUnit) : provinceOrUnit
+// Tìm tên phường / xã trong danh mục của tỉnh khớp với chuỗi nhập. Nhiều kết quả trùng khi bỏ dấu → không đoán, trả ''.
+export const canonicalWard = (wardNames, value) => {
   const raw = String(value || '').trim()
-  if (!unit || !raw) return ''
-  const wards = unit.wards || []
-
-  if (wards.includes(raw)) return raw
+  if (!raw) return ''
+  if (wardNames.includes(raw)) return raw
 
   const lower = raw.toLowerCase()
-  const caseInsensitive = wards.find(ward => ward.toLowerCase() === lower)
+  const caseInsensitive = wardNames.find(ward => ward.toLowerCase() === lower)
   if (caseInsensitive) return caseInsensitive
 
+  const single = list => (list.length === 1 ? list[0] : '')
   const noPrefixLower = stripWardPrefix(raw).toLowerCase()
-  if (noPrefixLower) {
-    const accentedMatches = wards.filter(ward => stripWardPrefix(ward).toLowerCase() === noPrefixLower)
-    if (accentedMatches.length === 1) return accentedMatches[0]
-  }
+  const accented = noPrefixLower && single(wardNames.filter(ward => stripWardPrefix(ward).toLowerCase() === noPrefixLower))
+  if (accented) return accented
 
   const normFull = normalizeVi(raw)
-  const normMatches = wards.filter(ward => normalizeVi(ward) === normFull)
-  if (normMatches.length === 1) return normMatches[0]
+  const unaccented = single(wardNames.filter(ward => normalizeVi(ward) === normFull))
+  if (unaccented) return unaccented
 
   const normNoPrefix = normalizeVi(stripWardPrefix(raw))
-  if (normNoPrefix) {
-    const bareMatches = wards.filter(ward => normalizeVi(stripWardPrefix(ward)) === normNoPrefix)
-    if (bareMatches.length === 1) return bareMatches[0]
-  }
-
-  return ''
-}
-
-export const isValidProvince = value => Boolean(findProvinceUnit(value))
-
-export const isValidWard = (provinceName, wardName) => {
-  const unit = findProvinceUnit(provinceName)
-  return Boolean(unit && wardName && unit.wards.includes(wardName))
+  return (normNoPrefix && single(wardNames.filter(ward => normalizeVi(stripWardPrefix(ward)) === normNoPrefix))) || ''
 }
 
 export const composeFacilityAddress = ({ street, district, province }) => {
@@ -134,58 +110,43 @@ export const withLegacyAddress = facility =>
       }
     : facility
 
+// Tách địa chỉ của cơ sở thành tỉnh / phường / số nhà để điền form.
+// Chưa đối chiếu danh mục: FacilityAddressFields đối chiếu với API sau khi tải xong
+// (tên không có trong danh mục thì chuyển sang "Dữ liệu cũ" để chọn lại).
 export const parseFacilityAddress = ({ address, province, district } = {}) => {
-  const rawAddress = String(address || '').trim()
-  const rawProvince = String(province || '').trim()
-  const rawDistrict = String(district || '').trim()
-
-  const parts = rawAddress
+  const parts = String(address || '')
     .split(',')
     .map(part => part.trim())
     .filter(Boolean)
-
-  let resolvedProvince = canonicalProvince(rawProvince)
-  if (!resolvedProvince && parts.length > 0) {
-    resolvedProvince = canonicalProvince(parts[parts.length - 1])
-  }
-
-  const provinceUnit = findProvinceUnit(resolvedProvince)
-  let resolvedDistrict = provinceUnit ? canonicalWard(provinceUnit, rawDistrict) : ''
-
-  if (!resolvedDistrict && provinceUnit && parts.length >= 2) {
-    const lastIsProvince = canonicalProvince(parts[parts.length - 1]) === resolvedProvince
-    const wardCandidate = lastIsProvince ? parts[parts.length - 2] : parts[parts.length - 1]
-    resolvedDistrict = canonicalWard(provinceUnit, wardCandidate)
-  }
-
-  // Tách phần tỉnh và phường ở cuối chuỗi địa chỉ (nếu đã có) để ô số nhà/tên đường không bị lặp khi lưu lại.
+  let resolvedProvince = String(province || '').trim()
+  let resolvedDistrict = String(district || '').trim()
   const streetParts = [...parts]
-  if (streetParts.length > 0) {
-    const last = streetParts[streetParts.length - 1]
-    const lastMatchesProvince =
-      (resolvedProvince && canonicalProvince(last) === resolvedProvince) || (rawProvince && normalizeAreaKey(last) === normalizeAreaKey(rawProvince))
-    if (lastMatchesProvince) streetParts.pop()
+  const sameProvince = (a, b) => {
+    const ka = normalizeAreaKey(a)
+    const kb = normalizeAreaKey(b)
+    return Boolean(ka) && (PROVINCE_ALIASES[ka] || ka) === (PROVINCE_ALIASES[kb] || kb)
   }
-  if (streetParts.length > 0) {
-    const last = streetParts[streetParts.length - 1]
-    const lastMatchesWard =
-      (provinceUnit && resolvedDistrict && canonicalWard(provinceUnit, last) === resolvedDistrict) ||
-      (rawDistrict && normalizeVi(last) === normalizeVi(rawDistrict))
-    if (lastMatchesWard) streetParts.pop()
-  }
+
+  // Không có tỉnh / phường riêng: suy từ cuối chuỗi địa chỉ "số nhà, phường, tỉnh"
+  if (!resolvedProvince && streetParts.length >= 2) resolvedProvince = streetParts[streetParts.length - 1]
+  const endsWithProvince = streetParts.length > 0 && sameProvince(streetParts[streetParts.length - 1], resolvedProvince)
+  if (endsWithProvince) streetParts.pop()
+  if (!resolvedDistrict && endsWithProvince && streetParts.length >= 2) resolvedDistrict = streetParts[streetParts.length - 1]
+  if (streetParts.length && resolvedDistrict && normalizeVi(streetParts[streetParts.length - 1]) === normalizeVi(resolvedDistrict)) streetParts.pop()
 
   return {
     province: resolvedProvince,
     district: resolvedDistrict,
     street: streetParts.join(', '),
-    legacyProvince: rawProvince && !resolvedProvince ? rawProvince : '',
-    legacyDistrict: rawDistrict && !resolvedDistrict ? rawDistrict : '',
+    legacyProvince: '',
+    legacyDistrict: '',
   }
 }
 
+// Form chỉ giữ tên đã có trong danh mục API (FacilityAddressFields xóa tên không khớp), nên chỉ cần kiểm tra đủ 3 phần.
 export const validateFacilityAddress = ({ province, district, street }) => {
-  if (!isValidProvince(province)) return 'Vui lòng chọn Tỉnh / Thành phố.'
-  if (!isValidWard(province, district)) return 'Vui lòng chọn Phường / Xã.'
+  if (!String(province || '').trim()) return 'Vui lòng chọn Tỉnh / Thành phố.'
+  if (!String(district || '').trim()) return 'Vui lòng chọn Phường / Xã.'
   if (!String(street || '').trim()) return 'Vui lòng nhập số nhà, tên đường.'
   return ''
 }

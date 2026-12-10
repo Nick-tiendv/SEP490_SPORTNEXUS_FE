@@ -13,6 +13,8 @@ import {
   updateNotificationSettings,
 } from '../../api/player/notificationApi.js'
 import { registerDeviceToken, unregisterDeviceToken } from '../../api/player/notificationApi.js'
+import { NOTIFICATIONS_SYNCED_EVENT, OPEN_NOTIFICATIONS_EVENT } from '../../components/mascot/mascotEvents.js'
+import { LIVE_REFRESH_EVENT } from '../../hooks/useLiveRefresh.js'
 
 // Icon / màu theo loại thông báo
 const TYPE_STYLES = {
@@ -35,9 +37,26 @@ const TYPE_STYLES = {
 const linkFor = (n, style) => {
   // Thông báo đền bù voucher khi chủ sân hủy ca: BE chưa có type riêng nên nhận theo nội dung.
   if (/mã giảm/i.test(`${n.title} ${n.message}`)) return '/wallet/vouchers'
+  // Được mời góp tiền đặt sân: mở khối "Đơn chia tiền đang chờ góp" ở trang chủ (chưa góp thì chưa có vé QR)
+  if (n.referenceType === 'BOOKING' && n.referenceId && /góp tiền/i.test(`${n.title} ${n.message}`)) return `/dashboard?splitBooking=${n.referenceId}`
   if (n.referenceType === 'BOOKING' && n.referenceId) return `/qr-pass?type=booking&bookingId=${n.referenceId}`
   if (n.referenceType === 'LFG' && n.referenceId) return `/community?tab=joined`
-  if (n.referenceType === 'TOURNAMENT') return '/tournament'
+  // "Đã check-in" của người chơi kèo (referenceType LFG_CARD, referenceId = id kèo): mở vé kèo (QR đã bị làm mờ)
+  if (n.referenceType === 'LFG_CARD' && n.referenceId) return `/qr-pass?type=lfg&cardId=${encodeURIComponent(n.referenceId)}`
+  // Được Admin tặng voucher (referenceType VOUCHER): mở ví voucher
+  if (n.referenceType === 'VOUCHER') return '/wallet/vouchers'
+  // Lời mời vào đội (referenceId = id lời mời): mở tab Đội của tôi, làm nổi lời mời đó
+  if (n.referenceType === 'TEAM_INVITATION' && n.referenceId) return `/tournament?tab=teams&invitation=${encodeURIComponent(n.referenceId)}`
+  // Thông báo đội (bị xóa khỏi đội, đội trưởng mới, lời mời được chấp nhận...): mở chi tiết đội
+  if (n.referenceType === 'TEAM' && n.referenceId) return `/tournament?tab=teams&teamId=${encodeURIComponent(n.referenceId)}`
+  // Chủ sân phản hồi / sửa phản hồi đánh giá cơ sở: đánh giá của tôi nằm ở trang hồ sơ
+  if (n.referenceType === 'FACILITY_REVIEW') return '/profile'
+  // "Trận đấu sắp bắt đầu" (60 phút trước trận) / "Đã điểm danh giải đấu": mở vé giải (mã QR từng trận)
+  if (n.referenceType === 'TOURNAMENT' && n.referenceId && /trận đấu sắp bắt đầu|đã điểm danh giải đấu/i.test(n.title || '')) {
+    return `/qr-pass?type=tournament&tournamentId=${encodeURIComponent(n.referenceId)}`
+  }
+  // referenceId = id giải (giải 1 tầng): mở thẳng chi tiết giải
+  if (n.referenceType === 'TOURNAMENT') return n.referenceId ? `/tournament?tournamentId=${encodeURIComponent(n.referenceId)}` : '/tournament'
   return style.link
 }
 const DEFAULT_STYLE = { icon: 'notifications', color: '#475569', bg: '#F1F5F9', link: '', linkText: 'Xem chi tiết' }
@@ -92,15 +111,6 @@ const FILTER_TABS = [
   { key: 'review', label: 'Đánh giá' },
 ]
 
-const NOTIFICATION_TYPES_CATALOG = [
-  { code: 'BOOKING', label: 'Đặt sân & Lịch thi đấu', desc: 'Xác nhận đặt sân, đổi lịch và thông báo giờ chơi' },
-  { code: 'PAYMENT', label: 'Giao dịch ví & Nạp rút Escrow', desc: 'Biến động số dư, hoàn tiền cọc và thanh toán chia tiền' },
-  { code: 'CHECK_IN', label: 'Vé điện tử & Check-in QR', desc: 'Mã QR check-in, vé chia sẻ nhóm và cảnh báo giờ vào sân' },
-  { code: 'FEEDBACK', label: 'Đánh giá & Điểm Fair Play', desc: 'Lời khen bạn chơi, cập nhật uy tín và mời đánh giá sau trận' },
-  { code: 'COMMUNITY', label: 'Cộng đồng & Kèo LFG', desc: 'Lời mời ghép trận, bình luận bài viết và tương tác nhóm' },
-  { code: 'SYSTEM', label: 'Thông báo hệ thống & Bảo trì', desc: 'Cập nhật tính năng mới, bảo trì cụm sân và cảnh báo bảo mật' },
-]
-
 // linkable = false: chỉ đánh dấu đã đọc, không chuyển trang (dùng cho Chủ sân vì link trong thông báo là trang Player)
 export default function NotificationBell({ linkable = true }) {
   const navigate = useNavigate()
@@ -113,15 +123,18 @@ export default function NotificationBell({ linkable = true }) {
   const [expandedId, setExpandedId] = useState(null)
   const containerRef = useRef(null)
 
-  // Thông báo lấy từ GET /api/v1/notifications, tải lại mỗi 60 giây và mỗi lần mở chuông
+  // Thông báo lấy từ GET /api/v1/notifications, tải lại mỗi 60 giây, khi số chưa đọc đổi (kiểm tra 15 giây/lần)
+  // và mỗi lần mở chuông
   const [notifications, setNotifications] = useState([])
+  const knownIdsRef = useRef(null) // id đã tải (null: chưa tải lần nào) để nhận ra thông báo mới
   const [loadError, setLoadError] = useState('')
 
   // State Cài đặt thông báo & Push token
   const [showSettingsModal, setShowSettingsModal] = useState(false)
   const [settingsLoading, setSettingsLoading] = useState(false)
   const [savingSettings, setSavingSettings] = useState(false)
-  const [disabledTypes, setDisabledTypes] = useState([])
+  const [settingTypes, setSettingTypes] = useState([])
+  const [settingsError, setSettingsError] = useState('')
   const [pushEnabled, setPushEnabled] = useState(() => {
     return localStorage.getItem('sportnexus_browser_push_enabled') === 'true'
   })
@@ -159,17 +172,48 @@ export default function NotificationBell({ linkable = true }) {
           setNotifications((prev) => [...prev.filter((n) => n.local), ...mapped])
           setLoadError('')
           fetchUnreadCount(mapped.filter((n) => !n.read).length)
+          // Mascot thông báo nổi dùng lại kết quả này để phát hiện thông báo mới
+          window.dispatchEvent(new CustomEvent(NOTIFICATIONS_SYNCED_EVENT, { detail: mapped }))
+          // Có thông báo mới (đặt sân, hủy, thanh toán…) → các màn đang mở tự tải lại (useLiveRefresh)
+          const known = knownIdsRef.current
+          if (known && mapped.some((n) => !known.has(n.id))) window.dispatchEvent(new CustomEvent(LIVE_REFRESH_EVENT))
+          knownIdsRef.current = new Set([...(known || []), ...mapped.map((n) => n.id)])
         })
         .catch((error) => !cancelled && setLoadError(error?.message || 'Không tải được thông báo.'))
         .finally(() => !cancelled && setLoading(false))
     }
     load()
     const timer = setInterval(load, 60000)
+    // Chưa có realtime: kiểm tra số chưa đọc (API nhẹ) mỗi 15 giây, đổi thì tải lại danh sách. Tab ẩn thì bỏ qua.
+    let lastCount = null
+    const check = () => {
+      if (document.visibilityState !== 'visible') return
+      getUnreadCount()
+        .then((count) => {
+          if (cancelled) return
+          if (lastCount !== null && count !== lastCount) load()
+          lastCount = count
+          setUnreadCount(count)
+        })
+        .catch(() => { /* lỗi mạng tạm thời: lần kiểm tra sau thử lại */ })
+    }
+    check()
+    const checkTimer = setInterval(check, 15000)
+    document.addEventListener('visibilitychange', check)
     return () => {
       cancelled = true
       clearInterval(timer)
+      clearInterval(checkTimer)
+      document.removeEventListener('visibilitychange', check)
     }
   }, [isOpen, fetchUnreadCount])
+
+  // Bấm bong bóng của mascot → mở danh sách thông báo
+  useEffect(() => {
+    const open = () => setIsOpen(true)
+    window.addEventListener(OPEN_NOTIFICATIONS_EVENT, open)
+    return () => window.removeEventListener(OPEN_NOTIFICATIONS_EVENT, open)
+  }, [])
 
   // Đóng khi click ngoài dropdown
   useEffect(() => {
@@ -318,16 +362,12 @@ export default function NotificationBell({ linkable = true }) {
   const handleOpenSettingsModal = async () => {
     setShowSettingsModal(true)
     setSettingsLoading(true)
+    setSettingsError('')
     try {
-      const data = await getNotificationSettings()
-      if (data && Array.isArray(data.disabledTypes)) {
-        setDisabledTypes(data.disabledTypes)
-      } else {
-        const saved = localStorage.getItem('sportnexus_disabled_notif_types')
-        if (saved) setDisabledTypes(JSON.parse(saved))
-      }
+      setSettingTypes(await getNotificationSettings())
     } catch (err) {
-      console.warn('[NotificationBell] getNotificationSettings error:', err)
+      setSettingTypes([])
+      setSettingsError(err?.message || 'Không tải được cài đặt thông báo.')
     } finally {
       setSettingsLoading(false)
     }
@@ -337,8 +377,7 @@ export default function NotificationBell({ linkable = true }) {
   const handleSaveSettings = async () => {
     setSavingSettings(true)
     try {
-      await updateNotificationSettings({ disabledTypes })
-      localStorage.setItem('sportnexus_disabled_notif_types', JSON.stringify(disabledTypes))
+      await updateNotificationSettings(settingTypes)
       triggerToast('🎉 Đã cập nhật cài đặt thông báo thành công!')
       setShowSettingsModal(false)
     } catch (err) {
@@ -761,12 +800,15 @@ export default function NotificationBell({ linkable = true }) {
                   <h4 style={{ margin: '0 0 10px', fontSize: '13px', fontWeight: 800, color: '#1F2937' }}>
                     Chọn loại thông báo bạn muốn nhận:
                   </h4>
+                  {settingsError && (
+                    <p role="alert" style={{ margin: 0, fontSize: '12.5px', color: '#B91C1C' }}>{settingsError}</p>
+                  )}
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                    {NOTIFICATION_TYPES_CATALOG.map((cat) => {
-                      const isDisabled = disabledTypes.includes(cat.code)
+                    {settingTypes.map((cat) => {
+                      const isDisabled = !cat.enabled
                       return (
                         <label
-                          key={cat.code}
+                          key={cat.type}
                           style={{
                             display: 'flex',
                             alignItems: 'flex-start',
@@ -775,28 +817,28 @@ export default function NotificationBell({ linkable = true }) {
                             borderRadius: '12px',
                             border: '1px solid #E5E7EB',
                             background: isDisabled ? '#F9FAFB' : '#FFFFFF',
-                            cursor: 'pointer',
+                            cursor: cat.mandatory ? 'not-allowed' : 'pointer',
                           }}
                         >
                           <input
                             type="checkbox"
                             checked={!isDisabled}
+                            disabled={cat.mandatory}
                             onChange={(e) => {
-                              if (e.target.checked) {
-                                setDisabledTypes(disabledTypes.filter((t) => t !== cat.code))
-                              } else {
-                                setDisabledTypes([...disabledTypes, cat.code])
-                              }
+                              const enabled = e.target.checked
+                              setSettingTypes((list) => list.map((t) => (t.type === cat.type ? { ...t, enabled } : t)))
                             }}
-                            style={{ marginTop: '2px', width: '16px', height: '16px', accentColor: '#15803D', cursor: 'pointer' }}
+                            style={{ marginTop: '2px', width: '16px', height: '16px', accentColor: '#15803D', cursor: cat.mandatory ? 'not-allowed' : 'pointer' }}
                           />
                           <div>
                             <div style={{ fontSize: '13px', fontWeight: 700, color: isDisabled ? '#9CA3AF' : '#1F2937' }}>
                               {cat.label}
                             </div>
-                            <div style={{ fontSize: '11.5px', color: '#6B7280' }}>
-                              {cat.desc}
-                            </div>
+                            {cat.mandatory && (
+                              <div style={{ fontSize: '11.5px', color: '#6B7280' }}>
+                                Bắt buộc, không tắt được
+                              </div>
+                            )}
                           </div>
                         </label>
                       )
@@ -823,17 +865,17 @@ export default function NotificationBell({ linkable = true }) {
                   </button>
                   <button
                     type="button"
-                    disabled={savingSettings}
+                    disabled={savingSettings || settingTypes.length === 0}
                     onClick={handleSaveSettings}
                     style={{
                       padding: '9px 20px',
                       borderRadius: '10px',
                       border: 'none',
-                      background: savingSettings ? '#9CA3AF' : '#15803D',
+                      background: savingSettings || settingTypes.length === 0 ? '#9CA3AF' : '#15803D',
                       color: '#FFFFFF',
                       fontWeight: 700,
                       fontSize: '12.5px',
-                      cursor: savingSettings ? 'not-allowed' : 'pointer',
+                      cursor: savingSettings || settingTypes.length === 0 ? 'not-allowed' : 'pointer',
                       display: 'flex',
                       alignItems: 'center',
                       gap: '6px',

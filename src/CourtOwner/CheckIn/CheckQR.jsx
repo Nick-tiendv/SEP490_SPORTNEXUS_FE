@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import jsQR from 'jsqr'
-import { checkInBooking, getOwnerBookings, scanQrCode } from '../../api/owner'
+import { checkInBooking, getOwnerBookings, previewQrCode, scanQrCode } from '../../api/owner'
 import { pick } from '../../api/owner/request.js'
 import { useOwnerContext } from '../Layout/ownerContext.js'
 import NoFacilityState from '../NoFacilityState.jsx'
+import { useLiveRefresh } from '../../hooks/useLiveRefresh.js'
 
 const VN_TIME_ZONE = 'Asia/Ho_Chi_Minh'
 const todayVN = () => new Intl.DateTimeFormat('en-CA', { timeZone: VN_TIME_ZONE }).format(new Date())
@@ -30,6 +31,55 @@ const toBooking = (raw) => ({
 })
 
 const TICKET_TYPE_LABEL = { BOOKING: 'Vé đặt sân', LFG: 'Vé kèo ghép', TOURNAMENT: 'Vé giải đấu' }
+const initialsOf = (name) => (name || '?').trim().split(/\s+/).map((w) => w[0]).slice(-2).join('').toUpperCase()
+
+// Kết quả bước "Kiểm tra" (/checkin/preview): ảnh, họ tên, loại vé, thông tin vé; chưa check-in được thì hiện lý do
+function PreviewCard({ preview }) {
+  const d = preview.data || {}
+  const t = d.ticket || {}
+  const type = String(d.ticketType || '').toUpperCase()
+  const rows = (type === 'TOURNAMENT'
+    ? [['Giải', t.tournamentName], ['Đội', t.teamName]]
+    : [
+        ['Cơ sở', t.facilityName],
+        ['Sân', t.courtName],
+        ['Giờ chơi', t.startTime ? `${toClockVN(t.startTime)} - ${toClockVN(t.endTime)}` : null],
+        ...(type === 'LFG' ? [['Bên', t.side], ['Tiền giữ', t.amountHeld != null ? `${new Intl.NumberFormat('vi-VN').format(Number(t.amountHeld) || 0)} Điểm` : null]] : []),
+        ...(type === 'BOOKING' && t.isHost != null ? [['Vai trò', t.isHost ? 'Người đặt' : 'Người cùng chơi']] : []),
+      ]
+  ).concat(t.isCheckedIn != null ? [['Trạng thái', t.isCheckedIn ? 'Đã check-in' : 'Chưa check-in']] : []).filter(([, value]) => value)
+  return (
+    <div style={{ marginBottom: '16px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '14px', marginBottom: '12px' }}>
+        {d.avatarUrl
+          ? <img src={d.avatarUrl} alt={d.fullName || 'Chủ vé'} style={{ width: '72px', height: '72px', borderRadius: '50%', objectFit: 'cover', border: '3px solid #10B981' }} />
+          : <span style={{ width: '72px', height: '72px', borderRadius: '50%', display: 'grid', placeItems: 'center', background: '#DCFCE7', color: '#047857', fontSize: '26px', fontWeight: 700 }}>{initialsOf(d.fullName)}</span>}
+        <div>
+          <strong style={{ display: 'block', fontSize: '17px', color: '#0F172A' }}>{d.fullName || '—'}</strong>
+          <span style={{ fontSize: '12.5px', color: '#475569', fontWeight: 600 }}>{TICKET_TYPE_LABEL[type] || d.ticketType || 'Vé'}</span>
+          <span style={{ display: 'block', fontSize: '12px', color: '#B45309', fontWeight: 600 }}>Đối chiếu ảnh với người cầm vé</span>
+        </div>
+      </div>
+      {rows.length > 0 && (
+        <div style={{ background: '#F8FAFC', borderRadius: '12px', padding: '12px 14px', border: '1px solid #CBD5E1', marginBottom: '10px' }}>
+          {rows.map(([label, value]) => (
+            <div key={label} style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', fontSize: '13px', marginBottom: '4px' }}>
+              <span style={{ color: '#475569', fontWeight: 700 }}>{label}:</span>
+              <strong style={{ color: '#0F172A', textAlign: 'right' }}>{value}</strong>
+            </div>
+          ))}
+        </div>
+      )}
+      {d.canCheckIn === true ? (
+        <div style={{ color: '#047857', fontSize: '13px', fontWeight: 600 }}>{preview.message || 'Vé hợp lệ, bấm Check-in để xác nhận.'}</div>
+      ) : (
+        <div style={{ background: '#FFFBEB', border: '1px solid #FDE68A', color: '#92400E', borderRadius: '10px', padding: '10px 12px', fontSize: '13px', fontWeight: 600 }}>
+          {d.reason || 'Vé này chưa check-in được.'}
+        </div>
+      )}
+    </div>
+  )
+}
 
 export default function CheckQR() {
   const { facilityId, facility, wallet, refreshWallet } = useOwnerContext()
@@ -44,6 +94,9 @@ export default function CheckQR() {
 
   const [manualCode, setManualCode] = useState('')
   const [pendingCode, setPendingCode] = useState(null)
+  // Bước 1 "Kiểm tra": thông tin chủ vé từ /checkin/preview ({ code, data, message } hoặc { code, error })
+  const [preview, setPreview] = useState(null)
+  const [checking, setChecking] = useState(false)
   const [result, setResult] = useState(null) // { ok, code, message, data, time }
   const [busy, setBusy] = useState(false)
   const [sessionLogs, setSessionLogs] = useState([])
@@ -70,6 +123,8 @@ export default function CheckQR() {
   }, [facilityId, reloadKey])
 
   const reloadToday = () => setReloadKey((value) => value + 1)
+  // Có đơn mới / bị hủy, quay lại tab → tự tải lại danh sách hôm nay
+  useLiveRefresh(reloadToday, { enabled: !!facilityId })
   const todayData = today?.key.split('|')[0] === facilityId ? today : null
   const todayLoadError = todayError?.key === todayKey ? todayError.message : ''
 
@@ -102,8 +157,7 @@ export default function CheckQR() {
       const qr = jsQR(image.data, image.width, image.height, { inversionAttempts: 'dontInvert' })
       if (qr?.data) {
         stopCamera()
-        setPendingCode(qr.data.trim())
-        setResult(null)
+        runPreview(qr.data.trim())
         return
       }
     }
@@ -123,6 +177,7 @@ export default function CheckQR() {
       await videoRef.current.play()
       setCameraOn(true)
       setPendingCode(null)
+      setPreview(null)
       setResult(null)
       frameRef.current = requestAnimationFrame(scanFrame)
     } catch (error) {
@@ -136,13 +191,30 @@ export default function CheckQR() {
   }
 
   // ---------- Check-in ----------
+  // Bước 1: "Kiểm tra" → POST /checkin/preview (không check-in) để hiện ảnh, họ tên, thông tin vé.
+  // Bước 2: "Check-in" → POST /checkin/scan với cùng mã.
+  const runPreview = async (code) => {
+    setPendingCode(code)
+    setResult(null)
+    setPreview(null)
+    if (!facilityId) return
+    setChecking(true)
+    try {
+      const { data, message } = await previewQrCode({ facilityId, qrCode: code })
+      setPreview({ code, data: data || {}, message })
+    } catch (error) {
+      setPreview({ code, error: error.message })
+    } finally {
+      setChecking(false)
+    }
+  }
+
   // Máy quét QR cầm tay hoạt động như bàn phím: gõ mã rồi Enter vào ô nhập.
   const handleManualSubmit = (e) => {
     e.preventDefault()
     const code = manualCode.trim()
     if (!code) return
-    setPendingCode(code)
-    setResult(null)
+    runPreview(code)
   }
 
   const handleConfirmCheckIn = async () => {
@@ -158,13 +230,16 @@ export default function CheckQR() {
       refreshWallet().catch(() => {})
       reloadToday()
     } catch (error) {
-      const entry = { ok: false, code, message: error.message, data: null, time: nowClock() }
+      // 400: hiện message BE (mã không hợp lệ, vé đã điểm danh...); 403: mã của cơ sở khác
+      const message = error.message
+      const entry = { ok: false, code, message, data: null, time: nowClock() }
       setResult(entry)
       setSessionLogs((prev) => [entry, ...prev].slice(0, 20))
-      showToast(error.message, 'error')
+      showToast(message, 'error')
     } finally {
       setBusy(false)
       setPendingCode(null)
+      setPreview(null)
       setManualCode('')
     }
   }
@@ -185,6 +260,7 @@ export default function CheckQR() {
 
   const handleResetScanner = () => {
     setPendingCode(null)
+    setPreview(null)
     setResult(null)
     setManualCode('')
     inputRef.current?.focus()
@@ -234,7 +310,7 @@ export default function CheckQR() {
             Quét QR check-in
           </h1>
           <p className="snx-page-subtitle">
-            Quét vé QR đặt sân hoặc kèo LFG khi người chơi tới sân. Tiền giữ của đơn được chuyển cho chủ sân sau giờ chơi.
+            Quét hoặc nhập mã vé, bấm "Kiểm tra" để xem người chơi rồi mới bấm "Check-in". Tiền giữ của đơn được chuyển cho chủ sân sau giờ chơi.
           </p>
         </div>
 
@@ -390,7 +466,7 @@ export default function CheckQR() {
               <input
                 ref={inputRef}
                 type="text"
-                placeholder="Mã QR trên vé của người chơi..."
+                placeholder="Mã trên vé: BK-… / LFG-… / TN-…"
                 value={manualCode}
                 onChange={(e) => setManualCode(e.target.value)}
                 style={{
@@ -421,13 +497,17 @@ export default function CheckQR() {
             <NoFacilityState what="check-in khách" />
           ) : pendingCode ? (
             <div>
-              <div style={{ fontSize: '12px', fontWeight: 600, color: '#1D4ED8', textTransform: 'uppercase', marginBottom: '8px' }}>Đã đọc được mã vé</div>
-              <div style={{ background: '#F8FAFC', border: '1px solid #CBD5E1', borderRadius: '12px', padding: '14px 16px', fontFamily: 'monospace', fontSize: '14px', fontWeight: 700, color: '#0F172A', wordBreak: 'break-all', marginBottom: '14px' }}>
-                {pendingCode}
-              </div>
-              <p style={{ fontSize: '13.5px', color: '#1E293B', fontWeight: 600, margin: '0 0 20px 0' }}>
-                Xác nhận check-in vé này tại <strong>{facility?.name}</strong>? Hệ thống sẽ kiểm tra vé đúng cơ sở, chưa bị hủy và chưa được điểm danh.
-              </p>
+              <div style={{ fontSize: '12px', fontWeight: 600, color: '#1D4ED8', textTransform: 'uppercase', marginBottom: '8px' }}>Thông tin vé</div>
+              {checking || !preview ? (
+                <p style={{ fontSize: '13.5px', color: '#475569', fontWeight: 600, margin: '0 0 20px 0' }}>Đang kiểm tra vé…</p>
+              ) : preview.error ? (
+                <div style={{ background: '#FEF2F2', border: '1px solid #FECACA', color: '#B91C1C', borderRadius: '12px', padding: '12px 14px', fontSize: '13.5px', fontWeight: 600, marginBottom: '16px' }}>
+                  {preview.error}
+                </div>
+              ) : (
+                <PreviewCard preview={preview} />
+              )}
+              <div style={{ fontSize: '12px', color: '#64748B', fontFamily: 'monospace', margin: '0 0 14px', wordBreak: 'break-all' }}>Mã: {pendingCode}</div>
               <div style={{ display: 'flex', gap: '10px' }}>
                 <button
                   onClick={handleResetScanner}
@@ -435,14 +515,20 @@ export default function CheckQR() {
                 >
                   Hủy
                 </button>
-                <button
-                  onClick={handleConfirmCheckIn}
-                  disabled={busy}
-                  style={{ flex: 2, background: '#10B981', color: '#FFFFFF', border: 'none', borderRadius: '10px', padding: '12px', fontSize: '14px', fontWeight: 700, cursor: 'pointer', opacity: busy ? 0.6 : 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
-                >
-                  <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>how_to_reg</span>
-                  {busy ? 'Đang check-in...' : 'Xác nhận check-in'}
-                </button>
+                {(() => {
+                  // Chỉ check-in được khi bước Kiểm tra trả canCheckIn = true
+                  const blocked = busy || checking || !preview || preview.error || preview.data?.canCheckIn !== true
+                  return (
+                    <button
+                      onClick={handleConfirmCheckIn}
+                      disabled={blocked}
+                      style={{ flex: 2, background: '#10B981', color: '#FFFFFF', border: 'none', borderRadius: '10px', padding: '12px', fontSize: '14px', fontWeight: 700, cursor: blocked ? 'not-allowed' : 'pointer', opacity: blocked ? 0.5 : 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
+                    >
+                      <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>how_to_reg</span>
+                      {busy ? 'Đang check-in...' : 'Check-in'}
+                    </button>
+                  )
+                })()}
               </div>
             </div>
           ) : result ? (
@@ -458,7 +544,7 @@ export default function CheckQR() {
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px', marginBottom: '16px' }}>
                   {scannedPerson.avatarUrl
                     ? <img src={scannedPerson.avatarUrl} alt={scannedPerson.name || 'Người check-in'} style={{ width: '96px', height: '96px', borderRadius: '50%', objectFit: 'cover', border: '3px solid #10B981' }} />
-                    : <span style={{ width: '96px', height: '96px', borderRadius: '50%', display: 'grid', placeItems: 'center', background: '#DCFCE7', color: '#047857', fontSize: '32px', fontWeight: 700 }}>{(scannedPerson.name || '?').trim().split(/\s+/).map((w) => w[0]).slice(-2).join('').toUpperCase()}</span>}
+                    : <span style={{ width: '96px', height: '96px', borderRadius: '50%', display: 'grid', placeItems: 'center', background: '#DCFCE7', color: '#047857', fontSize: '32px', fontWeight: 700 }}>{initialsOf(scannedPerson.name)}</span>}
                   <strong style={{ fontSize: '17px', color: '#0F172A' }}>{scannedPerson.name}</strong>
                   <span style={{ fontSize: '12px', color: '#B45309', fontWeight: 600 }}>Đối chiếu ảnh với người cầm vé</span>
                 </div>

@@ -18,11 +18,12 @@ import {
 } from '../../api/owner'
 import { useOwnerContext } from '../Layout/ownerContext.js'
 import { statusBadge, toTimeSpan } from '../shared.js'
+import { offerRegenerateSlots } from '../slotFollowUps.js'
 import TimeInput24 from '../../components/common/TimeInput24.jsx'
 import FacilityAddressFields from '../../components/common/FacilityAddressFields.jsx'
 import LocationPickerMap from '../../components/common/LocationPickerMap.jsx'
 import { geocodeAddress } from '../../utils/geolocation.js'
-import { isValidProvince, isValidWard, parseFacilityAddress, validateFacilityAddress } from '../../utils/vnAddress.js'
+import { parseFacilityAddress, validateFacilityAddress } from '../../utils/vnAddress.js'
 
 const MAX_IMAGES = 10
 const APPROVAL = {
@@ -50,6 +51,8 @@ const EMPTY_FORM = {
   description: '',
   rules: '',
   autoGenerateSlots: true,
+  // % giảm gói đặt định kỳ (recurringDiscountPercent, 0 - 50); gợi ý mặc định 10%, 0 = không giảm
+  recurringDiscountPercent: '10',
 }
 const formFromFacility = f => {
   const parsed = parseFacilityAddress({
@@ -72,6 +75,8 @@ const formFromFacility = f => {
     description: f.description || '',
     rules: f.rules || '',
     autoGenerateSlots: !!f.autoGenerateSlots,
+    // Cơ sở cũ chưa có % thì suy từ công tắc cũ (bật = 10%)
+    recurringDiscountPercent: String(f.recurringDiscountPercent ?? (f.isBulkDiscountEnabled ? 10 : 0)),
   }
 }
 // BE lưu địa chỉ 3 trường: streetAddress + provinceCode + wardCode (form chọn theo tên, đổi sang mã khi lưu)
@@ -87,7 +92,14 @@ const toPayload = async form => ({
   description: form.description.trim() || null,
   rules: form.rules.trim() || null,
   autoGenerateSlots: !!form.autoGenerateSlots,
+  // Giảm gói đặt định kỳ (cùng ca, cùng sân, cùng thứ, ≥ 4 tuần liên tiếp) theo % chủ sân đặt; chủ sân chịu phần giảm.
+  // Gửi kèm isBulkDiscountEnabled (> 0% = bật) để khớp cờ cũ của BE.
+  recurringDiscountPercent: Number(form.recurringDiscountPercent) || 0,
+  isBulkDiscountEnabled: Number(form.recurringDiscountPercent) > 0,
 })
+
+// % giảm gói định kỳ hợp lệ: số nguyên 0 - 50
+const isValidDiscountPct = value => String(value ?? '').trim() !== '' && Number.isInteger(Number(value)) && Number(value) >= 0 && Number(value) <= 50
 
 const validateOwnerForm = form => {
   if (!form.name.trim()) return 'Vui lòng nhập tên cơ sở.'
@@ -104,6 +116,7 @@ const validateOwnerForm = form => {
     }
   }
   if (form.openTime && form.closeTime && form.closeTime <= form.openTime) return 'Giờ đóng cửa phải sau giờ mở cửa.'
+  if (!isValidDiscountPct(form.recurringDiscountPercent)) return 'Mức giảm gói định kỳ phải là số nguyên từ 0 đến 50 (%).'
   return ''
 }
 
@@ -127,8 +140,8 @@ function FacilityForm({ form, setForm, showErrors = false }) {
 
   const addressErrors = showErrors
     ? {
-        province: !isValidProvince(form.province),
-        district: !isValidWard(form.province, form.district),
+        province: !form.province,
+        district: !form.district,
         street: !form.street.trim(),
       }
     : {}
@@ -239,6 +252,25 @@ function FacilityForm({ form, setForm, showErrors = false }) {
       <label className="snx-row" style={{ fontSize: 13 }}>
         <input type="checkbox" checked={form.autoGenerateSlots} onChange={e => setForm(prev => ({ ...prev, autoGenerateSlots: e.target.checked }))} />
         Tự sinh ca hằng ngày theo giờ mở cửa
+      </label>
+      <label className="snx-field">
+        Giảm giá gói đặt định kỳ (%)
+        <input
+          className="snx-input"
+          type="number"
+          inputMode="numeric"
+          min="0"
+          max="50"
+          step="1"
+          placeholder="10"
+          style={{ maxWidth: 140 }}
+          aria-invalid={showErrors && !isValidDiscountPct(form.recurringDiscountPercent) ? true : undefined}
+          {...field('recurringDiscountPercent')}
+        />
+        <small className="snx-muted">
+          Từ 0 đến 50%, gợi ý 10%. Nhập 0 = không giảm. Áp dụng khi người chơi đặt cùng ca, cùng sân, cùng thứ từ 4 tuần liên tiếp.
+          Phần giảm do chủ sân chịu, phí nền tảng tính trên giá gốc của ca (trước giảm).
+        </small>
       </label>
     </div>
   )
@@ -354,12 +386,18 @@ function FacilityDetail({ facilityId, amenities, onChanged, onDeleted }) {
       return
     }
     // amenityIds / imageUrls null: BE giữ nguyên (tiện ích và ảnh sửa riêng bên dưới).
+    let res = null
     if (
-      await run('info', async () => updateFacility(facilityId, { ...(await toPayload(form)), status: null, amenityIds: null, imageUrls: null }), 'Đã lưu thông tin cơ sở.')
+      await run('info', async () => {
+        res = await updateFacility(facilityId, { ...(await toPayload(form)), status: null, amenityIds: null, imageUrls: null })
+      })
     ) {
+      toast.success(res.message || 'Đã lưu thông tin cơ sở.')
       setSubmitted(false)
       setForm(null)
       onChanged()
+      // Đổi giờ mở / đóng cửa: ca đã sinh giữ giờ cũ → gợi ý áp dụng lại cho từng sân con
+      if (res.data?.slotConfigChanged) await offerRegenerateSlots((res.data.courts || []).map(c => ({ id: c.id, name: c.name })))
     }
   }
   const saveAmenities = () =>
@@ -483,6 +521,10 @@ function FacilityDetail({ facilityId, amenities, onChanged, onDeleted }) {
             <div>
               <div className="snx-muted">Tự sinh ca</div>
               <strong>{f.autoGenerateSlots ? 'Bật' : 'Tắt'}</strong>
+            </div>
+            <div>
+              <div className="snx-muted">Giảm gói định kỳ</div>
+              <strong>{(() => { const pct = Number(f.recurringDiscountPercent ?? (f.isBulkDiscountEnabled ? 10 : 0)) || 0; return pct > 0 ? `${pct}%` : 'Không giảm' })()}</strong>
             </div>
           </div>
         )}
@@ -613,7 +655,9 @@ function FacilityDetail({ facilityId, amenities, onChanged, onDeleted }) {
 }
 
 export default function OwnerFacilities() {
-  const { facilities, facilityId, selectFacility, refreshFacilities, loading } = useOwnerContext()
+  const { facilities, facilityId, selectFacility, refreshFacilities, loading, ownerLocked } = useOwnerContext()
+  // Chủ sân bị khóa không tạo được cơ sở mới (BE 403)
+  const lockedHint = ownerLocked ? 'Tài khoản đang bị Quản trị viên khóa, chưa tạo được cơ sở mới' : undefined
   const amenities = useApi(() => getAmenities(), [], { initialData: [] })
   const [searchParams, setSearchParams] = useSearchParams()
   const [creating, setCreatingState] = useState(() => searchParams.get('create') === '1')
@@ -630,7 +674,7 @@ export default function OwnerFacilities() {
         title="Cơ sở của tôi"
         subtitle="Thông tin, ảnh, tiện ích và trạng thái duyệt của từng cơ sở."
         actions={
-          <button type="button" className="snx-btn snx-btn--primary" onClick={() => setCreating(true)}>
+          <button type="button" className="snx-btn snx-btn--primary" disabled={ownerLocked} title={lockedHint} onClick={() => setCreating(true)}>
             <span className="material-symbols-outlined" style={{ fontSize: 18 }}>
               add
             </span>
@@ -656,7 +700,7 @@ export default function OwnerFacilities() {
           <span className="material-symbols-outlined">domain_add</span>
           Bạn chưa có cơ sở nào. Hãy hoàn tất <Link to="/owner/profile">xác minh chủ sân</Link> rồi tạo cơ sở đầu tiên.
           <div style={{ marginTop: 12 }}>
-            <button type="button" className="snx-btn snx-btn--primary" onClick={() => setCreating(true)}>
+            <button type="button" className="snx-btn snx-btn--primary" disabled={ownerLocked} title={lockedHint} onClick={() => setCreating(true)}>
               Tạo cơ sở
             </button>
           </div>

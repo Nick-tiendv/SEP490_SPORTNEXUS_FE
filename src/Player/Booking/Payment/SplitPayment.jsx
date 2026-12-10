@@ -1,5 +1,5 @@
 // SplitPayment.jsx — Xác Nhận Đặt Sân, Thanh Toán Ví / PayOS VietQR & Xuất Vé QR Check-In Cố Định
-import { useEffect, useEffectEvent, useMemo, useState } from 'react'
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { uid, nowMs } from '../../../utils/ids.js'
 import { vnClock } from '../../../utils/vnTime.js'
 import { confirmDialog } from '../../../components/common/confirm.js'
@@ -18,10 +18,15 @@ import {
   cancelBooking,
   getBookingById,
   saveBookingSessionWindow,
+  holdBookingSlots,
+  releaseBookingHold,
 } from '../../../api/player/bookingApi.js'
 import { cancelLfg, describeLfgCancelResult } from '../../../api/player/lfgApi.js'
+import { LFG_POLICY, lfgRefundTier } from '../../LFG/lfgPolicy.js'
 import {
   getWallet,
+  getWalletVouchers,
+  VOUCHER_STATUS,
   createDeposit,
   getDepositByOrderCode,
   cancelDeposit,
@@ -33,6 +38,11 @@ import {
   DEPOSIT_MAX,
 } from '../../../api/player/walletApi.js'
 import { eloText, fairPlayScoreOf, usePlayerStanding } from '../../../hooks/usePlayerStanding.js'
+import { RECURRING_CANCEL_LOCKED_TEXT, bulkDiscount, isRecurringCancelLocked } from '../Recurring/recurringBooking.js'
+import { BulkDiscountNote } from '../Recurring/BulkDiscount.jsx'
+import { parseVnTime, secondsUntil, splitShares } from '../splitBooking.js'
+import { confirmNoScheduleConflict } from '../scheduleConflicts.js'
+import { askTopUp, handleInsufficientBalance, isInsufficientBalance, topUpInfoOf } from '../../Wallet/insufficientBalance.js'
 import './SplitPayment.css'
 
 function findSubCourtId(state) {
@@ -255,6 +265,50 @@ function SplitPayment() {
     : (state.slot || 'Chưa chọn ca')
   const hours = state.hours || (state.slotCount ? state.slotCount * 1.0 : 1.0)
   const totalAmount = Number(state.total) || Number(activeSlotData?.price) || 0
+  // Giảm giá đặt gói: cơ sở bật + đơn từ 4 ca thì FE trừ 10% (BE tính lại khi đặt). orderAmount = số phải trả cả đơn.
+  // Gói định kỳ (cùng ca, cùng sân, cùng thứ, ≥ 4 tuần liên tiếp): giảm giá nếu cơ sở bật, không cho chia tiền
+  const isPackage = Boolean(state.bulkPackage)
+  // Ca đầu tiên của gói (sớm nhất trong các ca đã chọn): dùng cho luật khóa hủy 48h của gói định kỳ
+  const packageFirstStart = (Array.isArray(state.selectedSlots) ? state.selectedSlots : [])
+    .map((s) => s?.startTime)
+    .filter(Boolean)
+    .sort((a, b) => new Date(a) - new Date(b))[0] || null
+  const recurringCancelLocked = isRecurringCancelLocked(isPackage, packageFirstStart)
+  const packageAmount = bulkDiscount(totalAmount, isPackage, state.bulkDiscountPercent).payable
+
+  // Voucher của tôi (GET /api/v1/wallet/vouchers?status=ACTIVE): gửi voucherId khi POST /bookings, BE tính số tiền giảm chính thức.
+  // FE hiển thị số giảm dự kiến = discountPercent% số tiền đơn (sau giảm gói).
+  const [voucherList, setVoucherList] = useState({ loaded: false, items: [], error: '' })
+  const [selectedVoucherId, setSelectedVoucherId] = useState(() => state.voucherId || '')
+  useEffect(() => {
+    let cancelled = false
+    getWalletVouchers({ status: 'ACTIVE' })
+      .then((items) => {
+        if (cancelled) return
+        const now = Date.now()
+        const usable = items.filter((v) => v.id && v.status === VOUCHER_STATUS.AVAILABLE && Number(v.discountPercent) > 0 &&
+          (!v.expiresAt || Number.isNaN(Date.parse(v.expiresAt)) || Date.parse(v.expiresAt) > now))
+        setVoucherList({ loaded: true, items: usable, error: '' })
+      })
+      .catch((err) => { if (!cancelled) setVoucherList({ loaded: true, items: [], error: err?.message || 'Không tải được voucher.' }) })
+    return () => { cancelled = true }
+  }, [])
+  // Voucher chỉ dùng khi đặt đúng 1 ca lẻ: nhiều ca (kể cả liền nhau), đặt định kỳ / gói thì không dùng được (BE trả 400).
+  // Chia tiền cũng không dùng được (xử lý ở chỗ chọn chế độ thanh toán).
+  const bookingSlotCount = resolvedSlotIds.length || (Array.isArray(state.courtSlotIds) ? state.courtSlotIds.length : 0) || Number(state.numberOfSlots) || 1
+  const voucherBlockedReason = isPackage || state.recurring
+    ? 'Voucher không áp dụng cho đặt định kỳ / gói (chỉ dùng khi đặt 1 ca lẻ).'
+    : bookingSlotCount > 1
+    ? 'Voucher chỉ áp dụng khi đặt 1 ca lẻ.'
+    : ''
+  // facilityId của voucher: chỉ dùng tại cơ sở đó; null: mọi cơ sở
+  const voucherFitsFacility = (v) => !v.facilityId || String(v.facilityId) === String(state.facilityId || '')
+  const selectedVoucher = voucherBlockedReason
+    ? null
+    : voucherList.items.find((v) => v.id === selectedVoucherId && voucherFitsFacility(v)) || null
+  const voucherDiscount = selectedVoucher ? Math.round((packageAmount * Number(selectedVoucher.discountPercent)) / 100) : 0
+  const orderAmount = Math.max(0, packageAmount - voucherDiscount)
+  const recurring = state.recurring || null
   const hourlyRate = state.hourlyRate || (hours > 0 ? Math.round(totalAmount / hours) : 0)
   const unitPrice = state.unitPrice || (courtCount > 0 ? Math.round(totalAmount / courtCount) : 0)
   const courtImage = state.image || '/sports-bg.jpg'
@@ -290,7 +344,6 @@ function SplitPayment() {
   const [paymentMode, setPaymentMode] = useState('full') // 'full' | 'split'
   const [paymentChannel, setPaymentChannel] = useState('escrow') // 'escrow' | 'bank'
   const [note, setNote] = useState('')
-  const [countdown, setCountdown] = useState(581) // 09:41
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [bookingResult, setBookingResult] = useState(null)
   const [qrTicketData, setQrTicketData] = useState(null)
@@ -383,15 +436,6 @@ function SplitPayment() {
   const [isCanceling, setIsCanceling] = useState(false)
   const [cancelError, setCancelError] = useState(null)
 
-  // Countdown timer for booking hold (Step: confirm)
-  useEffect(() => {
-    if (step !== 'confirm') return
-    const timer = setInterval(() => {
-      setCountdown((prev) => (prev > 0 ? prev - 1 : 0))
-    }, 1000)
-    return () => clearInterval(timer)
-  }, [step])
-
   // Lắng nghe cập nhật số dư ví & số dư đóng băng
   useEffect(() => {
     const handleBalanceUpdate = () => {
@@ -456,12 +500,29 @@ function SplitPayment() {
   // Đảm bảo chia hợp lý (ca thể thao tối thiểu 2 người)
   const totalParticipantCount = paymentMode === 'split' ? Math.max(1, invitedFriends.length + 1) : 1
   const displaySplitCount = invitedFriends.length > 0 ? (invitedFriends.length + 1) : 2
-  const splitAmount = Math.round(totalAmount / (totalParticipantCount || 1))
-  const displaySplitAmount = Math.round(totalAmount / displaySplitCount)
-  const payableAmount = paymentMode === 'full' ? totalAmount : splitAmount
+  // Chia như BE: tiền mỗi ca chia đều cho (người tạo + bạn), làm tròn xuống; phần lẻ người tạo trả.
+  // Không đọc được giá từng ca (hoặc đã có giảm giá gói) thì chia trên tổng đơn.
+  const pickedPrices = (Array.isArray(state.selectedSlots) ? state.selectedSlots : []).map((s) => Number(s?.price))
+  const slotPrices = pickedPrices.length > 0 && pickedPrices.every((p) => Number.isFinite(p) && p > 0) && pickedPrices.reduce((a, b) => a + b, 0) === orderAmount
+    ? pickedPrices
+    : [orderAmount]
+  const splitAmount = splitShares(slotPrices, totalParticipantCount).share // phần mỗi người bạn
+  const hostSplitAmount = splitShares(slotPrices, totalParticipantCount).hostShare // phần người tạo (gồm phần lẻ)
+  const displaySplitAmount = splitShares(slotPrices, displaySplitCount).share
+  const payableAmount = paymentMode === 'full' ? orderAmount : hostSplitAmount
 
   // Chọn chế độ thanh toán
+  const SPLIT_LOCKED_TEXT = 'Tính năng chia tiền không áp dụng cho Gói đặt lịch định kỳ.'
   const handleSelectPaymentMode = (mode) => {
+    if (mode === 'split' && isPackage) {
+      toast.info(SPLIT_LOCKED_TEXT)
+      return
+    }
+    // BE không cho dùng voucher với đơn chia tiền (400)
+    if (mode === 'split' && selectedVoucherId) {
+      setSelectedVoucherId('')
+      toast.info('Voucher không áp dụng cho đơn chia tiền, đã bỏ chọn voucher.')
+    }
     setPaymentMode(mode)
   }
 
@@ -565,10 +626,6 @@ function SplitPayment() {
       toast.warning('Bạn này đã có trong danh sách cùng thanh toán rồi!')
       return
     }
-    if (invitedFriends.length >= 7) {
-      toast.warning('Tối đa 8 người cùng thanh toán cho 1 đơn đặt sân.')
-      return
-    }
 
     const targetBookingId = bookingResult?.id || bookingResult?.bookingId || location.state?.bookingId
     if (targetBookingId) {
@@ -657,9 +714,11 @@ function SplitPayment() {
         toast.error('Chưa có mã đơn đặt sân để thanh toán.')
         return
       }
+      let payResult = null
       try {
-        await payRemainingBooking(bookingId)
+        payResult = await payRemainingBooking(bookingId)
       } catch (apiErr) {
+        if (await handleInsufficientBalance(apiErr, { action: 'PAY_REMAINING', bookingId, donePath: '/dashboard' })) return
         toast.error(apiErr?.message || 'Không thanh toán được phần còn lại.')
         return
       }
@@ -688,7 +747,7 @@ function SplitPayment() {
           },
         })
       )
-      toast.success(`Đã thanh toán nốt ${formatVnd(remainingDue)} thành công!\n\nĐơn hàng đã chuyển sang trạng thái PAID. Vé QR check-in đã sẵn sàng.`)
+      toast.success(payResult?.message || `Đã thanh toán nốt ${formatVnd(remainingDue)}, đơn đặt sân đã được xác nhận.`)
     } finally {
       setIsPayingRemaining(false)
     }
@@ -732,7 +791,7 @@ function SplitPayment() {
       // Số tiền hoàn lấy từ kết quả BE (BE áp dụng quy định 48h), không tự đoán ở FE
       const isLfg = Boolean(state.isLfg || state.cardId)
       let refundAmount = 0
-      let lfgSummary = '' // hủy kèo: số tiền hoàn / bồi thường / điểm Fair Play do BE tính
+      let lfgSummary = '' // hủy kèo: số tiền hoàn / mã giảm giá / điểm Fair Play do BE tính
       if (isLfg && state.cardId) {
         const result = await cancelLfg(state.cardId, { reason: finalReason })
         refundAmount = Number(result?.hostRefund) || 0
@@ -890,6 +949,8 @@ function SplitPayment() {
         totalAmount: 0, // Server tự tính giá
         isSplitPayment: paymentMode === 'split',
         participantIds: activeParticipantIds,
+        voucherId: paymentMode === 'split' ? null : selectedVoucher?.id || null,
+        isRecurring: isPackage,
       }
     }
 
@@ -903,8 +964,129 @@ function SplitPayment() {
       totalAmount: 0,
       isSplitPayment: paymentMode === 'split',
       participantIds: activeParticipantIds,
+      voucherId: paymentMode === 'split' ? null : selectedVoucher?.id || null,
+      isRecurring: isPackage,
     }
   }
+
+  // ===== Giữ chỗ tạm (POST /api/v1/bookings/hold, ~5 phút) =====
+  // Giữ sau khi đã kiểm tra ca còn trống; 409 → quay lại chọn ca. Rời trang (quay lại, đóng tab, đổi route) → DELETE /hold.
+  // hold = { until: mốc hết hạn (ms) } khi đang giữ; 'pending' khi đang gửi yêu cầu.
+  const [hold, setHold] = useState(null)
+  // Giữ chỗ bị từ chối vì thiếu số dư: { detail, message } để mở popup nạp tiền (xem offerTopUp)
+  const [holdTopUp, setHoldTopUp] = useState(null)
+  const [holdClock, setHoldClock] = useState(() => nowMs())
+  const holdKeyRef = useRef('') // body đã giữ, tránh gửi lặp
+  const holdActiveRef = useRef(false) // đang giữ và chưa tạo đơn → cần nhả khi rời trang
+  const slotsResolved = resolvedSlotIds.length > 0 || !findSubCourtId(state)
+
+  const leaveToSlotPicker = useEffectEvent(() => {
+    if (location.key !== 'default') navigate(-1)
+    else navigate('/court-finder')
+  })
+
+  const requestHold = useEffectEvent(async () => {
+    const payload = buildBookingPayload()
+    if (!payload) return
+    // Gửi kèm voucher / người chia tiền / gói để BE tính đúng số tiền người giữ phải trả (kiểm tra số dư)
+    const body = {
+      courtSlotId: payload.courtSlotId,
+      numberOfSlots: payload.numberOfSlots,
+      courtSlotIds: payload.courtSlotIds,
+      participantIds: payload.participantIds,
+      voucherId: payload.voucherId,
+      isRecurring: payload.isRecurring,
+    }
+    const key = JSON.stringify(body)
+    if (holdKeyRef.current === key) return
+    holdKeyRef.current = key
+    // Đang giữ mà gọi lại (đổi voucher / chia tiền) = gia hạn với số tiền mới
+    const renewing = holdActiveRef.current
+    setHold('pending')
+    try {
+      const data = await holdBookingSlots(body)
+      const until = parseVnTime(data?.heldUntil)
+      holdActiveRef.current = true
+      setHoldClock(nowMs())
+      setHold({ until: Number.isFinite(until) ? until : nowMs() + (Number(data?.holdSeconds) || 300) * 1000 })
+    } catch (err) {
+      // Lỗi (kể cả khi gia hạn): dừng đếm ngược, không coi là đang giữ chỗ nữa
+      setHold(null)
+      if (renewing) {
+        holdActiveRef.current = false
+        releaseBookingHold()
+      }
+      if (err?.status === 409) {
+        toast.error('Ca đã có người giữ hoặc đặt. Vui lòng chọn ca khác.')
+        leaveToSlotPicker()
+        return
+      }
+      // Số dư không đủ trả phần của người giữ: popup nạp tiền như khi đặt sân
+      if (isInsufficientBalance(err)) {
+        setHoldTopUp({ detail: err.errorDetail, message: err.message })
+        return
+      }
+      const message = err?.message || 'Không giữ được chỗ tạm cho ca này.'
+      if (renewing) {
+        toast.error(message, { action: { label: 'Chọn lại ca', onClick: () => leaveToSlotPicker() } })
+        return
+      }
+      toast.warning(message)
+    }
+  })
+
+  const holdExtrasKey = JSON.stringify([paymentMode, selectedVoucher?.id || null, invitedFriends.map((f) => f.id)])
+  useEffect(() => {
+    if (step === 'confirm' && slotsResolved && !slotError) Promise.resolve().then(() => requestHold())
+  }, [step, slotsResolved, slotError, holdExtrasKey])
+
+  const handleHoldExpired = useEffectEvent(() => {
+    if (!holdActiveRef.current) return
+    holdActiveRef.current = false
+    holdKeyRef.current = ''
+    setHold(null)
+    if (isSubmitting) return
+    if (step === 'confirm') {
+      toast.error('Hết thời gian giữ chỗ. Vui lòng chọn lại ca.')
+      leaveToSlotPicker()
+    } else {
+      toast.warning('Hết thời gian giữ chỗ: ca có thể bị người khác đặt trước khi bạn thanh toán xong.')
+    }
+  })
+
+  useEffect(() => {
+    if (!hold || hold === 'pending') return undefined
+    const timer = setInterval(() => {
+      const t = nowMs()
+      setHoldClock(t)
+      if (t >= hold.until) {
+        clearInterval(timer)
+        handleHoldExpired()
+      }
+    }, 1000)
+    return () => clearInterval(timer)
+  }, [hold])
+
+  // Đã tạo đơn: chỗ giữ được BE chuyển thành đơn, không nhả nữa
+  useEffect(() => {
+    if (bookingResult) holdActiveRef.current = false
+  }, [bookingResult])
+
+  // Nhả chỗ khi rời trang: đóng tab / tải lại (pagehide) hoặc chuyển route (unmount)
+  useEffect(() => {
+    const onPageHide = () => {
+      if (holdActiveRef.current) releaseBookingHold({ keepalive: true })
+    }
+    window.addEventListener('pagehide', onPageHide)
+    return () => {
+      window.removeEventListener('pagehide', onPageHide)
+      if (holdActiveRef.current) releaseBookingHold({ keepalive: true })
+      holdActiveRef.current = false
+      holdKeyRef.current = ''
+    }
+  }, [])
+
+  const holdSecondsLeft = hold && hold !== 'pending' ? Math.max(0, Math.ceil((hold.until - holdClock) / 1000)) : 0
 
   // Trích xuất chuỗi mã vé QR an toàn từ phản hồi GET /api/v1/bookings/{id}/qr-ticket
   const extractQrToken = (ticketRes) => {
@@ -933,10 +1115,23 @@ function SplitPayment() {
       toast.warning('Vui lòng tra cứu số điện thoại để thêm ít nhất 1 bạn chơi cùng thanh toán, hoặc chọn Thanh Toán Toàn Bộ.')
       return
     }
+    // Đã có suất / kèo trùng khung giờ: hỏi trước khi đặt (cả trả bằng ví lẫn chuyển khoản)
+    const conflictBody = buildBookingPayload()
+    if (conflictBody && (conflictBody.courtSlotId || conflictBody.courtSlotIds?.length)) {
+      setIsSubmitting(true)
+      try {
+        if (!(await confirmNoScheduleConflict(conflictBody))) return
+      } catch (err) {
+        toast.error(`Đặt sân không thành công:\n${err?.message || 'Không kiểm tra được lịch trùng.'}`)
+        return
+      } finally {
+        setIsSubmitting(false)
+      }
+    }
     if (paymentChannel === 'escrow') {
-      // Kiểm tra số dư ví
+      // Ví không đủ: popup nạp phần thiếu / thanh toán toàn bộ bằng chuyển khoản
       if (walletBalance < payableAmount) {
-        toast.error('Số dư ví không đủ! Vui lòng nạp thêm tiền hoặc chọn thanh toán qua ngân hàng.')
+        await offerTopUp({ required: payableAmount, balance: walletBalance })
         return
       }
 
@@ -964,22 +1159,8 @@ function SplitPayment() {
         } catch (apiErr) {
           console.error('[SplitPayment] createBooking API thất bại:', apiErr)
           const errorMsg = apiErr?.message || 'Lỗi xử lý đơn đặt sân từ máy chủ.'
-          if (errorMsg.includes('Số dư không đủ') || errorMsg.includes('số dư hiện tại') || errorMsg.includes('số dư khả dụng')) {
-            const confirmDeposit = (await confirmDialog(
-              `❌ ${errorMsg}\n\n👉 Bạn có muốn chuyển sang màn hình nạp tiền ví qua cổng PayOS để nạp số dư còn thiếu không?`
-            ))
-            if (confirmDeposit) {
-              navigate('/wallet', {
-                state: {
-                  suggestedAmount: Math.max(10000, payableAmount - (walletBalance || 0)),
-                  returnTo: {
-                    path: '/split-payment',
-                    state: location.state,
-                    label: 'Quay lại đặt sân',
-                  },
-                },
-              })
-            }
+          if (isInsufficientBalance(apiErr)) {
+            await offerTopUp(apiErr.errorDetail, errorMsg)
             return
           }
           toast.error(`Đặt sân không thành công:\n${errorMsg}`)
@@ -1040,12 +1221,24 @@ function SplitPayment() {
         }
         setQrToken(ticketTokenValue)
 
-        // Cập nhật trạng thái đơn theo Bước 2 (isSplitPayment -> PENDING, người tạo trả phần của mình ngay, hạn 30 phút)
-        if (paymentMode === 'split') {
+        // Đơn chia tiền hay đơn thường do BE quyết định (data.isSplitPayment). Hạn góp theo paymentDeadline của BE:
+        // 30 phút từ lúc tạo, hoặc giờ bắt đầu ca nếu sớm hơn.
+        const isSplitBooking = paymentMode === 'split' && createdBooking?.isSplitPayment === true
+        const deadlineAt = parseVnTime(createdBooking?.paymentDeadline)
+        const deadlineText = Number.isFinite(deadlineAt)
+          ? new Date(deadlineAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })
+          : ''
+        if (isSplitBooking) {
           setBookingStatus('PENDING')
-          setDeadlineSeconds(30 * 60)
+          setDeadlineSeconds(secondsUntil(createdBooking?.paymentDeadline) ?? 30 * 60)
         } else {
           setBookingStatus('PAID')
+          if (paymentMode === 'split') {
+            // Màn vé hiển thị như đơn trả toàn bộ cho khớp số tiền BE đã trừ
+            setPaymentMode('full')
+            setInvitedFriends([])
+            toast.warning('Hệ thống đã tạo đơn thường (không chia tiền) và trừ đủ tiền sân của bạn. Muốn chia tiền, hãy tạo đơn mới và chọn bạn ngay lúc đặt.', { duration: 8000 })
+          }
         }
 
         // Phát thông báo Đặt sân thành công (PAID hoặc PENDING)
@@ -1055,14 +1248,14 @@ function SplitPayment() {
               id: uid('book'),
               type: 'booking',
               icon: 'sports_tennis',
-              color: paymentMode === 'split' ? '#D97706' : '#15803D',
-              bg: paymentMode === 'split' ? '#FEF3C7' : '#EAF7EE',
-              title: paymentMode === 'split'
+              color: isSplitBooking ? '#D97706' : '#15803D',
+              bg: isSplitBooking ? '#FEF3C7' : '#EAF7EE',
+              title: isSplitBooking
                 ? 'Đã tạo đơn cùng thanh toán (Trạng thái: PENDING)!'
                 : 'Đặt sân thành công',
               message: `Bạn đã giữ chỗ tại ${courtName} (${subCourt}).`,
-              details: paymentMode === 'split'
-                ? `Hạn góp Điểm: 30 phút • Người tạo đã đóng ${formatVnd(payableAmount)} • Đang chờ bạn bè góp`
+              details: isSplitBooking
+                ? `Hạn góp: ${deadlineText || '30 phút'} • Người tạo đã đóng ${formatVnd(payableAmount)} • Đang chờ bạn bè góp`
                 : `Khung giờ: ${slotTime} • Mã vé: #${ticketTokenValue}`,
               time: 'Vừa xong',
               unread: true,
@@ -1074,12 +1267,12 @@ function SplitPayment() {
         )
 
         setModalData({
-          title: paymentMode === 'split'
+          title: isSplitBooking
             ? 'Đã Tạo Đơn Cùng Thanh Toán Thành Công (PENDING)!'
             : 'Thanh Toán & Đặt Sân Thành Công (PAID)!',
-          desc: paymentMode === 'split'
-            ? `Đã trừ ${formatVnd(payableAmount)} (phần của bạn) từ Ví Escrow. Đơn ở trạng thái PENDING với hạn nộp 30 phút. Chờ người được mời góp để chuyển PAID.`
-            : `Đã tự động trừ ${formatVnd(payableAmount)} từ Ví Escrow và chuyển vào số dư đóng băng (frozenBalance) bảo chứng 100% tới khi chơi xong. Đang xuất vé QR check-in...`,
+          desc: isSplitBooking
+            ? createdBooking?.message || `Đã trừ ${formatVnd(payableAmount)} (phần của bạn) từ Ví Escrow. Đơn được xác nhận khi mọi người góp đủ${deadlineText ? ` trước ${deadlineText}` : ''}.`
+            : `Đã tự động trừ ${formatVnd(Number(createdBooking?.totalAmountPaid) || orderAmount)} từ Ví Escrow và chuyển vào số dư đóng băng (frozenBalance) bảo chứng 100% tới khi chơi xong. Đang xuất vé QR check-in...`,
           onClose: () => {
             setModalData(null)
             setStep('ticket_pass')
@@ -1099,16 +1292,35 @@ function SplitPayment() {
     }
   }
 
+  // Ví không đủ Điểm: hỏi nạp phần thiếu hay thanh toán toàn bộ, rồi mở phiên PayOS của trang (nạp xong tự đặt sân)
+  const offerTopUp = async (detail, message) => {
+    const choice = await askTopUp(detail, message)
+    if (!choice) return
+    const info = topUpInfoOf(detail)
+    await handleInitiatePayOS(choice === 'full' ? info.topUpFull : info.topUpShortfall)
+  }
+  // Thiếu số dư ở bước giữ chỗ: popup nạp tiền như khi đặt sân (nạp xong trang tự đặt sân)
+  const runHoldTopUp = useEffectEvent((request) => offerTopUp(request.detail, request.message))
+  useEffect(() => {
+    if (!holdTopUp) return
+    Promise.resolve().then(() => {
+      setHoldTopUp(null)
+      runHoldTopUp(holdTopUp)
+    })
+  }, [holdTopUp])
+
   // Khởi tạo phiên thanh toán thật qua cổng PayOS (POST /api/v1/wallet/deposit)
-  const handleInitiatePayOS = async () => {
+  // amountOverride: số tiền nạp từ popup thiếu Điểm (phần thiếu / toàn bộ); mặc định = số tiền phải trả
+  const handleInitiatePayOS = async (amountOverride) => {
     const bookingPayload = buildBookingPayload()
     if (!bookingPayload) {
       toast.error('Không tìm thấy mã ca sân (GUID) hợp lệ từ hệ thống! Vui lòng quay lại màn hình chọn ca sân để chọn khung giờ còn trống.')
       return
     }
+    const targetAmount = Number(amountOverride) > 0 ? Number(amountOverride) : payableAmount
 
-    if (payableAmount > DEPOSIT_MAX) {
-      toast.error(`Số tiền thanh toán (${new Intl.NumberFormat('vi-VN').format(payableAmount)} đ) vượt quá hạn mức nạp tối đa của một giao dịch PayOS (${new Intl.NumberFormat('vi-VN').format(DEPOSIT_MAX)} đ).\nVui lòng vào mục Ví Escrow để nạp tiền thành nhiều lần trước khi đặt sân.`)
+    if (targetAmount > DEPOSIT_MAX) {
+      toast.error(`Số tiền thanh toán (${new Intl.NumberFormat('vi-VN').format(targetAmount)} đ) vượt quá hạn mức nạp tối đa của một giao dịch PayOS (${new Intl.NumberFormat('vi-VN').format(DEPOSIT_MAX)} đ).\nVui lòng vào mục Ví Escrow để nạp tiền thành nhiều lần trước khi đặt sân.`)
       navigate('/wallet', {
         state: {
           returnTo: { path: '/split-payment', state: location.state, label: 'Quay lại đặt sân' },
@@ -1121,7 +1333,7 @@ function SplitPayment() {
     setIsSubmitting(true)
     try {
       // Giới hạn nạp tối thiểu 10.000đ, tối đa 50.000.000đ
-      const depositAmount = Math.min(DEPOSIT_MAX, Math.max(DEPOSIT_MIN, Math.round(payableAmount)))
+      const depositAmount = Math.min(DEPOSIT_MAX, Math.max(DEPOSIT_MIN, Math.round(targetAmount)))
       const depRes = await createDeposit({ amount: depositAmount })
       const orderCode = depRes?.orderCode
       if (!orderCode) throw new Error('Máy chủ không trả về mã đơn (orderCode).')
@@ -1132,7 +1344,7 @@ function SplitPayment() {
         amount: depositAmount,
         returnTo: {
           path: '/split-payment',
-          state: location.state,
+          state: { ...location.state, voucherId: selectedVoucher?.id || null },
           label: 'Quay lại đặt sân',
         },
       })
@@ -1428,20 +1640,22 @@ Xem vé QR: ${window.location.origin}/qr-pass`
                 : 'Xác Nhận Đặt Sân'}
             </h1>
 
-            {step === 'confirm' && (
+            {(step === 'confirm' || step === 'bank_qr') && hold && (
               <div className="sp-lock-bar sp-lock-bar--highlight">
                 <div className="sp-lock-timer">
                   <div className="sp-timer-icon-wrap">
                     <span className="material-symbols-outlined sp-timer-icon">schedule</span>
                   </div>
                   <div className="sp-lock-info">
-                    <span className="sp-lock-label">SÂN ĐÃ TẠM KHÓA GIỮ CHỖ</span>
-                    <span className="sp-lock-subtext">Hệ thống đang giữ chỗ độc quyền cho bạn</span>
+                    <span className="sp-lock-label">{hold === 'pending' ? 'ĐANG GIỮ CHỖ…' : 'SÂN ĐÃ TẠM KHÓA GIỮ CHỖ'}</span>
+                    <span className="sp-lock-subtext">Hoàn tất thanh toán trước khi hết giờ, quá hạn ca sẽ được nhả cho người khác</span>
                   </div>
-                  <div className="sp-timer-digits-badge">
-                    <span className="sp-timer-pulse-dot" />
-                    <span className="sp-timer-digits">{formatTimer(countdown)}</span>
-                  </div>
+                  {hold !== 'pending' && (
+                    <div className="sp-timer-digits-badge">
+                      <span className="sp-timer-pulse-dot" />
+                      <span className="sp-timer-digits">{formatTimer(holdSecondsLeft)}</span>
+                    </div>
+                  )}
                 </div>
                 <div className="sp-lock-guarantee">
                   <span className="material-symbols-outlined">verified_user</span>
@@ -1550,16 +1764,18 @@ Xem vé QR: ${window.location.origin}/qr-pass`
                   </div>
                   <div className="sp-mode-amount-row">
                     <small>SỐ ĐIỂM:</small>
-                    <strong>{formatVnd(totalAmount)}</strong>
+                    <strong>{formatVnd(orderAmount)}</strong>
                   </div>
                 </div>
 
                 {/* Option: Thanh Toán Từng Người */}
                 <div
-                  className={`sp-mode-box ${paymentMode === 'split' ? 'sp-mode-active' : ''}`}
+                  className={`sp-mode-box ${paymentMode === 'split' ? 'sp-mode-active' : ''} ${isPackage ? 'sp-mode-locked' : ''}`}
                   onClick={() => handleSelectPaymentMode('split')}
                   role="button"
                   tabIndex={0}
+                  aria-disabled={isPackage}
+                  title={isPackage ? SPLIT_LOCKED_TEXT : undefined}
                 >
                   <div className="sp-mode-top">
                     <span className="sp-mode-radio-icon">
@@ -1569,13 +1785,13 @@ Xem vé QR: ${window.location.origin}/qr-pass`
                     </span>
                     <span className="sp-mode-title">Thanh Toán Từng Người</span>
                     <span className="sp-badge-count">
-                      {invitedFriends.length > 0 ? `${invitedFriends.length + 1} người` : 'Chia 2 người'}
+                      {isPackage ? 'Không áp dụng' : invitedFriends.length > 0 ? `${invitedFriends.length + 1} người` : 'Chia 2 người'}
                     </span>
                   </div>
                   <div className="sp-mode-amount-row">
                     <small>SỐ ĐIỂM:</small>
                     <strong className="sp-split-color">
-                      {formatVnd(invitedFriends.length > 0 ? splitAmount : displaySplitAmount)} / người
+                      {isPackage ? 'Gói định kỳ thanh toán một lần' : `${formatVnd(invitedFriends.length > 0 ? splitAmount : displaySplitAmount)} / người`}
                     </strong>
                   </div>
                 </div>
@@ -1701,7 +1917,7 @@ Xem vé QR: ${window.location.origin}/qr-pass`
                   {/* Bảng tóm tắt chia tiền */}
                   <div className="sp-split-summary-box">
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <strong>Tổng Điểm: {formatVnd(totalAmount)} ÷ {invitedFriends.length + 1} người</strong>
+                      <strong>Tổng Điểm: {formatVnd(orderAmount)} ÷ {invitedFriends.length + 1} người</strong>
                       <strong style={{ fontSize: 14, color: '#15803D' }}>= {formatVnd(splitAmount)} / người</strong>
                     </div>
                   </div>
@@ -1918,20 +2134,66 @@ Xem vé QR: ${window.location.origin}/qr-pass`
                     <strong>{slotTime}</strong>
                     <span>• {displayBookingDate} {courtCount > 1 ? `(${courtCount} sân × ${formatVnd(unitPrice)})` : ''}</span>
                   </div>
+                  {recurring && (
+                    <div className="sp-receipt-recurring">
+                      <strong>Đặt định kỳ: {recurring.weekdays.join(', ')} · {recurring.weeks} tuần ({recurring.dates.length} buổi)</strong>
+                      <span>{recurring.dates.join(' · ')}</span>
+                      <span className="sp-receipt-recurring-note">Đơn đặt định kỳ không thể hủy sau khi đặt.</span>
+                    </div>
+                  )}
                 </div>
-                <div className="sp-receipt-line">
-                  <span className="sp-receipt-line-left sp-receipt-line-discount">
-                    Ưu đãi giờ vàng thành viên
-                  </span>
-                  <span className="sp-receipt-price-nowrap sp-receipt-line-discount">-0 Điểm</span>
-                </div>
+                {/* Giảm giá đặt gói: gạch giá cũ + giá mới màu đỏ, hoặc gợi ý chọn thêm N ca */}
+                <BulkDiscountNote total={totalAmount} isPackage={isPackage} percent={state.bulkDiscountPercent} />
+              </div>
+
+              {/* Mã giảm giá của tôi: chọn 1 voucher, BE trừ khi tạo đơn */}
+              <div className="sp-voucher">
+                <label htmlFor="sp-voucher-select" className="sp-voucher-label">
+                  <span className="material-symbols-outlined">confirmation_number</span>
+                  Mã giảm giá
+                </label>
+                {!voucherList.loaded ? (
+                  <p className="sp-voucher-hint">Đang tải voucher…</p>
+                ) : voucherList.error ? (
+                  <p className="sp-voucher-hint sp-voucher-error">{voucherList.error}</p>
+                ) : voucherList.items.length === 0 ? (
+                  <p className="sp-voucher-hint">Bạn chưa có voucher nào dùng được.</p>
+                ) : paymentMode === 'split' ? (
+                  <p className="sp-voucher-hint">Voucher không áp dụng cho đơn chia tiền.</p>
+                ) : voucherBlockedReason ? (
+                  <p className="sp-voucher-hint">{voucherBlockedReason}</p>
+                ) : (
+                  <>
+                    <select
+                      id="sp-voucher-select"
+                      value={selectedVoucher?.id || ''}
+                      onChange={(e) => setSelectedVoucherId(e.target.value)}
+                      disabled={isSubmitting || paymentMode === 'split'}
+                    >
+                      <option value="">Không dùng voucher</option>
+                      {voucherList.items.map((v) => (
+                        // Mã chỉ dùng tại cơ sở khác: hiện mờ, không chọn được
+                        <option key={v.id} value={v.id} disabled={!voucherFitsFacility(v)}>
+                          Giảm {v.discountPercent}%{v.expiresAt ? ` · HSD ${new Date(v.expiresAt).toLocaleDateString('vi-VN')}` : ''}
+                          {v.facilityId ? ` · Chỉ áp dụng tại ${v.facilityName || 'cơ sở khác'}` : ''}
+                        </option>
+                      ))}
+                    </select>
+                    {selectedVoucher && (
+                      <p className="sp-voucher-applied">
+                        Giảm {selectedVoucher.discountPercent}%: <strong>-{formatVnd(voucherDiscount)}</strong>
+                        <span>Số tiền giảm chính xác do hệ thống tính khi tạo đơn.</span>
+                      </p>
+                    )}
+                  </>
+                )}
               </div>
 
               <div className="sp-receipt-divider" />
 
               <div className="sp-receipt-total-row">
                 <div className="sp-total-labels">
-                  <span className="sp-total-head">TỔNG THANH TOÁN KỲ NÀY</span>
+                  <span className="sp-total-head">{isPackage ? 'TỔNG TIỀN CẦN THANH TOÁN TRẢ TRƯỚC' : 'TỔNG THANH TOÁN KỲ NÀY'}</span>
                   <span className="sp-total-sub">
                     {paymentMode === 'full' ? 'Ký quỹ 100% toàn bộ phí sân' : `Ký quỹ phần của bạn (1/${totalParticipantCount}) phí sân`}
                   </span>
@@ -1951,7 +2213,7 @@ Xem vé QR: ${window.location.origin}/qr-pass`
                   {isSubmitting ? 'sync' : 'check_circle'}
                 </span>
                 <span>
-                  {isSubmitting ? 'Đang gửi yêu cầu đặt sân (POST /bookings)...' : 'Xác nhận thanh toán & lấy vé QR'}
+                  {isSubmitting ? 'Đang gửi yêu cầu đặt sân (POST /bookings)...' : isPackage ? `Thanh toán ngay ${formatVnd(payableAmount)}` : 'Xác nhận thanh toán & lấy vé QR'}
                 </span>
               </button>
 
@@ -2560,12 +2822,14 @@ Xem vé QR: ${window.location.origin}/qr-pass`
                 </button>
               </div>
 
-              {/* Nút Hủy đơn & hoàn tiền (Image 2: POST /api/v1/bookings/{id}/cancel) */}
+              {/* Nút Hủy đơn & hoàn tiền (Image 2: POST /api/v1/bookings/{id}/cancel).
+                  Gói định kỳ còn dưới 48h tới ca đầu tiên: khóa nút (BE trả 400). */}
               <button
                 type="button"
                 className="sp-btn-cancel-booking"
                 style={{ width: '100%' }}
-                disabled={isTicketQrDisabled}
+                disabled={isTicketQrDisabled || recurringCancelLocked}
+                title={recurringCancelLocked ? RECURRING_CANCEL_LOCKED_TEXT : undefined}
                 onClick={handleOpenCancelModal}
               >
                 <span className="material-symbols-outlined">event_busy</span>
@@ -2576,7 +2840,9 @@ Xem vé QR: ${window.location.origin}/qr-pass`
                       ? 'Đơn đã check-in (Không thể hủy)'
                       : isTicketExpiredNoCheckIn
                         ? 'Đã quá giờ thi đấu (Không thể hủy)'
-                        : 'Hủy đơn đặt sân & Hoàn Điểm'}
+                        : recurringCancelLocked
+                          ? RECURRING_CANCEL_LOCKED_TEXT
+                          : 'Hủy đơn đặt sân & Hoàn Điểm'}
                 </span>
               </button>
             </div>
@@ -2856,9 +3122,7 @@ Xem vé QR: ${window.location.origin}/qr-pass`
             {(state.isLfg || state.cardId) && (
               <div style={{ padding: '10px 14px', background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: 10, fontSize: 12, color: '#1e40af', lineHeight: 1.5 }}>
                 ℹ️ <strong>Đơn gắn kèm kèo ghép LFG:</strong> hủy đơn sẽ hủy luôn kèo ghép.
-                {getHoursUntilMatch() >= 48
-                  ? <> Còn từ 48 giờ trở lên trước giờ chơi: mọi người được hoàn 100% Điểm, bạn bị trừ <strong>10 điểm Fair Play</strong>.</>
-                  : <> Còn dưới 48 giờ trước giờ chơi: người tham gia được hoàn 100%; bạn bị trừ <strong>50% tiền sân</strong> (chia đều bồi thường cho người tham gia) và <strong>20 điểm Fair Play</strong>. Nếu chưa có ai vào kèo, bạn được hoàn đủ tiền sân nhưng vẫn bị trừ 20 điểm.</>}
+                {` Người tham gia được hoàn 100% và nhận mã giảm ${LFG_POLICY.hostCancelVoucherPercent}%; tiền sân của bạn hoàn ${lfgRefundTier(getHoursUntilMatch())?.percent ?? 0}% (từ 7 ngày 100%, từ 3 ngày 80%, từ 48 giờ 50%, dưới 48 giờ 0%) và bạn bị trừ ${LFG_POLICY.hostCancelFairPlay} điểm Fair Play.`}
               </div>
             )}
 

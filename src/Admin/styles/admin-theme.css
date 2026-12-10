@@ -89,8 +89,8 @@
   --admin-muted: var(--admin-text-muted);
   --admin-border: var(--admin-border-color);
 
-  /* ---------- Typography (đồng bộ toàn bộ khu vực Admin về Times New Roman) ---------- */
-  --font-admin: 'Times New Roman', Times, serif;
+  /* ---------- Typography (đồng bộ toàn bộ khu vực Admin về Calibri) ---------- */
+  --font-admin: Calibri, Carlito, 'Segoe UI', Arial, sans-serif;
   --font-sans: var(--font-admin);
   --font-display: var(--font-admin);
   --snx-font-sans: var(--font-admin);
@@ -203,17 +203,17 @@
 .sn-admin *:not(.material-symbols-outlined),
 .sn-admin *:not(.material-symbols-outlined)::before,
 .sn-admin *:not(.material-symbols-outlined)::after {
-  font-family: var(--font-admin, 'Times New Roman', Times, serif);
+  font-family: var(--font-admin, Calibri, Carlito, 'Segoe UI', Arial, sans-serif);
 }
 
-/* Áp dụng Times New Roman cho các portal ngoài .sn-admin (Toast, ConfirmDialog) khi đang mở Admin */
+/* Áp dụng Calibri cho các portal ngoài .sn-admin (Toast, ConfirmDialog) khi đang mở Admin */
 body.sn-admin-active {
-  --font-admin: 'Times New Roman', Times, serif;
+  --font-admin: Calibri, Carlito, 'Segoe UI', Arial, sans-serif;
   --font-sans: var(--font-admin);
   --font-display: var(--font-admin);
   --snx-font-sans: var(--font-admin);
   --snx-font-display: var(--font-admin);
-  font-family: 'Times New Roman', Times, serif;
+  font-family: Calibri, Carlito, 'Segoe UI', Arial, sans-serif;
 }
 body.sn-admin-active :is(
   .snx-modal-backdrop,
@@ -229,7 +229,7 @@ body.sn-admin-active :is(
   svg text,
   svg tspan
 ) {
-  font-family: 'Times New Roman', Times, serif;
+  font-family: Calibri, Carlito, 'Segoe UI', Arial, sans-serif;
 }
 .sn-admin button { cursor: pointer; }
 .sn-admin button:disabled { cursor: not-allowed; }

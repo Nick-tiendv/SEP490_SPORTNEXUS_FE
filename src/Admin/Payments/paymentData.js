@@ -10,7 +10,7 @@ export const typeLabels = {
 // Bộ lọc loại giao dịch: chỉ gửi các giá trị GET /api/v1/admin/wallets/transactions?type= chấp nhận
 export const TRANSACTION_TYPE_FILTERS = ['DEPOSIT', 'FREEZE', 'PAYOUT', 'REFUND', 'RELEASE']
 export const transactionStatusLabels = { SUCCESS: 'Thành công', PENDING: 'Đang xử lý', FAILED: 'Thất bại', CANCELLED: 'Đã hủy' }
-export const withdrawalStatusLabels = { PENDING: 'Chờ duyệt', COMPLETED: 'Đã chuyển tiền', REJECTED: 'Đã từ chối' }
+export const withdrawalStatusLabels = { PENDING: 'Chờ duyệt', PROCESSING: 'Đang chuyển (PayOS)', COMPLETED: 'Đã chuyển tiền', REJECTED: 'Đã từ chối', CANCELLED: 'Người rút đã hủy' }
 export const roleLabels = { Player: 'Người chơi', Owner: 'Chủ sân', Admin: 'Quản trị viên' }
 // Map trạng thái → kiểu StatusBadge (Confirmed xanh, Pending vàng, Cancelled đỏ, Completed xanh dương).
 export const badgeOf = status => (/success|complete|approved/i.test(status) ? 'Confirmed' : /pending|processing/i.test(status) ? 'Pending' : /refund/i.test(status) ? 'Completed' : 'Cancelled')

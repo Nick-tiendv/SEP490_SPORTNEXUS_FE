@@ -2,25 +2,43 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { useApi } from '../../hooks/useApi.js'
 import {
-  addTournamentStaff, assignMatchCourt, assignMatchOfficials, autoScheduleTournament, blockCourts, decideRegistration,
-  getCourtSchedule, getCourts, getFacilitySlots, getStandings, getTournamentStaff, releaseCourts, removeTournamentStaff, updateTournamentInfo, updateTournamentStaff,
+  addTournamentStaff, assignMatchCourt, assignMatchOfficials, autoScheduleTournament, blockCourts, decideMatchComplaint, decideRegistration,
+  getCourtSchedule, getCourts, getTournament, getFacilitySlots, getMatchComplaints, getTournamentStaff, releaseCourts, removeTournamentStaff,
+  resolveMatchComplaint, updateTournamentInfo, updateTournamentStaff,
 } from '../../api/owner'
+import { getReportReasons } from '../../api/player/reportApi.js'
+import MatchScoreModal from '../../components/common/MatchScoreModal.jsx'
 import { confirmDialog } from '../../components/common/confirm.js'
 import { uploadImage } from '../../api/player/uploadApi.js'
+import { tournamentDocuments } from '../../api/admin/tournamentApi.js'
+import TournamentDocumentsField from './TournamentDocumentsField.jsx'
+import { documentsPayload, documentsToValue, missingDocumentError } from './tournamentDocuments.js'
+import { lookupAccountByPhone } from '../../api/player/bookingApi.js'
 import { addDays, formatDate, formatDateTime, formatTime, toDateKey, toTimeSpan } from '../shared.js'
+import { dateLimits, validateTournamentDates } from './tournamentRules.js'
 
 // Ngày ISO -> giá trị cho <input type="date">.
 const dateInput = (value) => (value ? toDateKey(value) : '')
 
-function EditInfoModal({ tournament, onClose, onSaved }) {
-  const [form, setForm] = useState({
-    name: tournament.name || '',
+function EditInfoModal({ tournament, isPlayer, onClose, onSaved }) {
+  // Hồ sơ giải theo ô (documents[]) nằm ở chi tiết giải, danh sách giải không có
+  const detail = useApi(() => getTournament(tournament.id), [tournament.id])
+  const [docsEdit, setDocsEdit] = useState(null) // null = chưa đổi hồ sơ (không gửi documents, BE giữ nguyên)
+  const docs = docsEdit || documentsToValue(tournamentDocuments(detail.data))
+  const [original] = useState(() => ({
     startDate: dateInput(tournament.startDate),
     endDate: dateInput(tournament.endDate),
     registrationDeadline: dateInput(tournament.registrationDeadline),
+  }))
+  const [form, setForm] = useState({
+    name: tournament.name || '',
+    ...original,
     imageUrl: tournament.imageUrl || '',
     rules: tournament.rules || '',
   })
+  const limits = dateLimits(form.startDate)
+  // Chỉ áp luật ngày mới cho ô vừa đổi: giải tạo theo luật cũ vẫn sửa được tên / điều lệ.
+  const dirty = (...keys) => keys.some((key) => form[key] !== original[key])
   const [busy, setBusy] = useState(false)
   const [uploading, setUploading] = useState(false)
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.value })
@@ -41,8 +59,11 @@ function EditInfoModal({ tournament, onClose, onSaved }) {
   const submit = async (event) => {
     event.preventDefault()
     if (!form.name.trim()) { toast.error('Vui lòng nhập tên giải.'); return }
-    if (form.startDate && form.endDate && form.endDate < form.startDate) { toast.error('Ngày kết thúc phải sau ngày bắt đầu.'); return }
-    if (form.registrationDeadline && form.startDate && form.registrationDeadline > form.startDate) { toast.error('Hạn đăng ký phải trước ngày thi đấu.'); return }
+    const changed = new Set(['startDate', 'endDate', 'registrationDeadline'].filter((key) => dirty(key)))
+    const dateError = validateTournamentDates(form, { requireDates: false, changed })
+    if (dateError) { toast.error(dateError); return }
+    const documentError = docsEdit ? missingDocumentError(docsEdit, { contractRequired: isPlayer }) : ''
+    if (documentError) { toast.error(documentError); return }
     setBusy(true)
     try {
       // Field null thì BE giữ nguyên.
@@ -53,6 +74,8 @@ function EditInfoModal({ tournament, onClose, onSaved }) {
         registrationDeadline: form.registrationDeadline || null,
         imageUrl: form.imageUrl || null,
         rules: form.rules.trim() || null,
+        // Chỉ gửi hồ sơ khi có thay đổi: documents là toàn bộ danh sách (ô bỏ khỏi mảng = xóa)
+        ...(docsEdit ? { documents: documentsPayload(docsEdit) } : {}),
       })
       toast.success('Đã lưu thông tin giải.')
       onSaved()
@@ -74,10 +97,11 @@ function EditInfoModal({ tournament, onClose, onSaved }) {
         <div className="snx-stack" style={{ gap: 12 }}>
           <label className="snx-field">Tên giải<input className="snx-input" maxLength={200} value={form.name} onChange={set('name')} /></label>
           <div className="snx-form-grid">
-            <label className="snx-field">Ngày bắt đầu<input className="snx-input" type="date" value={form.startDate} onChange={set('startDate')} /></label>
-            <label className="snx-field">Ngày kết thúc<input className="snx-input" type="date" min={form.startDate} value={form.endDate} onChange={set('endDate')} /></label>
-            <label className="snx-field">Hạn đăng ký<input className="snx-input" type="date" max={form.startDate || undefined} value={form.registrationDeadline} onChange={set('registrationDeadline')} /></label>
+            <label className="snx-field">Ngày bắt đầu<input className="snx-input" type="date" min={dirty('startDate') ? limits.minStart : undefined} value={form.startDate} onChange={set('startDate')} /></label>
+            <label className="snx-field">Ngày kết thúc<input className="snx-input" type="date" min={form.startDate} max={dirty('startDate', 'endDate') ? limits.maxEnd : undefined} value={form.endDate} onChange={set('endDate')} /></label>
+            <label className="snx-field">Hạn đăng ký<input className="snx-input" type="date" max={dirty('startDate', 'registrationDeadline') ? limits.maxDeadline : form.startDate || undefined} value={form.registrationDeadline} onChange={set('registrationDeadline')} /></label>
           </div>
+          <p className="snx-muted" style={{ margin: 0, fontSize: 12 }}>Giải kéo dài tối đa 1 tháng. Hạn đăng ký phải trước ngày bắt đầu ít nhất 48 giờ.</p>
           <div className="snx-field">Ảnh bìa
             <div className="snx-row">
               {form.imageUrl && <img src={form.imageUrl} alt="Ảnh bìa giải" style={{ width: 120, height: 68, objectFit: 'cover', borderRadius: 8 }} />}
@@ -88,6 +112,12 @@ function EditInfoModal({ tournament, onClose, onSaved }) {
             </div>
           </div>
           <label className="snx-field">Điều lệ giải<textarea className="snx-textarea" rows={4} maxLength={4000} value={form.rules} onChange={set('rules')} /></label>
+          <div className="snx-field">
+            <span>Hồ sơ gửi Admin</span>
+            {detail.loading && !detail.data
+              ? <span className="snx-muted">Đang tải hồ sơ…</span>
+              : <TournamentDocumentsField value={docs} onChange={setDocsEdit} contractRequired={isPlayer} />}
+          </div>
         </div>
         <div className="snx-modal-foot">
           <button type="button" className="snx-btn snx-btn--ghost" onClick={onClose}>Hủy</button>
@@ -98,9 +128,13 @@ function EditInfoModal({ tournament, onClose, onSaved }) {
   )
 }
 
-function CourtBlockForm({ tournamentId, courts, onDone }) {
+// rentedLocked: giải người ngoài tổ chức đã được duyệt → ca Ban tổ chức đã thuê chủ sân không tự trả được (chỉ Admin).
+function CourtBlockForm({ tournamentId, courts, startDate, endDate, blockedCourtIds, rentedLocked, onDone }) {
   const today = toDateKey()
-  const [form, setForm] = useState({ courtIds: [], dateFrom: today, dateTo: today, startTime: '', endTime: '' })
+  // Mặc định các ngày thi đấu của giải (không lùi về trước hôm nay)
+  const from = startDate && dateInput(startDate) > today ? dateInput(startDate) : today
+  const to = endDate && dateInput(endDate) > from ? dateInput(endDate) : from
+  const [form, setForm] = useState({ courtIds: [], dateFrom: from, dateTo: to, startTime: '', endTime: '' })
   const [busy, setBusy] = useState('')
   const [conflicts, setConflicts] = useState([])
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.value })
@@ -117,14 +151,20 @@ function CourtBlockForm({ tournamentId, courts, onDone }) {
     }
     setBusy(mode)
     try {
-      const r = mode === 'block' ? await blockCourts(tournamentId, body) : await releaseCourts(tournamentId, body)
-      setConflicts(r?.conflicts || [])
-      toast.success(mode === 'block'
-        ? `Đã giữ ${r?.blockedSlots ?? 0} ca (đã giữ trước đó ${r?.alreadyBlockedSlots ?? 0}).`
-        : `Đã trả ${r?.blockedSlots ?? r?.matchedSlots ?? 0} ca cho khách đặt.`)
+      if (mode === 'block') {
+        const r = await blockCourts(tournamentId, body)
+        setConflicts(r?.conflicts || [])
+        toast.success(`Đã giữ ${r?.blockedSlots ?? 0} ca (đã giữ trước đó ${r?.alreadyBlockedSlots ?? 0}).`)
+      } else {
+        // message của BE nói rõ số ca đã trả và số ca Ban tổ chức đã thuê vẫn giữ.
+        const { data: r, message } = await releaseCourts(tournamentId, body)
+        setConflicts(r?.conflicts || [])
+        toast.success(message || `Đã trả ${r?.blockedSlots ?? r?.matchedSlots ?? 0} ca cho khách đặt.`)
+      }
       onDone()
     } catch (error) {
       toast.error(error.message)
+      if (mode === 'release') onDone()
     } finally {
       setBusy('')
     }
@@ -136,7 +176,11 @@ function CourtBlockForm({ tournamentId, courts, onDone }) {
         {courts.map((c) => {
           const id = String(c.id)
           const on = form.courtIds.includes(id)
-          return <button key={id} type="button" className="snx-chip" aria-pressed={on} onClick={() => setForm({ ...form, courtIds: on ? form.courtIds.filter((x) => x !== id) : [...form.courtIds, id] })}>{c.name}</button>
+          return (
+            <button key={id} type="button" className="snx-chip" aria-pressed={on} title={blockedCourtIds.has(id) ? 'Sân này đang có ca giữ cho giải' : undefined} onClick={() => setForm({ ...form, courtIds: on ? form.courtIds.filter((x) => x !== id) : [...form.courtIds, id] })}>
+              {c.name}{blockedCourtIds.has(id) && <span style={{ color: '#B45309', fontWeight: 700 }}> ✓ đã giữ</span>}
+            </button>
+          )
         })}
       </div>
       <div className="snx-form-grid">
@@ -145,6 +189,11 @@ function CourtBlockForm({ tournamentId, courts, onDone }) {
         <label className="snx-field">Từ giờ<input className="snx-input" type="time" value={form.startTime} onChange={set('startTime')} /></label>
         <label className="snx-field">Đến giờ<input className="snx-input" type="time" value={form.endTime} onChange={set('endTime')} /></label>
       </div>
+      {rentedLocked && (
+        <div className="snx-alert snx-alert--warning">
+          Giải đã được duyệt: các ca Ban tổ chức đã thuê không tự trả được. Liên hệ Quản trị viên nếu cần đổi ca. Bấm "Trả ca" chỉ trả các ca không thuộc phần đã thuê.
+        </div>
+      )}
       <div className="snx-row">
         <span className="snx-muted">Trả ca: bỏ trống sân và giờ = trả mọi ca chưa tới giờ đang giữ.</span>
         <span className="snx-spacer" />
@@ -157,6 +206,57 @@ function CourtBlockForm({ tournamentId, courts, onDone }) {
           {conflicts.slice(0, 8).map((c) => <span key={c.slotId}>{c.courtName} {formatDateTime(c.startTime)}: {c.reason}</span>)}
         </div>
       )}
+    </div>
+  )
+}
+
+// Lịch sân của giải theo ngày (GET /court-schedule): sân nào đang giữ khung giờ nào, trận nào đá sân nào lúc mấy giờ.
+// scheduled: TournamentMatchCourtItem { matchId, roundName, status, courtId, courtName, startTime, endTime }; tên đấu thủ lấy từ sơ đồ.
+function CourtScheduleView({ blocks, scheduled, matches }) {
+  const byId = new Map(matches.map((m) => [String(m.id), m]))
+  const days = new Map()
+  const dayOf = (value) => {
+    const key = toDateKey(value)
+    if (!days.has(key)) days.set(key, { key, blocks: [], matches: [] })
+    return days.get(key)
+  }
+  for (const b of blocks) if (b.startTime) dayOf(b.startTime).blocks.push(b)
+  for (const s of scheduled) if (s.startTime && s.courtName) dayOf(s.startTime).matches.push(s)
+  const byTime = (x, y) => new Date(x.startTime) - new Date(y.startTime)
+  const list = [...days.values()].sort((x, y) => x.key.localeCompare(y.key))
+
+  if (!list.length) return <p className="snx-muted">Chưa giữ sân và chưa xếp trận nào.</p>
+  return (
+    <div className="snx-stack" style={{ gap: 12 }}>
+      {list.map((day) => (
+        <div key={day.key} style={{ border: '1px solid #E2E8F0', borderRadius: 12, padding: '10px 12px' }}>
+          <strong style={{ fontSize: 14 }}>{new Date(`${day.key}T00:00:00`).toLocaleDateString('vi-VN', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' })}</strong>
+          <div className="snx-row" style={{ margin: '8px 0', gap: 6 }}>
+            <span className="snx-muted" style={{ fontSize: 12.5 }}>Sân đang giữ:</span>
+            {day.blocks.length === 0
+              ? <span className="snx-muted" style={{ fontSize: 12.5 }}>không có</span>
+              : day.blocks.sort(byTime).map((b) => <span key={`${b.courtId}|${b.startTime}`} className="snx-badge snx-badge--amber">{b.courtName} {formatTime(b.startTime)} – {formatTime(b.endTime)} ({b.slotCount} ca)</span>)}
+          </div>
+          {day.matches.length === 0 ? <p className="snx-muted" style={{ margin: 0, fontSize: 12.5 }}>Chưa xếp trận nào trong ngày.</p> : (
+            <div className="snx-list">
+              {day.matches.sort(byTime).map((s) => {
+                const m = byId.get(String(s.matchId))
+                return (
+                  <div key={s.matchId} className="snx-list-item" style={{ padding: '6px 10px' }}>
+                    <strong style={{ minWidth: 104 }}>{formatTime(s.startTime)} – {formatTime(s.endTime)}</strong>
+                    <span className="snx-badge snx-badge--blue">{s.courtName}</span>
+                    <span style={{ flex: 1, minWidth: 0 }}>
+                      {s.roundName || m?.roundName ? <span className="snx-muted">{s.roundName || m.roundName}: </span> : null}
+                      {m ? `${m.a?.name || 'Chờ xác định'} vs ${m.b?.name || 'Chờ xác định'}` : 'Trận đấu'}
+                    </span>
+                    {['FINISHED', 'COMPLETED'].includes(String(s.status).toUpperCase()) && <span className="snx-badge snx-badge--gray">Đã xong</span>}
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </div>
+      ))}
     </div>
   )
 }
@@ -230,10 +330,13 @@ function AssignCourtModal({ match, tournamentId, facilityId, onClose, onAssigned
   )
 }
 
-const STAFF_ROLES = [['REFEREE', 'Trọng tài'], ['SCORER', 'Ghi điểm'], ['OTHER', 'Khác']]
-const STAFF_ROLE_LABEL = Object.fromEntries(STAFF_ROLES)
+// BE 01/12: REFEREE nhập tỉ số trận được phân công, CHECKIN quét mã QR từng trận (bắt buộc tài khoản, tối đa số sân × 2), OTHER không có quyền.
+// SCORER đã gộp vào REFEREE: nhân sự cũ vẫn hiện nhãn.
+const STAFF_ROLES = [['REFEREE', 'Trọng tài'], ['CHECKIN', 'Điểm danh'], ['OTHER', 'Khác']]
+const STAFF_ROLE_LABEL = { ...Object.fromEntries(STAFF_ROLES), SCORER: 'Trọng tài' }
+const STAFF_ACCOUNT_TEXT = { REFEREE: 'nhập tỉ số các trận được phân công', SCORER: 'nhập tỉ số các trận được phân công', CHECKIN: 'quét mã QR điểm danh từng trận' }
 
-// Nhân sự giải: người có accountId (tài khoản SportNexus) nhập được tỉ số
+// Nhân sự giải: trọng tài / nhân sự điểm danh phải có tài khoản SportNexus (accountId)
 function StaffSection({ tournamentId, staff, onChanged, closed }) {
   const [form, setForm] = useState({ fullName: '', phone: '', role: 'REFEREE', accountId: '', note: '' })
   // Đang sửa nhân sự nào (null = form đang thêm mới)
@@ -241,18 +344,38 @@ function StaffSection({ tournamentId, staff, onChanged, closed }) {
   const [busy, setBusy] = useState(false)
   const startEdit = (m) => {
     setEditingId(m.id || m.staffId)
-    setForm({ fullName: m.fullName || '', phone: m.phone || '', role: String(m.role || 'REFEREE').toUpperCase(), accountId: m.accountId || '', note: m.note || '' })
+    setForm({ fullName: m.fullName || '', phone: m.phone || '', role: String(m.role || 'REFEREE').toUpperCase().replace('SCORER', 'REFEREE'), accountId: m.accountId || '', note: m.note || '' })
   }
   const cancelEdit = () => { setEditingId(null); setForm({ fullName: '', phone: '', role: 'REFEREE', accountId: '', note: '' }) }
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.value })
+  // Đổi số điện thoại thì phải tìm lại tài khoản
+  const setPhone = (e) => setForm({ ...form, phone: e.target.value, accountId: '' })
+  // Trọng tài / nhân sự điểm danh phải có tài khoản: tìm theo số điện thoại (GET /api/accounts/lookup) để lấy họ tên + accountId
+  const needsAccount = form.role !== 'OTHER'
+  const [looking, setLooking] = useState(false)
+  const findAccount = async () => {
+    setLooking(true)
+    try {
+      const account = await lookupAccountByPhone(form.phone)
+      const accountId = account?.id || account?.accountId || account?.userId
+      if (!accountId) throw new Error('Không tìm thấy tài khoản với số điện thoại này.')
+      setForm((prev) => ({ ...prev, accountId: String(accountId), fullName: account.fullName || account.username || prev.fullName }))
+    } catch (error) {
+      setForm((prev) => ({ ...prev, accountId: '' }))
+      toast.error(error.message || 'Không tìm thấy tài khoản với số điện thoại này.')
+    } finally {
+      setLooking(false)
+    }
+  }
   const submit = async (event) => {
     event.preventDefault()
+    if (needsAccount && !form.accountId) { toast.error('Trọng tài / nhân sự điểm danh phải có tài khoản: nhập số điện thoại rồi bấm Tìm.'); return }
     if (!form.fullName.trim() || !form.phone.trim()) { toast.error('Nhập họ tên và số điện thoại.'); return }
     setBusy(true)
     try {
       const payload = {
         fullName: form.fullName.trim(), phone: form.phone.trim(), role: form.role,
-        accountId: form.accountId.trim() || null, note: form.note.trim() || null,
+        accountId: form.accountId || null, note: form.note.trim() || null,
       }
       if (editingId) await updateTournamentStaff(tournamentId, editingId, payload)
       else await addTournamentStaff(tournamentId, payload)
@@ -285,7 +408,7 @@ function StaffSection({ tournamentId, staff, onChanged, closed }) {
             <div key={m.id || m.staffId} className="snx-list-item">
               <div style={{ flex: 1 }}>
                 <strong style={{ fontSize: 14 }}>{m.fullName}</strong> <span className="snx-badge snx-badge--blue">{STAFF_ROLE_LABEL[String(m.role).toUpperCase()] || m.role}</span>
-                <div className="snx-muted">{m.phone}{m.accountId ? ' · Có tài khoản (nhập được tỉ số)' : ''}{m.note ? ` · ${m.note}` : ''}</div>
+                <div className="snx-muted">{m.phone}{m.accountId && STAFF_ACCOUNT_TEXT[String(m.role).toUpperCase()] ? ` · Có tài khoản (${STAFF_ACCOUNT_TEXT[String(m.role).toUpperCase()]})` : ''}{m.note ? ` · ${m.note}` : ''}</div>
               </div>
               {!closed && <button type="button" className="snx-btn snx-btn--ghost snx-btn--sm" onClick={() => startEdit(m)} disabled={busy}>Sửa</button>}
               {!closed && <button type="button" className="snx-btn snx-btn--ghost snx-btn--sm" onClick={() => remove(m)}>Xóa</button>}
@@ -295,12 +418,21 @@ function StaffSection({ tournamentId, staff, onChanged, closed }) {
       )}
       {!closed && (
         <form className="snx-form-grid" onSubmit={submit}>
-          <label className="snx-field">Họ tên<input className="snx-input" maxLength={100} value={form.fullName} onChange={set('fullName')} /></label>
-          <label className="snx-field">Số điện thoại<input className="snx-input" maxLength={15} value={form.phone} onChange={set('phone')} /></label>
           <label className="snx-field">Vai trò
             <select className="snx-select" value={form.role} onChange={set('role')}>{STAFF_ROLES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+            {form.role === 'CHECKIN' && <span className="snx-muted" style={{ fontSize: 12 }}>Quét mã QR từng trận tại bàn điểm danh. Tối đa số sân × 2 người mỗi giải.</span>}
           </label>
-          <label className="snx-field">Mã tài khoản (không bắt buộc)<input className="snx-input" placeholder="accountId" value={form.accountId} onChange={set('accountId')} /></label>
+          <div className="snx-field">
+            <label htmlFor="staff-phone">Số điện thoại</label>
+            <div style={{ display: 'flex', gap: 6 }}>
+              <input id="staff-phone" className="snx-input" maxLength={15} inputMode="tel" value={form.phone} onChange={setPhone} />
+              <button type="button" className="snx-btn snx-btn--secondary" onClick={findAccount} disabled={looking || !form.phone.trim()}>{looking ? 'Đang tìm…' : 'Tìm'}</button>
+            </div>
+            {form.accountId
+              ? <span style={{ fontSize: 12, color: '#15803d', fontWeight: 600 }}>✓ Đã gắn tài khoản{STAFF_ACCOUNT_TEXT[form.role] ? `: ${STAFF_ACCOUNT_TEXT[form.role]}` : ''}</span>
+              : needsAccount && <span className="snx-muted" style={{ fontSize: 12 }}>Người này phải có tài khoản SportNexus.</span>}
+          </div>
+          <label className="snx-field">Họ tên<input className="snx-input" maxLength={100} value={form.fullName} onChange={set('fullName')} readOnly={!!form.accountId} placeholder={needsAccount ? 'Tự điền sau khi tìm' : ''} /></label>
           <label className="snx-field">Ghi chú<input className="snx-input" maxLength={200} value={form.note} onChange={set('note')} /></label>
           <div className="snx-field" style={{ justifyContent: 'flex-end', flexDirection: 'row', gap: 8 }}>
             {editingId && <button type="button" className="snx-btn snx-btn--secondary" onClick={cancelEdit} disabled={busy}>Hủy sửa</button>}
@@ -312,42 +444,134 @@ function StaffSection({ tournamentId, staff, onChanged, closed }) {
   )
 }
 
-// Bảng xếp hạng vòng bảng / vòng tròn
-function StandingsSection({ childId }) {
-  const standings = useApi(() => getStandings(childId), [childId], { initialData: [], enabled: !!childId })
-  const groups = (standings.data || []).filter((g) => g?.rows?.length)
-  if (!groups.length) return null
+// Khiếu nại kết quả trận: BTC giữ kết quả / chấp nhận (decide) hoặc sửa tỉ số và đóng (resolve UPDATE_SCORE).
+// Người khiếu nại có 24 giờ chuyển Admin; đã chuyển Admin thì BTC không xử lý được nữa (BE trả 400).
+const COMPLAINT_STATUS = {
+  PENDING: ['Chờ BTC xử lý', 'amber'],
+  OWNER_RESPONDED: ['BTC đã quyết định, chờ Admin', 'blue'],
+  REJECTED: ['Đã bác, giữ kết quả', 'gray'],
+  RESOLVED_NO_REFUND: ['Khiếu nại đúng', 'green'],
+}
+function ComplaintsSection({ tournamentId, onChanged }) {
+  const [scope, setScope] = useState('OPEN')
+  const complaints = useApi(() => getMatchComplaints(tournamentId, scope), [tournamentId, scope], { initialData: [] })
+  const reasons = useApi(() => getReportReasons('MATCH'), [], { initialData: [] })
+  const reasonLabel = (code) => {
+    const reason = (reasons.data || []).find((r) => r.code === code)
+    return reason?.title || reason?.label || code
+  }
+  const [acting, setActing] = useState(null) // { complaint, decision: 'REJECT' | 'ACCEPT' }
+  const [note, setNote] = useState('')
+  const [scoring, setScoring] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const done = (message) => {
+    toast.success(message)
+    setActing(null)
+    setScoring(null)
+    setNote('')
+    complaints.refresh()
+    onChanged()
+  }
+  const decide = async () => {
+    if (!note.trim()) { toast.error('Nhập lý do quyết định để gửi người khiếu nại.'); return }
+    setBusy(true)
+    try {
+      await decideMatchComplaint(acting.complaint.id, acting.decision, note.trim())
+      done(acting.decision === 'REJECT' ? 'Đã bác khiếu nại, giữ nguyên kết quả.' : 'Đã chấp nhận khiếu nại. Sửa tỉ số ở bảng trận nếu cần.')
+    } catch (error) {
+      toast.error(error.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  const list = complaints.data || []
   return (
     <>
-      <h3 className="snx-card-title" style={{ fontSize: 15, margin: '18px 0 8px' }}>Bảng xếp hạng</h3>
-      {groups.map((g) => (
-        <div key={g.group || 'all'} className="snx-table-wrap" style={{ marginBottom: 10 }}>
-          <table className="snx-table">
-            <thead><tr><th>{g.group ? `Bảng ${g.group}` : '#'}</th><th>Đấu thủ</th><th>Trận</th><th>T</th><th>H</th><th>B</th><th>HS</th><th>Điểm</th></tr></thead>
-            <tbody>
-              {g.rows.map((r) => (
-                <tr key={r.participantId}><td>{r.rank}</td><td>{r.name}</td><td>{r.played}</td><td>{r.won}</td><td>{r.drawn}</td><td>{r.lost}</td><td>{r.diff > 0 ? `+${r.diff}` : r.diff}</td><td><strong>{r.points}</strong></td></tr>
-              ))}
-            </tbody>
-          </table>
+      <div className="snx-row" style={{ margin: '18px 0 8px' }}>
+        <h3 className="snx-card-title" style={{ fontSize: 15 }}>Khiếu nại kết quả trận{scope === 'OPEN' && list.length ? ` (${list.length} đang mở)` : ''}</h3>
+        <span className="snx-spacer" />
+        <select className="snx-select" style={{ width: 'auto' }} value={scope} onChange={(e) => setScope(e.target.value)} aria-label="Lọc khiếu nại">
+          <option value="OPEN">Đang mở</option>
+          <option value="ALL">Tất cả</option>
+        </select>
+      </div>
+      {complaints.error && <div className="snx-alert snx-alert--error">{complaints.error}</div>}
+      {!complaints.error && !list.length && <p className="snx-muted">{complaints.loading ? 'Đang tải…' : scope === 'OPEN' ? 'Không có khiếu nại nào đang chờ.' : 'Chưa có khiếu nại nào.'}</p>}
+      {list.length > 0 && (
+        <div className="snx-list">
+          {list.map((c) => {
+            const [label, tone] = COMPLAINT_STATUS[String(c.status).toUpperCase()] || [c.status, 'gray']
+            const canAct = String(c.status).toUpperCase() === 'PENDING'
+            return (
+              <div key={c.id} className="snx-list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
+                <div className="snx-row">
+                  <strong style={{ fontSize: 14 }}>{c.participant1Name || '—'} vs {c.participant2Name || '—'}</strong>
+                  <span className="snx-muted">{[c.tournamentName, c.roundName].filter(Boolean).join(' · ')}</span>
+                  <span className="snx-spacer" />
+                  <span className={`snx-badge snx-badge--${tone}`}>{label}</span>
+                </div>
+                <div style={{ fontSize: 13 }}>
+                  <strong>{c.reporterName || 'Người chơi'}</strong> · {reasonLabel(c.reason)} · <span className="snx-muted">{formatDateTime(c.createdAt)}</span>
+                  {c.winnerName && <span className="snx-muted"> · Kết quả hiện tại: {c.winnerName} thắng</span>}
+                </div>
+                {c.description && <div style={{ fontSize: 13 }}>{c.description}</div>}
+                {c.evidenceImageUrls?.length > 0 && (
+                  <div className="snx-row">
+                    {c.evidenceImageUrls.map((src) => <a key={src} href={src} target="_blank" rel="noreferrer"><img src={src} alt="Bằng chứng" style={{ width: 64, height: 64, objectFit: 'cover', borderRadius: 8 }} /></a>)}
+                  </div>
+                )}
+                {c.resolutionNote && <div className="snx-muted" style={{ fontSize: 13 }}>Kết luận: {c.resolutionNote}</div>}
+                {canAct && acting?.complaint.id !== c.id && (
+                  <div className="snx-row">
+                    <button type="button" className="snx-btn snx-btn--secondary snx-btn--sm" onClick={() => { setActing({ complaint: c, decision: 'REJECT' }); setNote('') }}>Giữ kết quả</button>
+                    <button type="button" className="snx-btn snx-btn--secondary snx-btn--sm" onClick={() => { setActing({ complaint: c, decision: 'ACCEPT' }); setNote('') }}>Chấp nhận</button>
+                    <button type="button" className="snx-btn snx-btn--primary snx-btn--sm" onClick={() => setScoring(c)}>Sửa tỉ số & đóng</button>
+                  </div>
+                )}
+                {acting?.complaint.id === c.id && (
+                  <div className="snx-stack" style={{ gap: 6 }}>
+                    <textarea className="snx-input" rows={2} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)}
+                      placeholder={acting.decision === 'REJECT' ? 'Lý do giữ nguyên kết quả (gửi người khiếu nại)' : 'Lý do chấp nhận (gửi người khiếu nại)'} />
+                    <div className="snx-row">
+                      <button type="button" className="snx-btn snx-btn--secondary snx-btn--sm" onClick={() => setActing(null)} disabled={busy}>Thôi</button>
+                      <button type="button" className="snx-btn snx-btn--primary snx-btn--sm" onClick={decide} disabled={busy}>{acting.decision === 'REJECT' ? 'Xác nhận giữ kết quả' : 'Xác nhận chấp nhận'}</button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )
+          })}
         </div>
-      ))}
+      )}
+      {scoring && (
+        <MatchScoreModal
+          matchId={scoring.matchId}
+          title="Sửa tỉ số và đóng khiếu nại"
+          submitLabel="Sửa tỉ số & đóng"
+          withNote
+          onClose={() => setScoring(null)}
+          onSubmit={async (score, scoreNote) => {
+            await resolveMatchComplaint(scoring.id, { action: 'UPDATE_SCORE', score, note: scoreNote })
+            done('Đã sửa tỉ số và đóng khiếu nại. Elo được tính lại sau.')
+          }}
+        />
+      )}
     </>
   )
 }
 
-// Thiếu người khi hết hạn đăng ký: BTC chọn hủy / gia hạn / vẫn thi đấu trong 24 giờ
-function RegistrationDecision({ tournamentId, onDone }) {
-  const [decision, setDecision] = useState('EXTEND')
-  const [newDeadline, setNewDeadline] = useState('')
+// Thiếu người khi hết hạn đăng ký: BTC chọn hủy / vẫn thi đấu trong 24 giờ (không cho gia hạn đăng ký)
+// paysRent: BTC thuê sân (không phải chủ sân) → hủy vì thiếu người được hoàn tiền thuê ca chưa đá tối thiểu 50% (BE 01/12)
+function RegistrationDecision({ tournamentId, onDone, paysRent = false }) {
+  const rentNote = paysRent ? ' Tiền thuê các ca chưa đá được hoàn theo mốc hủy đặt sân, tối thiểu 50%.' : ''
+  const [decision, setDecision] = useState('CONTINUE')
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const submit = async () => {
-    if (decision === 'EXTEND' && !newDeadline) { toast.error('Chọn hạn đăng ký mới.'); return }
-    if (decision === 'CANCEL' && !(await confirmDialog('Hủy bảng đấu và hoàn 100% lệ phí cho người đã đăng ký?'))) return
+    if (decision === 'CANCEL' && !(await confirmDialog(`Hủy giải và hoàn 100% lệ phí cho người đã đăng ký?${rentNote}`))) return
     setBusy(true)
     try {
-      await decideRegistration(tournamentId, { decision, newDeadline: decision === 'EXTEND' ? new Date(newDeadline).toISOString() : null, reason: reason.trim() || null })
+      await decideRegistration(tournamentId, { decision, newDeadline: null, reason: reason.trim() || null })
       toast.success('Đã ghi nhận quyết định.')
       onDone()
     } catch (error) {
@@ -358,15 +582,13 @@ function RegistrationDecision({ tournamentId, onDone }) {
   }
   return (
     <div className="snx-alert snx-alert--info" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 8, marginBottom: 16 }}>
-      <strong>Hết hạn đăng ký nhưng chưa đủ người?</strong>
-      <span>Chọn trong 24 giờ sau khi nhận thông báo: hủy (hoàn 100% lệ phí), gia hạn đăng ký hoặc vẫn thi đấu với số người hiện có (cần ≥ 2).</span>
+      <strong>Hết hạn đăng ký nhưng chưa đủ người</strong>
+      <span>Chọn trong 24 giờ sau khi nhận thông báo: hủy giải (hoàn 100% lệ phí) hoặc vẫn thi đấu với số người hiện có (cần ≥ 2). Quá 24 giờ hệ thống tự hủy.{rentNote}</span>
       <div className="snx-row">
         <select className="snx-select" style={{ width: 'auto' }} value={decision} onChange={(e) => setDecision(e.target.value)}>
-          <option value="EXTEND">Gia hạn đăng ký</option>
           <option value="CONTINUE">Vẫn thi đấu</option>
-          <option value="CANCEL">Hủy bảng đấu</option>
+          <option value="CANCEL">Hủy giải</option>
         </select>
-        {decision === 'EXTEND' && <input className="snx-input" style={{ width: 'auto' }} type="datetime-local" value={newDeadline} onChange={(e) => setNewDeadline(e.target.value)} aria-label="Hạn đăng ký mới" />}
         <input className="snx-input" style={{ flex: '1 1 160px' }} placeholder="Lý do (không bắt buộc)" value={reason} onChange={(e) => setReason(e.target.value)} />
         <button type="button" className="snx-btn snx-btn--primary snx-btn--sm" disabled={busy} onClick={submit}>Xác nhận</button>
       </div>
@@ -387,6 +609,9 @@ export default function TournamentManagePanel({ tournament, child, rounds, facil
   const referees = (staff.data || []).filter((m) => String(m.role).toUpperCase() === 'REFEREE')
   const [scheduling, setScheduling] = useState(false)
   const childStatus = String(child?.status || '').toUpperCase()
+  // Chỉ hỏi quyết định khi đã quá hạn đăng ký mà chưa đủ số người tối thiểu
+  const registered = Number(child?.currentParticipants ?? child?.totalParticipants ?? 0)
+  const shortOfPlayers = !!tournament.registrationDeadline && new Date(tournament.registrationDeadline) < new Date() && registered < Number(child?.minParticipants ?? 4)
   const autoSchedule = async () => {
     setScheduling(true)
     try {
@@ -400,19 +625,53 @@ export default function TournamentManagePanel({ tournament, child, rounds, facil
       setScheduling(false)
     }
   }
+  // BE chưa trả trọng tài đã phân của trận: nhớ những gì vừa phân trong phiên này để ô chọn hiện đúng
+  const [assigned, setAssigned] = useState({})
   const setOfficial = async (match, staffId) => {
     try {
       await assignMatchOfficials(match.id, staffId ? [staffId] : [])
+      setAssigned((prev) => ({ ...prev, [match.id]: staffId }))
       toast.success(staffId ? 'Đã phân trọng tài.' : 'Đã bỏ trọng tài.')
       onChanged()
     } catch (error) {
       toast.error(error.message)
     }
   }
+  // Phân ngẫu nhiên: xáo danh sách trọng tài rồi chia đều lần lượt cho các trận chưa có kết quả (ghi đè phân công cũ)
+  const [randomizing, setRandomizing] = useState(false)
+  const assignRandom = async (targets) => {
+    if (!(await confirmDialog(`Phân ngẫu nhiên ${referees.length} trọng tài cho ${targets.length} trận chưa có kết quả? Phân công cũ của các trận này bị thay.`))) return
+    const pool = [...referees].sort(() => Math.random() - 0.5)
+    setRandomizing(true)
+    let ok = 0
+    try {
+      for (const [index, match] of targets.entries()) {
+        const ref = pool.at(index % pool.length)
+        const staffId = String(ref.id || ref.staffId)
+        await assignMatchOfficials(match.id, [staffId])
+        setAssigned((prev) => ({ ...prev, [match.id]: staffId }))
+        ok += 1
+      }
+      toast.success(`Đã phân trọng tài cho ${ok} trận.`)
+    } catch (error) {
+      toast.error(`${error.message} (đã phân ${ok}/${targets.length} trận)`)
+    } finally {
+      setRandomizing(false)
+      onChanged()
+    }
+  }
   const status = String(tournament.status || '').toUpperCase()
   const closed = ['CANCELLED', 'FINISHED'].includes(status)
   const matches = (rounds || []).flatMap((round) => round.matches || []).filter((m) => m.id)
   const blocks = schedule.data?.blocks || []
+  const scheduled = schedule.data?.matches || []
+  const blockedCourtIds = new Set(blocks.map((b) => String(b.courtId)))
+  // Sân / giờ của trận: sơ đồ chưa có thì lấy từ lịch sân
+  const slotOf = (m) => {
+    if (m.court) return { court: m.court, time: m.time }
+    const s = scheduled.find((x) => String(x.matchId) === String(m.id))
+    return s?.courtName ? { court: s.courtName, time: s.startTime } : null
+  }
 
   return (
     <div className="snx-card" style={{ marginBottom: 24 }}>
@@ -426,28 +685,29 @@ export default function TournamentManagePanel({ tournament, child, rounds, facil
         <div><div className="snx-muted">Hạn đăng ký</div><strong>{tournament.registrationDeadline ? formatDateTime(tournament.registrationDeadline) : '—'}</strong></div>
       </div>
 
-      {!courtOnly && child && childStatus === 'OPEN' && <RegistrationDecision tournamentId={child.id} onDone={onChanged} />}
+      {!courtOnly && child && childStatus === 'OPEN' && shortOfPlayers && <RegistrationDecision tournamentId={child.id} onDone={onChanged} paysRent={mode === 'player'} />}
 
       {!closed && canBlockCourts && (
         <>
           <h3 className="snx-card-title" style={{ fontSize: 15, marginBottom: 8 }}>Giữ khung giờ sân cho giải</h3>
-          <CourtBlockForm tournamentId={tournament.id} courts={courts.data || []} onDone={schedule.refresh} />
+          <CourtBlockForm key={tournament.id} tournamentId={tournament.id} courts={courts.data || []} startDate={tournament.startDate} endDate={tournament.endDate} blockedCourtIds={blockedCourtIds} rentedLocked={tournament.isOrganizer === false && String(tournament.approvalStatus || '').toUpperCase() === 'APPROVED'} onDone={schedule.refresh} />
         </>
       )}
 
-      <h3 className="snx-card-title" style={{ fontSize: 15, margin: '18px 0 8px' }}>Khung giờ đang giữ ({blocks.length})</h3>
-      {schedule.error && <div className="snx-alert snx-alert--error">{schedule.error}</div>}
-      {blocks.length === 0 ? <p className="snx-muted">Chưa giữ khung giờ nào.</p> : (
-        <div className="snx-row">
-          {blocks.map((b) => <span key={`${b.courtId}|${b.startTime}`} className="snx-badge snx-badge--amber">{b.courtName}: {formatDateTime(b.startTime)} – {formatTime(b.endTime)} ({b.slotCount} ca)</span>)}
-        </div>
-      )}
+      <h3 className="snx-card-title" style={{ fontSize: 15, margin: '18px 0 8px' }}>Lịch sân & lịch thi đấu</h3>
+      {schedule.error ? <div className="snx-alert snx-alert--error">{schedule.error}</div> : schedule.loading && !schedule.data
+        ? <p className="snx-muted">Đang tải lịch sân…</p>
+        : <CourtScheduleView blocks={blocks} scheduled={scheduled} matches={matches} />}
 
       {!courtOnly && child && matches.length > 0 && (
         <>
           <div className="snx-row" style={{ margin: '18px 0 8px' }}>
-            <h3 className="snx-card-title" style={{ fontSize: 15 }}>Xếp sân & trọng tài ({child.name})</h3>
+            <h3 className="snx-card-title" style={{ fontSize: 15 }}>Xếp sân & trọng tài</h3>
             <span className="snx-spacer" />
+            {!closed && referees.length > 0 && (() => {
+              const targets = matches.filter((m) => !['FINISHED', 'COMPLETED'].includes(String(m.status).toUpperCase()))
+              return targets.length > 0 && <button type="button" className="snx-btn snx-btn--secondary snx-btn--sm" disabled={randomizing} onClick={() => assignRandom(targets)}>{randomizing ? 'Đang phân…' : 'Phân ngẫu nhiên trọng tài'}</button>
+            })()}
             {!closed && <button type="button" className="snx-btn snx-btn--secondary snx-btn--sm" disabled={scheduling} onClick={autoSchedule}>{scheduling ? 'Đang xếp…' : 'Tự xếp ca + trọng tài'}</button>}
           </div>
           <div className="snx-table-wrap">
@@ -456,20 +716,21 @@ export default function TournamentManagePanel({ tournament, child, rounds, facil
               <tbody>
                 {matches.map((m) => {
                   const done = ['FINISHED', 'COMPLETED'].includes(String(m.status).toUpperCase())
+                  const slot = slotOf(m)
                   return (
                     <tr key={m.id}>
                       <td>{m.roundName || `Vòng ${m.round}`}</td>
                       <td>{m.a?.name || 'Chờ xác định'} vs {m.b?.name || 'Chờ xác định'}</td>
-                      <td>{m.court ? `${m.court} • ${formatDateTime(m.time)}` : <span className="snx-muted">Chưa xếp</span>}</td>
+                      <td>{slot ? `${slot.court} • ${formatDateTime(slot.time)}` : <span className="snx-muted">Chưa xếp</span>}</td>
                       <td>
                         {!done && !closed && referees.length > 0 ? (
-                          <select className="snx-select" style={{ minWidth: 140 }} defaultValue="" onChange={(e) => setOfficial(m, e.target.value)} aria-label="Phân trọng tài">
+                          <select className="snx-select" style={{ minWidth: 140 }} value={assigned[m.id] || ''} onChange={(e) => setOfficial(m, e.target.value)} aria-label="Phân trọng tài">
                             <option value="">— Chọn —</option>
                             {referees.map((r) => <option key={r.id || r.staffId} value={r.id || r.staffId}>{r.fullName}</option>)}
                           </select>
                         ) : <span className="snx-muted">{referees.length ? '—' : 'Chưa có trọng tài'}</span>}
                       </td>
-                      <td>{!done && !closed && <button type="button" className="snx-btn snx-btn--secondary snx-btn--sm" onClick={() => setAssigning(m)}>{m.court ? 'Đổi sân' : 'Xếp sân'}</button>}</td>
+                      <td>{!done && !closed && <button type="button" className="snx-btn snx-btn--secondary snx-btn--sm" onClick={() => setAssigning(m)}>{slot ? 'Đổi sân' : 'Xếp sân'}</button>}</td>
                     </tr>
                   )
                 })}
@@ -479,11 +740,11 @@ export default function TournamentManagePanel({ tournament, child, rounds, facil
         </>
       )}
 
-      {!courtOnly && child && <StandingsSection key={`${child.id}|${matches.length}|${matches.filter((m) => m.winnerId || m.isDraw).length}`} childId={child.id} />}
+      {!courtOnly && <ComplaintsSection tournamentId={tournament.id} onChanged={onChanged} />}
 
       {!courtOnly && <StaffSection tournamentId={tournament.id} staff={staff.data || []} onChanged={staff.refresh} closed={closed} />}
 
-      {editing && <EditInfoModal tournament={tournament} onClose={() => setEditing(false)} onSaved={onChanged} />}
+      {editing && <EditInfoModal tournament={tournament} isPlayer={mode === 'player'} onClose={() => setEditing(false)} onSaved={onChanged} />}
       {assigning && (
         <AssignCourtModal
           match={assigning}

@@ -93,9 +93,12 @@ Xem trước giao diện: cấu hình `fe-dev-mock` trong `.claude/launch.json` 
 ### Bẫy đã gặp
 
 - `src/api/apiClient.js` **không được import file nội bộ khác**: `tests/auth-integration.test.mjs` nạp nó dưới dạng `data:` URL nên import tương đối sẽ hỏng. Cần móc thêm hành vi thì đăng ký từ ngoài (ví dụ `setForbiddenHandler` được `src/utils/surveyGate.js` gọi).
+- Test dựng Vite server riêng: `vite.config.js` cho test dùng cache `node_modules/.vite-test` (theo `NODE_TEST_CONTEXT`). Đừng bỏ dòng này, nếu không `npm test` ghi đè cache của `npm run dev` và trang báo "Có phiên bản mới của trang".
+- Chạy `npm test` từ thư mục mở bằng ổ `D:` viết hoa (`d:` thường làm React bị nạp 2 lần → test SSR lỗi `useContext` null).
 - `tests/admin-localization.test.mjs` khóa đúng danh sách nhãn menu Admin: thêm / đổi menu Admin thì cập nhật test.
 - 403 do chưa làm khảo sát người chơi / khảo sát toàn diện môn được bắt tập trung (`utils/surveyGate.js` + `components/common/SurveyGateListener.jsx`), không xử lý riêng từng trang.
 - Đối chiếu API với BE: đọc controller / DTO trong repo BE và `docs/` của BE (vd `FE_CHANGES_*.md`) thay vì đoán tên field.
+- Tài liệu API trong repo FE: `docs/api/` (đọc `README.md`). Method / path / tham số đúng nhất ở `00-danh-sach-endpoint-swagger.md`; thay đổi BE sau 17/10/2026 và các API không tồn tại ở `50-cap-nhat-be-thang-11-2026.md`.
 
 ### Git
 

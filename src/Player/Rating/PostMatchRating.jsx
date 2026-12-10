@@ -12,12 +12,9 @@ import {
   hasTextLetters,
   validateFairPlayRating,
 } from './fairPlayReasons.js'
-import {
-  getPendingFairPlayRatings,
-  checkFacilityReviewEligibility,
-  createFacilityReview,
-} from '../../api/player/reviewApi.js'
-import { getBookingById, getMyBookings } from '../../api/player/bookingApi.js'
+import { getPendingFairPlayRatings } from '../../api/player/reviewApi.js'
+import { getMyBookings } from '../../api/player/bookingApi.js'
+import FacilityReviewAction from './FacilityReviewAction.jsx'
 
 // Lấy danh sách lý do bắt buộc khi chấm Fair Play 1 - 2 sao: GET /api/v1/reviews/fair-play/reasons
 async function fetchFairPlayReasons() {
@@ -28,19 +25,15 @@ async function fetchFairPlayReasons() {
 const fmtTime = (v) => (v ? new Date(v).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '')
 const fmtDate = (v) => (v ? new Date(v).toLocaleDateString('vi-VN') : '')
 
-// Cơ sở của các đơn đặt sân đã check-in (CHECKED_IN, hoặc COMPLETED sau khi kết thúc trận), mới nhất trước, mỗi cơ sở một dòng.
-// BookingSummaryResponse không có facilityId nên lấy từ chi tiết đơn (GET /bookings/{id}), giới hạn 10 đơn gần nhất.
+// Đơn đặt sân đã check-in (CHECKED_IN, hoặc COMPLETED), mới nhất trước, tối đa 10 đơn: mỗi đơn là 1 lượt chơi đánh giá được.
 const PLAYED_BOOKING_STATUSES = ['CHECKEDIN', 'COMPLETED'] // so khớp sau khi bỏ dấu _ (CHECKED_IN / CheckedIn)
-async function loadCheckedInFacilities() {
-  const bookings = (await getMyBookings())
+async function loadPlayedBookings() {
+  return (await getMyBookings())
     .filter((booking) => PLAYED_BOOKING_STATUSES.includes(String(booking.bookingStatus || booking.status || '').toUpperCase().replace(/[^A-Z]/g, '')))
     .sort((a, b) => new Date(b.startTime || 0) - new Date(a.startTime || 0))
     .slice(0, 10)
-  const rows = await Promise.all(bookings.map(async (booking) => {
-    const facilityId = booking.facilityId || (await getBookingById(booking.bookingId || booking.id).catch(() => null))?.facilityId
-    return facilityId ? { facilityId, facilityName: booking.facilityName, courtName: booking.courtName, startTime: booking.startTime } : null
-  }))
-  return rows.filter(Boolean).filter((item, index, list) => list.findIndex((other) => String(other.facilityId) === String(item.facilityId)) === index)
+    .map((booking) => ({ bookingId: booking.bookingId || booking.id, facilityName: booking.facilityName, courtName: booking.courtName, startTime: booking.startTime }))
+    .filter((item) => item.bookingId)
 }
 
 function PostMatchRating() {
@@ -72,12 +65,14 @@ function PostMatchRating() {
   }, [])
 
   const selectedMatch = pendingRatings.find((m) => m.contextId === selectedContextId) || pendingRatings[0] || null
+  // Trận giải (contextId = matchId của giải, chấm trong 72 giờ): BE chưa ghi rõ contextType nên nhận cả TOURNAMENT / MATCH
+  const isTournamentMatch = /TOURNAMENT|MATCH/i.test(String(selectedMatch?.contextType || ''))
   const checkoutSession = selectedMatch
     ? {
         contextId: selectedMatch.contextId,
         facilityId: selectedMatch.facilityId,
         courtName: [selectedMatch.facilityName, selectedMatch.courtName].filter(Boolean).join(' - '),
-        courtId: selectedMatch.sportName || (selectedMatch.contextType === 'LFG' ? 'Kèo LFG' : 'Đặt sân'),
+        courtId: selectedMatch.sportName || (selectedMatch.contextType === 'LFG' ? 'Kèo LFG' : isTournamentMatch ? 'Trận giải' : 'Đặt sân'),
         checkInTime: `${fmtTime(selectedMatch.startTime)} - ${fmtTime(selectedMatch.endTime)}, ${fmtDate(selectedMatch.startTime)}`,
         checkOutTime: `${fmtTime(selectedMatch.endTime)}; hạn chấm ${fmtTime(selectedMatch.ratingDeadline)} ${fmtDate(selectedMatch.ratingDeadline)}`,
       }
@@ -87,7 +82,7 @@ function PostMatchRating() {
     userId: u.userId,
     name: u.fullName,
     avatar: u.avatarUrl,
-    role: selectedMatch.contextType === 'LFG' ? 'Thành viên kèo LFG' : 'Người góp tiền cùng sân',
+    role: selectedMatch.contextType === 'LFG' ? 'Thành viên kèo LFG' : isTournamentMatch ? 'Người thi đấu cùng trận giải' : 'Người góp tiền cùng sân',
   }))
 
   const [selectedPlayerId, setSelectedPlayerId] = useState(null)
@@ -155,110 +150,16 @@ function PostMatchRating() {
   /* ------------------- Tab Switcher: Người chơi (Fair Play) vs Cơ sở (Facility) ------------------- */
   const [activeRatingTab, setActiveRatingTab] = useState('player') // 'player' | 'facility'
 
-  /* ------------------- Đánh giá cơ sở thể thao ------------------- */
-  // Nguồn cơ sở đã chơi: đơn đặt sân đã check-in (GET /bookings/my-bookings?status=CHECKED_IN) + các trận chờ chấm Fair Play.
-  // Không chỉ dựa vào pending-ratings: trận không có ai khác check-in sẽ không nằm trong danh sách đó.
-  const [checkedInFacilities, setCheckedInFacilities] = useState(null) // null = đang tải
-  const [pickedFacilityId, setPickedFacilityId] = useState(null)
+  /* ------------------- Đánh giá sân theo từng lượt chơi ------------------- */
+  // Đơn đặt sân đã check-in (GET /bookings/my-bookings); mỗi đơn có nút đánh giá riêng (FacilityReviewAction).
+  const [playedBookings, setPlayedBookings] = useState(null) // null = đang tải
   useEffect(() => {
     let cancelled = false
-    loadCheckedInFacilities()
-      .then((list) => !cancelled && setCheckedInFacilities(list))
-      .catch(() => !cancelled && setCheckedInFacilities([]))
+    loadPlayedBookings()
+      .then((list) => !cancelled && setPlayedBookings(list))
+      .catch(() => !cancelled && setPlayedBookings([]))
     return () => { cancelled = true }
   }, [])
-  const facilityChoices = [
-    ...(selectedMatch?.facilityId ? [{ facilityId: selectedMatch.facilityId, facilityName: selectedMatch.facilityName, courtName: selectedMatch.courtName, startTime: selectedMatch.startTime }] : []),
-    ...pendingRatings.filter((m) => m.facilityId).map((m) => ({ facilityId: m.facilityId, facilityName: m.facilityName, courtName: m.courtName, startTime: m.startTime })),
-    ...(checkedInFacilities || []),
-  ].filter((item, index, list) => list.findIndex((other) => String(other.facilityId) === String(item.facilityId)) === index)
-  const currentFacility = facilityChoices.find((item) => String(item.facilityId) === String(pickedFacilityId)) || facilityChoices[0] || null
-  const currentFacilityId = currentFacility?.facilityId || null
-  const currentFacilityName = currentFacility?.facilityName || 'Chưa có trận đã check-in'
-  const [facilityRating, setFacilityRating] = useState(5)
-  const [facilityHoverRating, setFacilityHoverRating] = useState(0)
-  const [facilityComment, setFacilityComment] = useState('')
-  // Kết quả kiểm tra gắn với facilityId; đang kiểm tra khi cơ sở hiện tại chưa có kết quả
-  const [eligibilityResult, setEligibilityResult] = useState({ facilityId: null, isEligible: false, message: '' })
-  const checkingEligibility = Boolean(currentFacilityId) && eligibilityResult.facilityId !== currentFacilityId
-  const facilityEligibility = checkingEligibility ? { isEligible: false, message: '' } : eligibilityResult
-  const setFacilityEligibility = (value) => setEligibilityResult({ facilityId: currentFacilityId, ...value })
-  const [submittingFacilityReview, setSubmittingFacilityReview] = useState(false)
-  const [submittedFacilityReviews, setSubmittedFacilityReviews] = useState([])
-  // Nhận xét cơ sở (BE: tối đa 1000 ký tự) chỉ bắt buộc khi chấm 1 - 2 sao, để chủ sân biết cần cải thiện gì.
-  const FACILITY_COMMENT_MAX = 1000
-  const facilityNeedsComment = facilityRating >= 1 && facilityRating <= 2
-  const facilityCommentMissing = facilityNeedsComment && (facilityComment.trim().length < 10 || !hasTextLetters(facilityComment))
-  const facilityBlockReason = !currentFacilityId
-    ? checkedInFacilities === null
-      ? 'Đang tải các trận đã check-in...'
-      : 'Bạn cần check-in một trận tại sân trước khi đánh giá cơ sở.'
-    : checkingEligibility
-      ? 'Đang kiểm tra điều kiện đánh giá...'
-      : !facilityEligibility?.isEligible
-        ? facilityEligibility?.message || 'Bạn chưa đủ điều kiện đánh giá cơ sở này.'
-        : facilityCommentMissing
-          ? `Chấm ${facilityRating} sao cần viết nhận xét (tối thiểu 10 ký tự) để chủ sân biết cần cải thiện gì.`
-          : ''
-  const canSubmitFacility = !facilityBlockReason && facilityRating >= 1 && !submittingFacilityReview
-
-  // Kiểm tra điều kiện đánh giá cơ sở: GET /api/v1/facility-reviews/eligibility/{facilityId}
-  useEffect(() => {
-    if (!currentFacilityId) return
-    let cancelled = false
-    checkFacilityReviewEligibility(currentFacilityId)
-      .then((res) => {
-        if (!cancelled) setEligibilityResult({ facilityId: currentFacilityId, isEligible: false, message: '', ...res })
-      })
-      .catch((err) => {
-        if (!cancelled) setEligibilityResult({ facilityId: currentFacilityId, isEligible: false, message: err?.message || '' })
-      })
-    return () => { cancelled = true }
-  }, [currentFacilityId])
-
-  // Gửi đánh giá cơ sở: POST /api/v1/facility-reviews
-  const handleSubmitFacilityReview = async (e) => {
-    if (e) e.preventDefault()
-    if (!currentFacilityId) {
-      triggerToast('⚠️ Chưa có trận đã check-in để đánh giá cơ sở.')
-      return
-    }
-    if (!facilityRating || facilityRating < 1) {
-      triggerToast('⚠️ Vui lòng chọn số sao đánh giá cơ sở (1 - 5 sao)!')
-      return
-    }
-    if (facilityBlockReason) {
-      triggerToast(`⚠️ ${facilityBlockReason}`)
-      return
-    }
-
-    setSubmittingFacilityReview(true)
-    try {
-      await createFacilityReview({
-        facilityId: currentFacilityId,
-        rating: facilityRating,
-        comment: facilityComment.trim(),
-      })
-      triggerToast('🎉 Đã gửi đánh giá cơ sở thể thao thành công!')
-      setSubmittedFacilityReviews((prev) => [
-        {
-          id: uid('facility-review'),
-          facilityName: currentFacilityName,
-          rating: facilityRating,
-          comment: facilityComment.trim(),
-          createdAt: 'Vừa xong',
-        },
-        ...prev,
-      ])
-      setFacilityComment('')
-      setFacilityRating(5)
-      setFacilityEligibility({ isEligible: false, message: 'Bạn đã đánh giá cơ sở này.' })
-    } catch (err) {
-      triggerToast(`⚠️ ${err?.message || 'Không thể gửi đánh giá cơ sở'}`)
-    } finally {
-      setSubmittingFacilityReview(false)
-    }
-  }
 
   // Chọn trận từ danh sách Pending Ratings
   const handleSelectPendingRating = (item) => {
@@ -271,13 +172,13 @@ function PostMatchRating() {
 
   const isEligibleToRate = Boolean(selectedMatch)
   // Khung "Trạng thái check-in": trận chờ chấm Fair Play, hoặc đơn đặt sân đã check-in gần nhất.
-  const latestCheckedIn = checkedInFacilities?.[0] || null
+  const latestCheckedIn = playedBookings?.[0] || null
   const hasCheckedIn = isEligibleToRate || Boolean(latestCheckedIn)
   const checkInStatusText = isEligibleToRate
     ? `Đã check-in (${checkoutSession.checkInTime}) • Hợp lệ để đánh giá`
     : latestCheckedIn
       ? `Đã check-in (${[latestCheckedIn.courtName, latestCheckedIn.startTime && `${fmtTime(latestCheckedIn.startTime)} ${fmtDate(latestCheckedIn.startTime)}`].filter(Boolean).join(' • ')}) • Chưa có bạn chơi để chấm`
-      : checkedInFacilities === null
+      : playedBookings === null
         ? 'Đang kiểm tra check-in…'
         : 'Chưa check-in • Đang khóa đánh giá'
   const selectedPlayer = coPlayers.find((p) => p.id === selectedPlayerId) || coPlayers[0] || { name: '', role: '' }
@@ -1590,291 +1491,32 @@ function PostMatchRating() {
         </>
       )}
 
-      {/* ===================== TAB 2: ĐÁNH GIÁ CHẤT LƯỢNG CƠ SỞ SÂN ĐẤU ===================== */}
+      {/* ===================== TAB 2: ĐÁNH GIÁ SÂN THEO TỪNG LƯỢT CHƠI ===================== */}
+      {/* Mỗi đơn đặt sân đã check-in có nút riêng (gửi bookingId). Kèo đã tham gia và giải đã thi đấu đánh giá ở trang tương ứng. */}
       {activeRatingTab === 'facility' && (
-        <div
-          style={{
-            background: '#ffffff',
-            borderRadius: '24px',
-            border: '1px solid #E5E7EB',
-            padding: '28px 32px',
-            boxShadow: '0 4px 20px rgba(0, 0, 0, 0.03)',
-            maxWidth: '900px',
-            margin: '0 auto',
-          }}
-        >
-          {/* Header Cơ Sở */}
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              paddingBottom: '20px',
-              borderBottom: '1px solid #F1F5F9',
-              marginBottom: '24px',
-              flexWrap: 'wrap',
-              gap: '16px',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-              <div
-                style={{
-                  width: '56px',
-                  height: '56px',
-                  borderRadius: '16px',
-                  background: '#DCFCE7',
-                  color: '#15803D',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <span className="material-symbols-outlined" style={{ fontSize: '32px' }}>
-                  stadium
-                </span>
-              </div>
-              <div>
-                <div style={{ fontSize: '11px', fontWeight: 800, color: '#15803D', textTransform: 'uppercase' }}>
-                  CƠ SỞ THỂ THAO ĐÃ ĐẶT SÂN
-                </div>
-                <h2 style={{ fontSize: '20px', fontWeight: 800, color: '#111827', margin: '2px 0 0 0' }}>
-                  {currentFacilityName}
-                </h2>
-                <div style={{ fontSize: '12px', color: '#64748B', marginTop: '2px' }}>
-                  Sân: <span className="font-semibold">{currentFacility ? [currentFacility.courtName, currentFacility.startTime && `${fmtTime(currentFacility.startTime)} ${fmtDate(currentFacility.startTime)}`].filter(Boolean).join(' • ') || '—' : 'Bạn chưa check-in trận nào'}</span>
-                </div>
-                {facilityChoices.length > 1 && (
-                  <select
-                    aria-label="Chọn cơ sở muốn đánh giá"
-                    value={currentFacilityId || ''}
-                    onChange={(e) => setPickedFacilityId(e.target.value)}
-                    style={{ marginTop: '8px', padding: '6px 10px', borderRadius: '10px', border: '1.5px solid #CBD5E1', fontSize: '12.5px', fontWeight: 600, color: '#1E293B', background: '#FFFFFF' }}
-                  >
-                    {facilityChoices.map((item) => (
-                      <option key={item.facilityId} value={item.facilityId}>{item.facilityName || 'Cơ sở'}</option>
-                    ))}
-                  </select>
-                )}
-              </div>
-            </div>
-
-            {/* Trạng thái Eligibility (GET /api/v1/facility-reviews/eligibility/{facilityId}) */}
-            <div
-              style={{
-                background: facilityEligibility?.isEligible ? '#F0FDF4' : '#FFFBEB',
-                border: facilityEligibility?.isEligible ? '1px solid #BBF7D0' : '1px solid #FDE68A',
-                borderRadius: '12px',
-                padding: '10px 14px',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-              }}
-            >
-              <span
-                className="material-symbols-outlined"
-                style={{
-                  fontSize: '20px',
-                  color: facilityEligibility?.isEligible ? '#15803D' : '#D97706',
-                }}
-              >
-                {facilityEligibility?.isEligible ? 'verified' : 'info'}
-              </span>
-              <div style={{ fontSize: '12px', fontWeight: 700, color: facilityEligibility?.isEligible ? '#166534' : '#92400E' }}>
-                {checkingEligibility
-                  ? 'Đang kiểm tra điều kiện đánh giá...'
-                  : facilityEligibility?.isEligible
-                  ? 'Đủ điều kiện đánh giá'
-                  : facilityEligibility?.message || 'Chưa đủ điều kiện đánh giá cơ sở này'}
-              </div>
-            </div>
+        <div className="snx-card snx-stack" style={{ maxWidth: '900px', margin: '0 auto', gap: 14 }}>
+          <div>
+            <h2 className="snx-card-title">Đánh giá sân theo lượt chơi</h2>
+            <p className="snx-card-subtitle">
+              Mỗi lượt chơi đã check-in và check-out được đánh giá 1 lần. Kèo đã tham gia đánh giá ở mục{' '}
+              <Link to="/community?tab=joined">Kèo đã tham gia</Link>, giải đấu ở mục <Link to="/tournament?tab=mine">Giải của tôi</Link>.
+            </p>
           </div>
-
-          {/* Form đánh giá cơ sở (POST /api/v1/facility-reviews & POST /api/v1/reviews/facility) */}
-          <form onSubmit={handleSubmitFacilityReview} style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
-            {/* Chấm sao cơ sở */}
-            <div>
-              <label style={{ display: 'block', fontSize: '13px', fontWeight: 800, color: '#1E293B', marginBottom: '8px' }}>
-                1. Chấm điểm chất lượng cơ sở (1 - 5 sao) *
-              </label>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                {[1, 2, 3, 4, 5].map((star) => (
-                  <button
-                    key={star}
-                    type="button"
-                    onClick={() => setFacilityRating(star)}
-                    onMouseEnter={() => setFacilityHoverRating(star)}
-                    onMouseLeave={() => setFacilityHoverRating(0)}
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      cursor: 'pointer',
-                      padding: '4px',
-                      fontSize: '34px',
-                      color: (facilityHoverRating || facilityRating) >= star ? '#EAB308' : '#CBD5E1',
-                      transition: 'transform 0.1s',
-                    }}
-                  >
-                    ★
-                  </button>
-                ))}
-                <span style={{ fontSize: '14px', fontWeight: 700, color: '#15803D', marginLeft: '8px' }}>
-                  {facilityRating === 5
-                    ? '5 sao: Xuất sắc (Sân đẹp, ánh sáng chuẩn, vệ sinh sạch sẽ)'
-                    : facilityRating === 4
-                    ? '4 sao: Rất tốt (Hài lòng với trải nghiệm)'
-                    : facilityRating === 3
-                    ? '3 sao: Trung bình (Cần bảo trì sàn hoặc ánh sáng)'
-                    : facilityRating === 2
-                    ? '2 sao: Kém (Nhiều bất tiện)'
-                    : '1 sao: Rất thất vọng'}
-                </span>
-              </div>
-            </div>
-
-            {/* Gợi ý đánh giá nhanh */}
-            <div>
-              <label style={{ display: 'block', fontSize: '13px', fontWeight: 800, color: '#1E293B', marginBottom: '8px' }}>
-                2. Điểm nổi bật của sân (Nhấn để chèn nhanh vào nhận xét)
-              </label>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-                {[
-                  'Mặt thảm chuẩn BWF êm ái, bám tốt 🏸',
-                  'Hệ thống đèn LED sáng đều, không chói mắt 💡',
-                  'Phòng thay đồ & WC sạch sẽ, tiện nghi 🚿',
-                  'Bãi giữ xe rộng rãi, có chỗ đỗ ô tô 🚗',
-                  'Nhân viên hỗ trợ nhiệt tình, chuyên nghiệp 🤝',
-                  'Nước uống lạnh và khu ngồi nghỉ thoáng mát ❄️',
-                ].map((item, idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    onClick={() =>
-                      setFacilityComment((prev) => (prev.trim() ? `${prev}. ${item}` : item))
-                    }
-                    style={{
-                      padding: '6px 12px',
-                      borderRadius: '8px',
-                      background: '#F1F5F9',
-                      border: '1px solid #E2E8F0',
-                      color: '#334155',
-                      fontSize: '12px',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    + {item}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Nhận xét bằng chữ */}
-            <div>
-              <label style={{ display: 'block', fontSize: '13px', fontWeight: 800, color: '#1E293B', marginBottom: '8px' }}>
-                {facilityNeedsComment
-                  ? <>3. Viết cảm nhận chi tiết về sân đấu (Bắt buộc khi chấm 1 - 2 sao, tối thiểu 10 ký tự) <span style={{ color: '#DC2626' }}>*</span></>
-                  : '3. Viết cảm nhận chi tiết về sân đấu (Không bắt buộc)'}
-              </label>
-              <textarea
-                rows={4}
-                maxLength={FACILITY_COMMENT_MAX}
-                value={facilityComment}
-                onChange={(e) => setFacilityComment(e.target.value)}
-                placeholder="Chia sẻ trải nghiệm của bạn về chất lượng mặt sân, hệ thống chiếu sáng, không gian và thái độ phục vụ..."
-                style={{
-                  width: '100%',
-                  padding: '12px 14px',
-                  borderRadius: '12px',
-                  border: facilityCommentMissing ? '1.5px solid #F87171' : '1.5px solid #CBD5E1',
-                  fontSize: '13.5px',
-                  outline: 'none',
-                  boxSizing: 'border-box',
-                  lineHeight: 1.5,
-                }}
-              />
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11.5px', color: '#64748B', marginTop: '4px' }}>
-                <span>Độ dài: {facilityComment.length}/{FACILITY_COMMENT_MAX} ký tự</span>
-              </div>
-            </div>
-
-            {/* Action Submit */}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '12px', flexWrap: 'wrap', paddingTop: '16px', borderTop: '1px solid #F1F5F9' }}>
-              {facilityBlockReason && !submittingFacilityReview && (
-                <span role="status" style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12.5px', fontWeight: 600, color: '#92400E', marginRight: 'auto' }}>
-                  <span className="material-symbols-outlined" style={{ fontSize: '17px' }}>info</span>
-                  {facilityBlockReason}
-                </span>
-              )}
-              <button
-                type="submit"
-                disabled={!canSubmitFacility}
-                style={{
-                  padding: '12px 28px',
-                  borderRadius: '14px',
-                  background: canSubmitFacility
-                    ? 'linear-gradient(135deg, #15803D 0%, #16A34A 100%)'
-                    : '#CBD5E1',
-                  border: 'none',
-                  color: '#ffffff',
-                  fontSize: '14px',
-                  fontWeight: 800,
-                  cursor: canSubmitFacility ? 'pointer' : 'not-allowed',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                  boxShadow: canSubmitFacility ? '0 4px 14px rgba(22, 163, 74, 0.25)' : 'none',
-                }}
-              >
-                {submittingFacilityReview ? (
-                  <>
-                    <span className="material-symbols-outlined" style={{ fontSize: '18px', animation: 'spin 1s linear infinite' }}>
-                      progress_activity
-                    </span>
-                    Đang gửi đánh giá...
-                  </>
-                ) : (
-                  <>
-                    <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
-                      rate_review
-                    </span>
-                    Gửi Đánh Giá Cơ Sở Sân Đấu
-                  </>
-                )}
-              </button>
-            </div>
-          </form>
-
-          {/* Lịch sử đánh giá cơ sở gần đây */}
-          {submittedFacilityReviews.length > 0 && (
-            <div style={{ marginTop: '28px', paddingTop: '20px', borderTop: '1px solid #F1F5F9' }}>
-              <h3 style={{ fontSize: '15px', fontWeight: 800, color: '#111827', margin: '0 0 12px 0' }}>
-                Đánh Giá Cơ Sở Đã Gửi Của Bạn ({submittedFacilityReviews.length})
-              </h3>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                {submittedFacilityReviews.map((rev) => (
-                  <div
-                    key={rev.id}
-                    style={{
-                      padding: '14px 16px',
-                      borderRadius: '12px',
-                      background: '#F8FAFC',
-                      border: '1px solid #E2E8F0',
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
-                      <span style={{ fontSize: '13.5px', fontWeight: 800, color: '#1E293B' }}>{rev.facilityName}</span>
-                      <div style={{ color: '#EAB308', fontSize: '14px' }}>
-                        {[...Array(rev.rating || 5)].map((_, i) => (
-                          <span key={i}>★</span>
-                        ))}
-                      </div>
-                    </div>
-                    <p style={{ fontSize: '13px', color: '#475569', fontStyle: 'italic', margin: 0 }}>
-                      "{rev.comment}"
-                    </p>
+          {playedBookings === null ? (
+            <p className="snx-muted">Đang tải các lượt chơi đã check-in…</p>
+          ) : playedBookings.length === 0 ? (
+            <p className="snx-muted">Bạn chưa có đơn đặt sân nào đã check-in.</p>
+          ) : (
+            <div className="snx-list">
+              {playedBookings.map((item) => (
+                <div key={item.bookingId} className="snx-list-item" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
+                  <div style={{ minWidth: 0 }}>
+                    <strong style={{ fontSize: 14 }}>{item.facilityName || 'Cơ sở'}</strong>
+                    <div className="snx-muted">{[item.courtName, item.startTime && `${fmtTime(item.startTime)} ${fmtDate(item.startTime)}`].filter(Boolean).join(' · ')}</div>
                   </div>
-                ))}
-              </div>
+                  <FacilityReviewAction target={{ bookingId: item.bookingId }} subject={item.facilityName} />
+                </div>
+              ))}
             </div>
           )}
         </div>

@@ -210,13 +210,13 @@ test('Module 01, 03, 08: nối các API bị bỏ quên và giao diện tiếng 
     }
   })
 
-  await t.test('Admin: đồng bộ toàn bộ font chữ sang Times New Roman', async () => {
+  await t.test('Admin: đồng bộ toàn bộ font chữ sang Calibri', async () => {
     const [themeCss, dashboardCss, layoutSrc] = await Promise.all([
       readFile(new URL('../src/Admin/styles/admin-theme.css', import.meta.url), 'utf8'),
       readFile(new URL('../src/Admin/Dashboard/dashboard.css', import.meta.url), 'utf8'),
       readFile(new URL('../src/Admin/Layout/AdminLayout.jsx', import.meta.url), 'utf8'),
     ])
-    assert.match(themeCss, /--font-admin:\s*'Times New Roman',\s*Times,\s*serif;/)
+    assert.match(themeCss, /--font-admin:\s*Calibri,/)
     assert.match(themeCss, /--font-sans:\s*var\(--font-admin\);/)
     assert.match(themeCss, /--font-display:\s*var\(--font-admin\);/)
     assert.match(themeCss, /\.sn-admin \*:not\(\.material-symbols-outlined\)/)

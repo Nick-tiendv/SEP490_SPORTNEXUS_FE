@@ -56,3 +56,15 @@ export async function uploadImage(file, purpose = 'general') {
     throw err
   }
 }
+
+// POST /api/v1/uploads/documents (multipart, field "file"): hồ sơ giải (PDF). Trả { url, fileName (tên gốc), size }
+// từ files[] của BE. Không có dự phòng: tải lỗi thì báo lỗi để BTC thử lại.
+export async function uploadDocumentFile(file) {
+  const form = new FormData()
+  form.append('file', file)
+  const data = await post('/api/v1/uploads/documents', form, { headers: { 'Content-Type': undefined } })
+  const info = Array.isArray(data?.files) ? data.files[0] : null
+  const url = info?.url || (typeof data === 'string' ? data : data?.url || data?.fileUrl || '')
+  if (!url) throw new Error('Không nhận được đường dẫn file từ máy chủ.')
+  return { url, fileName: info?.fileName || file.name, size: Number(info?.size) || file.size }
+}

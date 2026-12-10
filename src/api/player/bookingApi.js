@@ -2,6 +2,13 @@ import apiClient, { normalizeApiError } from '../apiClient.js'
 
 export const BOOKINGS_ENDPOINT = '/api/v1/bookings'
 
+// Kèm message của BE (vd "Góp tiền thành công. Còn 1 người chưa góp") để hiện toast đúng câu BE trả.
+// data không phải object (chuỗi id, mảng) thì trả nguyên như cũ.
+const withMessage = (body) => {
+  const data = body?.data ?? body?.result ?? body
+  return data && typeof data === 'object' && !Array.isArray(data) ? { ...data, message: data.message || body?.message || '' } : data
+}
+
 /**
  * Lấy lưới ca của sân con trong 1 ngày (không cần đăng nhập)
  * GET /api/v1/courts/{courtId}/slots?date=YYYY-MM-DD
@@ -71,10 +78,47 @@ export async function getFacilityAvailability(facilityId, dateStr) {
 export async function createBooking(payload) {
   try {
     const response = await apiClient.post(BOOKINGS_ENDPOINT, payload)
-    const body = response.data
-    return body?.data || body?.result || body
+    return withMessage(response.data)
   } catch (error) {
     console.warn('[bookingApi] Lỗi khi tạo đơn đặt sân:', error)
+    throw normalizeApiError(error)
+  }
+}
+
+/**
+ * Giữ chỗ tạm khi sang trang thanh toán (~5 phút). Body giống POST /bookings: courtSlotId, numberOfSlots, courtSlotIds.
+ * POST /api/v1/bookings/hold → { heldUntil, holdSeconds }. 409: ca đã có người giữ hoặc đặt.
+ */
+export async function holdBookingSlots({ courtSlotId, numberOfSlots, courtSlotIds }) {
+  try {
+    const response = await apiClient.post(`${BOOKINGS_ENDPOINT}/hold`, { courtSlotId, numberOfSlots, courtSlotIds })
+    return response.data?.data || {}
+  } catch (error) {
+    throw normalizeApiError(error)
+  }
+}
+
+/**
+ * Nhả chỗ đang giữ: DELETE /api/v1/bookings/hold.
+ * keepalive: dùng fetch keepalive để request vẫn gửi đi khi trang đang đóng. Lỗi thì bỏ qua (BE tự nhả sau ~5,5 phút).
+ */
+export function releaseBookingHold({ keepalive = false } = {}) {
+  return apiClient
+    .delete(`${BOOKINGS_ENDPOINT}/hold`, keepalive ? { adapter: 'fetch', fetchOptions: { keepalive: true } } : undefined)
+    .catch(() => {})
+}
+
+/**
+ * Kiểm tra trùng giờ trước khi đặt sân (không đặt, không giữ ca)
+ * POST /api/v1/bookings/schedule-conflicts — body giống POST /bookings
+ * @returns {Promise<{ hasConflict: boolean, message: string, conflicts: Array }>}
+ */
+export async function checkScheduleConflicts(payload) {
+  try {
+    const response = await apiClient.post(`${BOOKINGS_ENDPOINT}/schedule-conflicts`, payload)
+    const data = response.data?.data || {}
+    return { hasConflict: Boolean(data.hasConflict), message: data.message || '', conflicts: Array.isArray(data.conflicts) ? data.conflicts : [] }
+  } catch (error) {
     throw normalizeApiError(error)
   }
 }
@@ -192,8 +236,7 @@ export async function joinBooking(bookingId) {
   if (!bookingId) throw new Error('bookingId không được để trống')
   try {
     const response = await apiClient.post(`${BOOKINGS_ENDPOINT}/${bookingId}/join`)
-    const body = response.data
-    return body?.data || body?.result || body
+    return withMessage(response.data)
   } catch (error) {
     console.warn(`[bookingApi] Lỗi khi tham gia góp tiền cho đơn ${bookingId}:`, error)
     throw normalizeApiError(error)
@@ -211,8 +254,7 @@ export async function payRemainingBooking(bookingId) {
   if (!bookingId) throw new Error('bookingId không được để trống')
   try {
     const response = await apiClient.post(`${BOOKINGS_ENDPOINT}/${bookingId}/pay-remaining`)
-    const body = response.data
-    return body?.data || body?.result || body
+    return withMessage(response.data)
   } catch (error) {
     console.warn(`[bookingApi] Lỗi khi trả nốt phần còn lại cho đơn ${bookingId}:`, error)
     throw normalizeApiError(error)

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useEffectEvent } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import { confirmDialog } from '../../components/common/confirm.js'
 import { toast } from 'sonner'
@@ -29,16 +29,52 @@ import { RecommendedLfgSection } from './RecommendedLfg.jsx'
 import LfgDetailModal from './LfgDetailModal.jsx'
 import LfgReasonPicker from './LfgReasonPicker.jsx'
 import { finalReason } from './lfgReason.js'
-// Mốc khóa hủy kèo: 48 giờ trước giờ chơi (BE trả isLocked / hostCancelUntil); hủy dưới 48h chịu phạt bồi thường & Fair Play
-const HOST_CANCEL_BEFORE_MS = 48 * 60 * 60 * 1000
+import { LFG_POLICY, lfgRefundTier } from './lfgPolicy.js'
+import { parseVnTime } from '../Booking/splitBooking.js'
+import FacilityReviewAction from '../Rating/FacilityReviewAction.jsx'
+
+const TEAM_ONLY_CLAIM_TEXT = 'Kèo đội (Team vs Team): chỉ đội trưởng của một đội mới nhận được kèo này.'
+// Số liệu chính sách chỉ để hiển thị chữ (xem lfgPolicy.js)
+const { lockHours: LOCK_H, refundTiers: REFUND_TIERS, lateLeaveFairPlay: LATE_LEAVE_FP, hostCancelFairPlay: HOST_CANCEL_FP, hostCancelVoucherPercent: HOST_VOUCHER_PCT, checkInGraceMinutes: GRACE_MIN, noShowFairPlay: NO_SHOW_FP } = LFG_POLICY
+
+// Bảng tỉ lệ hoàn theo thời gian còn lại tới giờ chơi; tô đậm bậc đang áp dụng (hoursLeft)
+function RefundTierTable({ hoursLeft, lateNote }) {
+  const current = lfgRefundTier(hoursLeft)
+  return (
+    <table className="w-full text-xs border-collapse">
+      <thead>
+        <tr className="text-left text-gray-500">
+          <th className="py-1 pr-2 font-semibold">Thời gian còn lại</th>
+          <th className="py-1 pr-2 font-semibold">Hoàn tiền</th>
+          <th className="py-1 font-semibold">Ghi chú</th>
+        </tr>
+      </thead>
+      <tbody>
+        {REFUND_TIERS.map((tier) => {
+          const active = current === tier
+          return (
+            <tr key={tier.label} className={`border-t border-gray-100 ${active ? 'bg-amber-100 font-bold text-amber-900' : 'text-gray-700'}`}>
+              <td className="py-1 pr-2">{tier.label}{active ? ' (hiện tại)' : ''}</td>
+              <td className="py-1 pr-2">{tier.percent}%</td>
+              <td className="py-1">{tier.percent === 0 ? lateNote : ''}</td>
+            </tr>
+          )
+        })}
+      </tbody>
+    </table>
+  )
+}
+
 import { eloText, fairPlayScoreOf, usePlayerStanding } from '../../hooks/usePlayerStanding.js'
 import { useSport } from '../Context/sportContext.js'
 import { getWallet } from '../../api/player/walletApi.js'
+import { handleInsufficientBalance } from '../Wallet/insufficientBalance.js'
 import { initialsOf, useCurrentUser } from '../../hooks/useCurrentUser.js'
-import { getBookingQrTicket } from '../../api/player/bookingApi.js'
+import { getBookingById, getBookingQrTicket } from '../../api/player/bookingApi.js'
+import { LIVE_REFRESH_EVENT } from '../../hooks/useLiveRefresh.js'
 import { vnClock } from '../../utils/vnTime.js'
 import { getFacilities, transformFacilityToCourt } from '../../api/player/facilityApi.js'
-import { getMySports } from '../../api/player/profileApi.js'
+import { getMySports, getSportCategories } from '../../api/player/profileApi.js'
 import { getOnboarding } from '../../api/player/ratingApi.js'
 import { createCommunityPost } from '../../api/player/communityApi.js'
 import { reverseGeocode } from '../../utils/geolocation.js'
@@ -51,6 +87,8 @@ import {
 } from '../../utils/playerOrigin.js'
 import {
   SPORT_CATALOG,
+  setSportCatalog,
+  sportMetaOf,
   normalizeSportKey,
   normalizeSkillKey,
   loadProfileRegisteredSports,
@@ -112,7 +150,8 @@ const PARTICIPANT_STATUS_TEXT = {
 // Chuyển một thẻ LFG từ backend sang dạng thẻ hiển thị trên bảng tin.
 const toFeedMatch = (card) => {
   const sportName = card.sportName || card.sportCategoryName || card.sport || ''
-  const sport = normalizeSportKey(sportName) || (/pickle/i.test(sportName) ? 'pickleball' : 'badminton')
+  // Không đoán môn: BE không trả môn thì để trống (thẻ hiện 'KÈO GHÉP')
+  const sport = normalizeSportKey(sportName) || ''
   const start = card.startTime ? new Date(card.startTime) : null
   const end = card.endTime ? new Date(card.endTime) : null
   const hour = start ? start.getHours() : 18
@@ -129,7 +168,8 @@ const toFeedMatch = (card) => {
     participantsList[0]?.fullName ||
     participantsList[0]?.name ||
     'Chủ kèo'
-  const resolvedHostFp = card.hostFairPlayScore ?? hostFromParticipants?.fairPlayScore ?? participantsList[0]?.fairPlayScore ?? 100
+  // Không có điểm thì để trống (hiện "—"), không tự cho 100 điểm
+  const resolvedHostFp = card.hostFairPlayScore ?? hostFromParticipants?.fairPlayScore ?? participantsList[0]?.fairPlayScore ?? null
 
   const nonHostParticipants = participantsList.filter((p) => {
     if (!p) return false
@@ -141,13 +181,13 @@ const toFeedMatch = (card) => {
     return !hName || pName !== hName
   })
 
-  const recruitSlots = Number(card.totalSlots) || Number(card.slotsNeeded) || Number(card.remainingSlots) || 3
+  const recruitSlots = Number(card.totalSlots) || Number(card.slotsNeeded) || Number(card.remainingSlots) || 0
   const remainingSlots =
     card.remainingSlots != null
       ? Number(card.remainingSlots)
       : card.slotsNeeded != null
       ? Number(card.slotsNeeded)
-      : Math.max(1, recruitSlots - nonHostParticipants.length)
+      : Math.max(0, recruitSlots - nonHostParticipants.length)
   const currentSlots =
     card.remainingSlots != null && card.totalSlots != null
       ? Math.max(0, Number(card.totalSlots) - Number(card.remainingSlots))
@@ -222,7 +262,7 @@ const toFeedMatch = (card) => {
     startTime: card.startTime || null,
     endTime: card.endTime || null,
     fullTimeDisplay,
-    sportName: sportName || SPORT_CATALOG[sport]?.name || 'Cầu Lông',
+    sportName: sportName || SPORT_CATALOG[sport]?.name || '',
     sport,
     sportBadge: sportName ? sportName.toUpperCase() : 'KÈO GHÉP',
     // Thể thức thật theo sideSize (số người mỗi phe); không có = giao lưu không chia phe
@@ -257,6 +297,9 @@ const toFeedMatch = (card) => {
       ? `Chủ kèo: ${resolvedHostName}${resolvedHostFp != null ? ` (Fair Play ${resolvedHostFp})` : ''}`
       : card.description || '',
     requireApproval: Boolean(card.requireApproval),
+    // Mốc khóa hủy kèo do BE trả (isLocked / hostCancelUntil); FE không tự tính
+    isLocked: typeof card.isLocked === 'boolean' ? card.isLocked : undefined,
+    hostCancelUntil: card.hostCancelUntil || null,
     participants: participantsList,
     roster,
     currentSlots,
@@ -304,21 +347,33 @@ function CommunityFeed() {
   const [customCancelReason, setCustomCancelReason] = useState('')
   const [actionLoadingId, setActionLoadingId] = useState(null)
 
-  // Mốc T − 48 giờ (QĐ-D): dưới 48h trước giờ chơi (isLocked = true), hủy đơn phương qua POST /lfgs/{id}/cancel sẽ bị phạt 50% tiền sân bồi thường và -20 điểm FairPlay.
+  // Mốc T − 48 giờ: dưới 48h trước giờ chơi (isLocked = true) chủ kèo hủy thì tiền sân hoàn 0%, người rời kèo không được hoàn.
   const [nowMs, setNowMs] = useState(() => Date.now())
+  // Số giờ còn lại tới giờ chơi (để chọn bậc hoàn trong bảng chính sách); không rõ giờ chơi thì NaN
+  const hoursLeftOf = (card) => (card?.startTime ? (parseVnTime(card.startTime) - nowMs) / 3600000 : NaN)
   useEffect(() => {
     const timer = setInterval(() => setNowMs(Date.now()), 15000)
     return () => clearInterval(timer)
   }, [])
+  // Chỉ dùng dữ liệu BE: so giờ hiện tại với hostCancelUntil (cập nhật khi trang mở lâu), không có thì dùng isLocked.
   const isCardLocked = (card) => {
-    if (typeof card?.isLocked === 'boolean') return card.isLocked
-    const until = card?.hostCancelUntil
-      ? new Date(card.hostCancelUntil).getTime()
-      : card?.startTime
-      ? new Date(card.startTime).getTime() - HOST_CANCEL_BEFORE_MS
-      : null
-    return until != null && nowMs >= until
+    if (card?.hostCancelUntil) return nowMs >= new Date(card.hostCancelUntil).getTime()
+    return card?.isLocked === true
   }
+  // Danh mục môn thật từ GET /api/v1/master-data/sports (bộ gợi ý kèo dùng để nhận diện môn, tên môn theo BE).
+  // Nạp xong thì render lại để gợi ý dùng danh mục mới.
+  const [, setSportCatalogVersion] = useState(0)
+  useEffect(() => {
+    let cancelled = false
+    getSportCategories()
+      .then((list) => {
+        if (cancelled) return
+        setSportCatalog(list)
+        setSportCatalogVersion((v) => v + 1)
+      })
+      .catch(() => {})
+    return () => { cancelled = true }
+  }, [])
   // Lý do hủy / rời kèo lấy từ BE một lần (API công khai)
   useEffect(() => {
     let cancelled = false
@@ -348,9 +403,8 @@ function CommunityFeed() {
   const [selectedSkillLevel, setSelectedSkillLevel] = useState('all')
   const [selectedDistance, setSelectedDistance] = useState('all')
   const [selectedFormat, setSelectedFormat] = useState('all')
-  const [filterMinFairPlay, setFilterMinFairPlay] = useState(true)
-  const [filterFlashOnly, setFilterFlashOnly] = useState(false)
-  const [filterStandardCourt, setFilterStandardCourt] = useState(true)
+  const [filterMinFairPlay, setFilterMinFairPlay] = useState(false)
+
 
   // Modals state
   const [detailModal, setDetailModal] = useState(null) // match object or null (xem toàn bộ thông tin chi tiết kèo)
@@ -400,6 +454,12 @@ function CommunityFeed() {
     const saved = localStorage.getItem('escrow_balance')
     return saved !== null ? Number(saved) : 0
   })
+  // Số dư trong localStorage có thể cũ (hoặc của tài khoản trước): đồng bộ từ GET /api/v1/wallet khi vào trang
+  useEffect(() => {
+    let cancelled = false
+    getWallet().then((w) => { if (!cancelled) setWalletBalance(w.balance) }).catch(() => {})
+    return () => { cancelled = true }
+  }, [])
 
   // Matches list
   // Danh sách kèo đang mở lấy từ GET /api/v1/lfgs
@@ -558,7 +618,6 @@ function CommunityFeed() {
         isLocked: typeof detail?.isLocked === 'boolean' ? detail.isLocked : card?.isLocked,
         hostCancelUntil: detail?.hostCancelUntil ?? card?.hostCancelUntil,
         bookingTotalAmount: detail?.bookingTotalAmount ?? card?.bookingTotalAmount,
-        compensationTotal: detail?.compensationTotal ?? card?.compensationTotal,
         acceptedCount: detail?.acceptedCount,
         pendingCount: detail?.pendingCount,
         participants: (detail?.participants || []).map((p) => ({
@@ -618,6 +677,7 @@ function CommunityFeed() {
       loadJoinedCards()
     } catch (err) {
       console.warn('[CommunityFeed] Lỗi chấp nhận lời mời:', err)
+      if (await handleInsufficientBalance(err, { action: 'ACCEPT_LFG_INVITATION', cardId, donePath: '/community?tab=joined' })) return
       toast.error(err.message || 'Không thể chấp nhận lời mời')
     }
   }
@@ -720,6 +780,8 @@ function CommunityFeed() {
     setClaimMode(shouldUseTeam ? 'team' : 'solo')
     setSelectedClaimTeamId(eligible[0]?.id || '')
     setBookingModal(match)
+    // Lấy lại số dư thật từ BE mỗi lần mở modal nhận kèo
+    getWallet().then((w) => setWalletBalance(w.balance)).catch(() => {})
   }
 
   // Confirm Slot Claim Handler - 2.6 Người tham gia Bước 2
@@ -729,26 +791,31 @@ function CommunityFeed() {
     setIsClaiming(true)
     setClaimError(null)
 
-    if (claimMode === 'team' && !selectedClaimTeamId) {
+    // Kèo đội (Team vs Team): chỉ đội trưởng nhận, bằng đội của mình; cả đội được tính vào kèo (BE báo cho thành viên)
+    const teamOnly = Boolean(bookingModal.isTeamMatch)
+    const claimTeams = eligibleTeamsForMatch(bookingModal)
+    if (teamOnly && claimTeams.length === 0) {
+      toast.error(TEAM_ONLY_CLAIM_TEXT)
+      setIsClaiming(false)
+      return
+    }
+    const claimTeamId = teamOnly || claimMode === 'team' ? selectedClaimTeamId || claimTeams[0]?.id || '' : null
+    if ((teamOnly || claimMode === 'team') && !claimTeamId) {
       toast.error('Vui lòng chọn đội đại diện để nhận kèo bằng đội!')
       setIsClaiming(false)
       return
     }
 
-    if (walletBalance < (bookingModal.price || 0)) {
-      toast.error('Số dư ví hiện tại không đủ để giữ slot. Vui lòng nạp thêm tiền!')
-      setIsClaiming(false)
-      return
+    // Số dư không đủ: BE trả INSUFFICIENT_BALANCE → popup nạp PayOS (xử lý trong catch)
+    const claimBody = {
+      side: bookingModal.sideSize > 0 && !bookingModal.isTeamMatch ? selectedClaimSide : undefined,
+      friendIds: [],
+      friendPayMode: 'me',
+      challengerTeamId: claimTeamId,
     }
-
     try {
       // Gọi API Claim Slot: POST /api/v1/lfgs/{cardId}/claim
-      await claimLfgSlot(bookingModal.id, {
-        side: bookingModal.sideSize > 0 ? selectedClaimSide : undefined,
-        friendIds: [],
-        friendPayMode: 'me',
-        challengerTeamId: claimMode === 'team' ? selectedClaimTeamId : null,
-      })
+      await claimLfgSlot(bookingModal.id, claimBody)
 
       // Image 2: Kèo không cần duyệt: trừ tiền ngay, vào kèo luôn. Kèo cần duyệt: chỉ gửi yêu cầu, tiền bị giữ khi chủ kèo duyệt.
       const isApprovalRequired = Boolean(bookingModal.requireApproval)
@@ -770,11 +837,12 @@ function CommunityFeed() {
       handleTabChange('joined')
     } catch (err) {
       console.error('[CommunityFeed] Lỗi nhận suất:', err)
+      if (await handleInsufficientBalance(err, { action: 'CLAIM_LFG', cardId: bookingModal.id, body: claimBody, donePath: '/community?tab=joined' })) return
       // Image 2 spec: "Nhận suất có thể bị từ chối 403 khi điểm Fair Play thấp hơn ngưỡng Admin đặt (mặc định 50/100) hoặc đang bị Admin cấm nhận suất. Hiện nguyên câu message (có điểm hiện tại và ngưỡng)."
       const errMsg = err?.message || 'Không thể nhận suất kèo này. Vui lòng kiểm tra lại.'
       setClaimError(errMsg)
       setToastMessage({
-        title: 'Từ Chối Nhận Suất (Fair Play / Quy định)',
+        title: 'Không nhận được suất',
         desc: errMsg,
         type: 'error',
       })
@@ -853,30 +921,11 @@ function CommunityFeed() {
     }
   }
 
-  // Chủ kèo: Mở modal hủy kèo - 2.6 Bước 5 (không còn bỏ phiếu; nếu isLocked = true thì hiện cảnh báo phạt dưới 48h)
+  // Chủ kèo: Mở modal hủy kèo - 2.6 Bước 5 (không còn bỏ phiếu; hộp xác nhận hiện bảng hoàn tiền sân theo thời gian còn lại)
   const handleOpenCancelModal = (card) => {
-    const isLocked = isCardLocked(card)
-    setCancelMatchModal({ ...card, isLocked })
+    setCancelMatchModal(card)
     setSelectedCancelReason('')
     setCustomCancelReason('')
-    if (card?.id && card?.compensationTotal == null) {
-      getLfgById(card.id)
-        .then((detail) => {
-          if (!detail) return
-          setCancelMatchModal((prev) =>
-            prev && String(prev.id) === String(card.id)
-              ? {
-                  ...prev,
-                  isLocked: typeof detail.isLocked === 'boolean' ? detail.isLocked : prev.isLocked,
-                  hostCancelUntil: detail.hostCancelUntil ?? prev.hostCancelUntil,
-                  bookingTotalAmount: detail.bookingTotalAmount ?? prev.bookingTotalAmount,
-                  compensationTotal: detail.compensationTotal ?? prev.compensationTotal,
-                }
-              : prev
-          )
-        })
-        .catch(() => {})
-    }
   }
 
   // Chủ kèo: Xác nhận hủy kèo - 2.6 Bước 5 (POST /api/v1/lfgs/{cardId}/cancel)
@@ -891,35 +940,12 @@ function CommunityFeed() {
     setActionLoadingId(cancelMatchModal.id)
     try {
       const res = await cancelLfg(cancelMatchModal.id, { reason })
-      const isLockedCancel =
-        typeof res?.isLocked === 'boolean' ? res.isLocked : Boolean(cancelMatchModal.isLocked)
-      const compValue = res?.compensationTotal ?? cancelMatchModal.compensationTotal
-      const compFormatted =
-        compValue != null && compValue !== '' && Number.isFinite(Number(compValue))
-          ? new Intl.NumberFormat('vi-VN').format(Number(compValue))
-          : null
-
-      if (isLockedCancel) {
-        const extraSummary = describeLfgCancelResult(res)
-        setToastMessage({
-          title: 'Đã Hủy Kèo Sát Giờ (< 48h)',
-          desc: compFormatted != null
-            ? `Hủy kèo sát giờ: Bạn bị trừ ${compFormatted} Điểm (50% tiền sân) bồi thường và -20 điểm FairPlay.`
-            : extraSummary
-              ? `Hủy kèo sát giờ: Bạn bị trừ 50% tiền sân bồi thường và -20 điểm FairPlay. ${extraSummary}`
-              : 'Hủy kèo sát giờ: Bạn bị trừ 50% tiền sân bồi thường và -20 điểm FairPlay.',
-          type: 'error',
-        })
-      } else {
-        const summary = describeLfgCancelResult(res)
-        setToastMessage({
-          title: 'Hủy Kèo Ghép Thành Công',
-          desc: summary
-            ? `Đã hủy kèo. ${summary}`
-            : 'Đã hủy kèo. Hoàn 100% Điểm cho người tham gia; tiền sân của chủ kèo hoàn theo chính sách hủy đặt sân.',
-          type: 'success',
-        })
-      }
+      // data mới: refundPercent, policyTier, vouchersIssued, hostRefund, fairPlayPenalty, refundedParticipants, totalRefundedToParticipants
+      setToastMessage({
+        title: 'Hủy Kèo Ghép Thành Công',
+        desc: `Đã hủy kèo. ${describeLfgCancelResult(res)}`,
+        type: Number(res?.refundPercent) === 0 ? 'error' : 'success',
+      })
       setCancelMatchModal(null)
       getWallet().then((w) => setWalletBalance(w.balance)).catch(() => {})
       window.dispatchEvent(new Event('escrow_balance_updated'))
@@ -948,25 +974,18 @@ function CommunityFeed() {
   const handleConfirmLeaveMatch = async () => {
     if (!leaveMatchModal) return
 
-    // Kiểm tra quy định: Không rời được trong vòng 2 giờ trước giờ chơi
-    if (leaveMatchModal.startTime) {
-      const matchTime = new Date(leaveMatchModal.startTime).getTime()
-      const now = Date.now()
-      const diffHours = (matchTime - now) / (1000 * 60 * 60)
-      if (diffHours < 2 && diffHours > 0) {
-        toast.error('Quy định hệ thống: Không thể rời kèo trong vòng 2 giờ trước giờ chơi!')
-        return
-      }
-    }
-
     setActionLoadingId(leaveMatchModal.id)
     try {
-      await leaveLfg(leaveMatchModal.id, { reason: finalReason(leaveReasonPick, leaveReason) || undefined })
+      const res = await leaveLfg(leaveMatchModal.id, { reason: finalReason(leaveReasonPick, leaveReason) || undefined })
+      // Câu thông báo của BE đã có số tiền và tỉ lệ được hoàn
       setToastMessage({
         title: 'Rời Kèo Thành Công',
-        desc: 'Đã rời kèo (hoàn 100% tiền) hoặc rút yêu cầu đang chờ.',
+        desc: res?.message || 'Đã rời kèo hoặc rút yêu cầu đang chờ.',
         type: 'success',
       })
+      getWallet().then((w) => setWalletBalance(w.balance)).catch(() => {})
+      window.dispatchEvent(new Event('escrow_balance_updated'))
+      window.dispatchEvent(new Event('player-ratings-updated'))
       setLeaveMatchModal(null)
       loadJoinedCards()
       setLfgReload((value) => value + 1) // mở lại 1 suất trên sàn
@@ -981,6 +1000,18 @@ function CommunityFeed() {
     }
   }
 
+  // Vé đang mở mà có thông báo mới (vd "Bạn đã được check-in…"): tải lại vé để cập nhật trạng thái
+  const reloadOpenTicket = useEffectEvent(() => {
+    if (qrTicketModal?.reopen && !qrTicketModal.isCheckedIn && !qrTicketModal.isCancelled) qrTicketModal.reopen()
+  })
+  const ticketOpen = Boolean(qrTicketModal)
+  useEffect(() => {
+    if (!ticketOpen) return undefined
+    const onRefresh = () => reloadOpenTicket()
+    window.addEventListener(LIVE_REFRESH_EVENT, onRefresh)
+    return () => window.removeEventListener(LIVE_REFRESH_EVENT, onRefresh)
+  }, [ticketOpen])
+
   // Mở vé QR Check-in - 2.6 Bước 3 & 2.7 Bước 1
   // Người tham gia: GET /lfgs/{cardId}/qr-ticket. Chủ kèo: BE trả 400, phải dùng vé của đơn đặt sân
   // GET /bookings/{bookingId}/qr-ticket. Sân / giờ lấy từ vé BE trả về, không dùng giá trị mẫu.
@@ -994,13 +1025,19 @@ function CommunityFeed() {
       title: card.description || card.title || `Kèo ${card.sportName || 'ghép trận'}`,
       courtName: [card.courtName, card.facilityName].filter(Boolean).join(' • ') || '—',
       time: timeOf(card.startTime, card.endTime),
-      ticketCode: `LFG-${String(cardId).slice(0, 8).toUpperCase()}`,
       isCheckedIn: false,
+      isCancelled: false,
       qrCode: null,
+      reopen: () => handleOpenQrTicket(cardId, card, { asHost }),
     })
 
     try {
-      const res = asHost && card.bookingId ? await getBookingQrTicket(card.bookingId) : await getLfgQrTicket(cardId)
+      // Vé đặt sân chỉ trả chuỗi mã: trạng thái lấy từ chi tiết đơn (PAID / CHECKED_IN / CANCELLED)
+      const useBooking = asHost && card.bookingId
+      const [res, booking] = useBooking
+        ? await Promise.all([getBookingQrTicket(card.bookingId), getBookingById(card.bookingId).catch(() => null)])
+        : [await getLfgQrTicket(cardId), null]
+      const bookingStatus = String(booking?.status || booking?.bookingStatus || '').toUpperCase()
       setQrTicketModal((prev) => ({
         ...prev,
         isLoading: false,
@@ -1008,7 +1045,11 @@ function CommunityFeed() {
         qrCode: res?.qrCode || res?.code || (typeof res === 'string' ? res : null),
         courtName: [res?.courtName, res?.facilityName].filter(Boolean).join(' • ') || prev.courtName,
         time: res?.startTime ? timeOf(res.startTime, res.endTime) : prev.time,
-        isCheckedIn: Boolean(res?.isCheckedIn),
+        isCheckedIn: useBooking ? bookingStatus === 'CHECKED_IN' : Boolean(res?.isCheckedIn),
+        isCancelled: useBooking && bookingStatus === 'CANCELLED',
+        // Khung check-in theo cài đặt hệ thống (mặc định 30 phút trước giờ chơi)
+        checkInOpenBeforeMinutes: Number(res?.checkInOpenBeforeMinutes) || 30,
+        checkInOpensAt: res?.checkInOpensAt || null,
       }))
     } catch (err) {
       // Không tạo mã giả: mã không có trên hệ thống thì chủ sân quét sẽ báo lỗi.
@@ -1040,9 +1081,8 @@ function CommunityFeed() {
     setSelectedDistance('all')
     if (selectedFormat !== 'all') setIsLoadingLfgs(true)
     setSelectedFormat('all')
-    setFilterMinFairPlay(true)
-    setFilterFlashOnly(false)
-    setFilterStandardCourt(false)
+    setFilterMinFairPlay(false)
+
   }
 
   // Kèo đã tham gia: BE trả cả kèo đã hủy và kèo mình đã rời / bị loại / bị từ chối (myStatus).
@@ -1157,7 +1197,8 @@ function CommunityFeed() {
         const hay = [m.title, m.location, m.groupDesc, m.sportBadge, m.levelTag].filter(Boolean).join(' ').toLowerCase()
         if (!hay.includes(kw)) return false
       }
-      if (filterFlashOnly && !m.isFlashClaim) return false
+      // Chỉ kèo có chủ kèo Fair Play ≥ 90 (theo điểm BE trả; chưa có điểm thì không tính là đạt)
+      if (filterMinFairPlay && !(Number(m.hostFairPlayScore) >= 90)) return false
       return true
     })
     .sort((a, b) => (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity))
@@ -1166,7 +1207,6 @@ function CommunityFeed() {
     .filter((m) => {
       if (!isAllActive && selectedSports.length > 0 && !selectedSports.includes(m.sport)) return false
       if (m.timeSlot && !selectedTimeSlots.includes(m.timeSlot)) return false
-      if (filterFlashOnly && !m.isFlashClaim) return false
       if (levelFilter !== 'all' && m.skillTag && m.skillTag !== levelFilter) return false
       return true
     })
@@ -1323,70 +1363,21 @@ function CommunityFeed() {
             <span>Tất Cả Thể Thao</span>
           </button>
 
-          {/* Pickleball */}
-          <button
-            onClick={() => handleSelectSportFilterWithLearning('pickleball')}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 ${
-              !isAllActive && selectedSports.includes('pickleball')
-                ? 'bg-[#3B6817] text-white shadow-sm'
-                : 'bg-transparent text-gray-700 hover:bg-gray-100'
-            }`}
-          >
-            <span className="text-[15px] leading-none">🏓</span>
-            <span>Pickleball</span>
-          </button>
-
-          {/* Cầu Lông */}
-          <button
-            onClick={() => handleSelectSportFilterWithLearning('badminton')}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 ${
-              !isAllActive && selectedSports.includes('badminton')
-                ? 'bg-[#3B6817] text-white shadow-sm'
-                : 'bg-transparent text-gray-700 hover:bg-gray-100'
-            }`}
-          >
-            <span className="text-[15px] leading-none">🏸</span>
-            <span>Cầu Lông</span>
-          </button>
-
-          {/* Bóng Đá */}
-          <button
-            onClick={() => handleSelectSportFilterWithLearning('football')}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 ${
-              !isAllActive && selectedSports.includes('football')
-                ? 'bg-[#3B6817] text-white shadow-sm'
-                : 'bg-transparent text-gray-700 hover:bg-gray-100'
-            }`}
-          >
-            <span className="text-[15px] leading-none">⚽</span>
-            <span>Bóng Đá</span>
-          </button>
-
-          {/* Bóng Rổ */}
-          <button
-            onClick={() => handleSelectSportFilterWithLearning('basketball')}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 ${
-              !isAllActive && selectedSports.includes('basketball')
-                ? 'bg-[#3B6817] text-white shadow-sm'
-                : 'bg-transparent text-gray-700 hover:bg-gray-100'
-            }`}
-          >
-            <span className="text-[15px] leading-none">🏀</span>
-            <span>Bóng Rổ</span>
-          </button>
-
-          {/* Tennis */}
-          <button
-            onClick={() => handleSelectSportFilterWithLearning('tennis')}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 ${
-              !isAllActive && selectedSports.includes('tennis')
-                ? 'bg-[#3B6817] text-white shadow-sm'
-                : 'bg-transparent text-gray-700 hover:bg-gray-100'
-            }`}
-          >
-            <span className="text-[15px] leading-none">🎾</span>
-            <span>Tennis</span>
-          </button>
+          {/* Các môn lấy từ GET /api/v1/master-data/sports */}
+          {Object.values(SPORT_CATALOG).map((s) => (
+            <button
+              key={s.key}
+              onClick={() => handleSelectSportFilterWithLearning(s.key)}
+              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 ${
+                !isAllActive && selectedSports.includes(s.key)
+                  ? 'bg-[#3B6817] text-white shadow-sm'
+                  : 'bg-transparent text-gray-700 hover:bg-gray-100'
+              }`}
+            >
+              <span className="text-[15px] leading-none">{s.emoji}</span>
+              <span>{s.name}</span>
+            </button>
+          ))}
 
           {/* Dropdown Trình độ */}
           <div className="relative shrink-0">
@@ -1445,7 +1436,7 @@ function CommunityFeed() {
                     Kèo Tranh Slot Nóng (Flash Queue)
                   </h3>
                   <p className="text-xs text-[#4A6B45] mt-0.5">
-                    Slot giải phóng tức thì khi có thành viên xin rút hoặc trễ giờ check-in 15p.
+                    Slot giải phóng tức thì khi có thành viên xin rút hoặc trễ giờ check-in {GRACE_MIN}p.
                   </p>
                 </div>
               </div>
@@ -1499,15 +1490,7 @@ function CommunityFeed() {
                     <div className="absolute top-3 left-3">
                       <span className="inline-flex items-center gap-1.5 bg-[#134E4A]/90 backdrop-blur-md text-white text-[10.5px] font-bold px-2.5 py-1 rounded-lg shadow-sm uppercase tracking-wide">
                         <span className="text-[13px] leading-none">
-                          {match.sport === 'badminton'
-                            ? '🏸'
-                            : match.sport === 'pickleball'
-                            ? '🏓'
-                            : match.sport === 'football'
-                            ? '⚽'
-                            : match.sport === 'basketball'
-                            ? '🏀'
-                            : '🎾'}
+                          {sportMetaOf(match.sport).emoji}
                         </span>
                         {match.sportBadge}
                       </span>
@@ -1754,7 +1737,7 @@ function CommunityFeed() {
                 <div className="bg-[#FAFBF9] rounded-2xl border border-gray-200 p-4 text-xs text-gray-600 flex items-start gap-2.5">
                   <span className="material-symbols-outlined text-[#3B6817] text-[18px] shrink-0 mt-0.5">info</span>
                   <div>
-                    <span className="font-bold text-[#111827]">Quy chế Chủ Kèo (2.6):</span> Hệ thống tự đặt ca sân và trừ 100% tiền sân từ ví chủ kèo. Khi hủy kèo trước giờ chơi từ 48 giờ trở lên: mọi người được hoàn 100% Điểm. Nếu hủy dưới 48 giờ trước giờ chơi: người tham gia được hoàn 100% Điểm và chủ kèo bị trừ 50% tiền sân bồi thường cùng -20 điểm FairPlay.
+                    <span className="font-bold text-[#111827]">Quy chế Chủ Kèo (2.6):</span> Hệ thống tự đặt ca sân và trừ 100% tiền sân từ ví chủ kèo. Khi chủ kèo hủy kèo: người tham gia được hoàn 100% Điểm và nhận mã giảm {HOST_VOUCHER_PCT}%; tiền sân của chủ kèo hoàn theo thời gian còn lại (từ 7 ngày 100%, từ 3 ngày 80%, từ {LOCK_H} giờ 50%, dưới {LOCK_H} giờ 0%) và chủ kèo bị trừ {HOST_CANCEL_FP} điểm FairPlay.
                   </div>
                 </div>
 
@@ -1990,7 +1973,7 @@ function CommunityFeed() {
                             </button>
                             )}
 
-                            {/* Hủy kèo đơn phương (POST /lfgs/{id}/cancel): dưới 48h (isLocked = true) chịu phạt bồi thường & Fair Play; BE chặn khi đã có người check-in */}
+                            {/* Hủy kèo đơn phương (POST /lfgs/{id}/cancel): dưới 48h (isLocked = true) tiền sân hoàn 0%; BE chặn khi đã có người check-in */}
                             {cardActive && (
                               <button
                                 onClick={() => handleOpenCancelModal(card)}
@@ -2020,7 +2003,7 @@ function CommunityFeed() {
                 <div className="bg-[#EAF7EE] rounded-2xl border border-[#C6E7BE] p-4 text-xs text-[#1C3524] flex items-start gap-2.5">
                   <span className="material-symbols-outlined text-[#15803D] text-[18px] shrink-0 mt-0.5">verified_user</span>
                   <div>
-                    <span className="font-bold">Quy chế Người Tham Gia (2.6):</span> Tiền cọc được giữ an toàn trong ví Escrow của bạn và chỉ giải ngân cho chủ kèo khi check-in QR tại sân hoặc sau giờ chơi. Rời kèo trước giờ chơi từ 48 giờ trở lên được hoàn 100% Điểm, sau mốc này không được hoàn (Lưu ý: Không được rời trong vòng 2 giờ trước giờ chơi).
+                    <span className="font-bold">Quy chế Người Tham Gia (2.6):</span> Tiền cọc được giữ an toàn trong ví Escrow của bạn và chỉ giải ngân cho chủ kèo khi check-in QR tại sân hoặc sau giờ chơi. Rời kèo được hoàn theo thời gian còn lại tới giờ chơi: từ 7 ngày 100%, từ 3 ngày 80%, từ {LOCK_H} giờ 50%, dưới {LOCK_H} giờ 0% và bị trừ {LATE_LEAVE_FP} điểm FairPlay; phần không được hoàn chuyển cho chủ kèo. Được rời kèo tới trước giờ chơi; đã check-in thì không rời được.
                   </div>
                 </div>
 
@@ -2210,6 +2193,11 @@ function CommunityFeed() {
                                   <span className="material-symbols-outlined text-[18px]">qr_code_2</span>
                                   <span>Mở Vé QR Check-in</span>
                                 </button>
+                              )}
+
+                              {/* Đánh giá sân theo kèo (người nhận suất): gửi lfgCardId; chủ kèo đánh giá ở đơn đặt sân của kèo */}
+                              {!isPending && card.isStarted && (
+                                <FacilityReviewAction target={{ lfgCardId: card.id }} subject={card.facilityName || card.courtName} />
                               )}
                             </>
                           )}
@@ -2453,15 +2441,7 @@ function CommunityFeed() {
               <div className="absolute top-3.5 left-4 flex items-center gap-2 flex-wrap">
                 <span className="inline-flex items-center gap-1.5 bg-[#134E4A]/95 backdrop-blur-md text-white text-xs font-extrabold px-3 py-1 rounded-lg shadow-sm uppercase tracking-wide">
                   <span>
-                    {detailModal.sport === 'badminton'
-                      ? '🏸'
-                      : detailModal.sport === 'pickleball'
-                      ? '🏓'
-                      : detailModal.sport === 'football'
-                      ? '⚽'
-                      : detailModal.sport === 'basketball'
-                      ? '🏀'
-                      : '🎾'}
+                    {sportMetaOf(detailModal.sport).emoji}
                   </span>
                   <span>{detailModal.sportBadge}</span>
                 </span>
@@ -2566,7 +2546,7 @@ function CommunityFeed() {
                     <div className="min-w-0">
                       <span className="text-[10.5px] text-gray-400 font-bold uppercase block">Môn &amp; Trình độ yêu cầu</span>
                       <span className="font-extrabold text-gray-900 text-[13px] block mt-0.5 whitespace-nowrap">
-                        {detailModal.sportName} • {detailModal.levelTag}
+                        {[detailModal.sportName, detailModal.levelTag].filter(Boolean).join(' • ') || '—'}
                       </span>
                       <span className="text-[11px] text-gray-500 block">
                         {detailModal.format ? `Thể thức: ${detailModal.format}` : 'Giao lưu thể thao'}
@@ -2617,7 +2597,7 @@ function CommunityFeed() {
                   bg: '#15803D',
                   name: detailModal.hostName || 'Chủ kèo',
                   isHost: true,
-                  fairPlayScore: detailModal.hostFairPlayScore ?? 100,
+                  fairPlayScore: detailModal.hostFairPlayScore ?? null,
                 }
                 const joinedEntries = nonEmptyFromRoster.slice(1)
                 const parsedSlotTagCount = Number((String(detailModal.slotTag || '').match(/\d+/) || [])[0]) || 0
@@ -2775,7 +2755,7 @@ function CommunityFeed() {
                         : 'bg-[#EEF2FF] text-[#4338CA]'
                     }`}
                   >
-                    {bookingModal.sportBadge || (bookingModal.sport === 'badminton' ? 'CẦU LÔNG ĐÔI' : 'PICKLEBALL ĐÔI')}
+                    {bookingModal.sportBadge}
                   </span>
                   <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
                     {bookingModal.levelTag}
@@ -2902,9 +2882,15 @@ function CommunityFeed() {
                     )}
                   </div>
 
+                  {bookingModal.isTeamMatch && (
+                    <p className="text-[11px] text-[#166534] leading-relaxed m-0">
+                      Kèo đội: chỉ <strong>đội trưởng</strong> nhận kèo bằng đội của mình. <strong>Toàn bộ thành viên trong đội</strong> sẽ nhận thông báo và được tính vào kèo.
+                      Tiền sân <strong>chia đôi cho 2 đội trưởng</strong> (đội trưởng trả phần của đội), không chia tiền trong đội.
+                    </p>
+                  )}
                   {eligibleTeams.length > 0 ? (
                     <>
-                      <div className="grid grid-cols-2 gap-2">
+                      {!bookingModal.isTeamMatch && <div className="grid grid-cols-2 gap-2">
                         <button
                           type="button"
                           onClick={() => setClaimMode('solo')}
@@ -2931,9 +2917,9 @@ function CommunityFeed() {
                           <span className="material-symbols-outlined text-[15px]">shield</span>
                           <span>Nhận kèo bằng Đội</span>
                         </button>
-                      </div>
+                      </div>}
 
-                      {claimMode === 'team' && (
+                      {(bookingModal.isTeamMatch || claimMode === 'team') && (
                         <div>
                           <label htmlFor="claim-challenger-team" className="block text-[11px] font-bold text-[#14532D] mb-1">
                             Chọn đội của bạn (bạn là Đội trưởng):
@@ -2957,15 +2943,15 @@ function CommunityFeed() {
                     </>
                   ) : (
                     <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-2.5 leading-relaxed">
-                      Đây là kèo Đội (Team vs Team). Để sử dụng tùy chọn &quot;Nhận kèo bằng Đội&quot;, bạn cần là Đội trưởng của ít nhất 1 đội tại mục Giải đấu &amp; Đội.
+                      {TEAM_ONLY_CLAIM_TEXT} Tạo hoặc quản lý đội tại mục Giải đấu &amp; Đội.
                     </p>
                   )}
                 </div>
               )
             })()}
 
-            {/* Chọn phe A / B: chỉ kèo đối kháng (sideSize) mới có phe thật; kèo giao lưu không chọn phe */}
-            {bookingModal.sideSize > 0 && (
+            {/* Chọn phe A / B: chỉ kèo đối kháng cá nhân; kèo đội thì đội nhận kèo là phe đối diện, kèo giao lưu không chia phe */}
+            {bookingModal.sideSize > 0 && !bookingModal.isTeamMatch && (
             <div className="flex flex-col gap-1.5">
               <label className="text-[11px] font-black uppercase text-gray-500 tracking-wider">
                 Chọn phe ({bookingModal.sideSize} vs {bookingModal.sideSize}):
@@ -3023,12 +3009,15 @@ function CommunityFeed() {
                 <span className="material-symbols-outlined text-rose-600 text-[22px] shrink-0 mt-0.5">gavel</span>
                 <div>
                   <strong className="block font-black text-rose-900 mb-1">
-                    Từ chối nhận suất (403):
+                    Không nhận được suất:
                   </strong>
                   <p className="font-semibold leading-relaxed whitespace-pre-wrap">{claimError}</p>
-                  <p className="text-[11px] text-rose-600 mt-1.5 italic">
-                    (Quy định: Nhận suất bị từ chối khi điểm Fair Play thấp hơn ngưỡng quy định hoặc đang bị cấm nhận suất)
-                  </p>
+                  {/* Chỉ giải thích luật Fair Play khi BE thật sự từ chối vì Fair Play / cấm nhận suất */}
+                  {/fair\s*play|cấm/i.test(claimError) && (
+                    <p className="text-[11px] text-rose-600 mt-1.5 italic">
+                      (Quy định: Nhận suất bị từ chối khi điểm Fair Play thấp hơn ngưỡng quy định hoặc đang bị cấm nhận suất)
+                    </p>
+                  )}
                 </div>
               </div>
             )}
@@ -3044,7 +3033,7 @@ function CommunityFeed() {
               </button>
               <button
                 type="button"
-                disabled={isClaiming}
+                disabled={isClaiming || (bookingModal?.isTeamMatch && eligibleTeamsForMatch(bookingModal).length === 0)}
                 onClick={handleConfirmClaim}
                 className="flex-1 py-2.5 rounded-xl bg-[#2D5F3F] hover:bg-[#234A31] text-white text-xs font-bold shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
@@ -3098,15 +3087,22 @@ function CommunityFeed() {
                   <div className="w-52 h-52 bg-white rounded-xl p-3 border-2 border-[#15803D] shadow-sm flex items-center justify-center relative overflow-hidden">
                     {/* Mã QR thật từ GET /lfgs/{id}/qr-ticket; chủ sân quét mã này để check-in */}
                     {qrTicketModal.qrCode ? (
-                      <QRCodeSVG value={qrTicketModal.qrCode} size={180} level="M" style={{ width: '100%', height: '100%' }} />
+                      <QRCodeSVG value={qrTicketModal.qrCode} size={180} level="M" style={{ width: '100%', height: '100%', ...(qrTicketModal.isCheckedIn || qrTicketModal.isCancelled ? { filter: 'blur(5px) grayscale(100%)', opacity: 0.28 } : {}) }} />
                     ) : (
                       <span className="text-xs text-gray-500 font-bold text-center">Chưa lấy được mã vé. Vui lòng thử lại.</span>
                     )}
                     <div className="absolute top-0 left-0 right-0 h-0.5 bg-[#16A34A] animate-pulse"></div>
                   </div>
-                  <span className="font-mono text-xs font-black px-3 py-1 rounded-md bg-gray-200 text-gray-800 tracking-wider">
-                    {qrTicketModal.ticketCode}{qrTicketModal.isCheckedIn ? ' • Đã check-in' : ''}
+                  {/* Mã cố định, đủ ngắn để chủ sân nhập tay nếu camera lỗi */}
+                  {qrTicketModal.qrCode && (
+                    <span className="font-mono text-xs font-black px-3 py-1 rounded-md bg-gray-200 text-gray-800 tracking-wider">
+                      {qrTicketModal.qrCode}
+                    </span>
+                  )}
+                  <span role="status" className={`text-xs font-black ${qrTicketModal.isCheckedIn ? 'text-[#15803D]' : qrTicketModal.isCancelled ? 'text-gray-500' : 'text-amber-700'}`}>
+                    {qrTicketModal.isCheckedIn ? 'Đã check-in' : qrTicketModal.isCancelled ? 'Đã hủy' : 'Chưa check-in'}
                   </span>
+                  <span className="text-[11px] text-gray-500 font-semibold">Không chia sẻ mã QR, mỗi vé chỉ check-in được 1 lần.</span>
                 </div>
               )}
             </div>
@@ -3128,7 +3124,7 @@ function CommunityFeed() {
             <div className="w-full p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-[11px] leading-relaxed text-left flex items-start gap-2">
               <span className="material-symbols-outlined text-[17px] text-amber-600 shrink-0 mt-0.5">schedule</span>
               <div>
-                <strong>Quy định Check-in tại sân:</strong> Vé chỉ check-in được từ <strong>1 tiếng trước giờ chơi</strong> đến khi hết ca; quét sớm hoặc trễ hệ thống sẽ từ chối nhận check-in.
+                <strong>Quy định Check-in tại sân:</strong> Vé chỉ check-in được từ <strong>{qrTicketModal.checkInOpenBeforeMinutes || 30} phút trước giờ chơi{qrTicketModal.checkInOpensAt ? ` (từ ${new Date(qrTicketModal.checkInOpensAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })})` : ''}</strong> đến khi hết ca; quét sớm hoặc trễ hệ thống sẽ từ chối nhận check-in.
               </div>
             </div>
 
@@ -3144,16 +3140,10 @@ function CommunityFeed() {
 
       {/* ================= MODAL: HỦY KÈO GHÉP (POST /api/v1/lfgs/{id}/cancel) ================= */}
       {cancelMatchModal && (() => {
-        const isLocked = typeof cancelMatchModal.isLocked === 'boolean'
-          ? cancelMatchModal.isLocked
-          : isCardLocked(cancelMatchModal)
-        const rawComp = cancelMatchModal.compensationTotal
-          ?? (Number(cancelMatchModal.bookingTotalAmount) > 0
-            ? Math.round(Number(cancelMatchModal.bookingTotalAmount) * 0.5)
-            : null)
-        const compensationText = rawComp != null
-          ? `${Number(rawComp).toLocaleString('vi-VN')} Điểm (50% tiền sân)`
-          : '50% tiền sân'
+        const hoursLeft = hoursLeftOf(cancelMatchModal)
+        const tier = lfgRefundTier(hoursLeft)
+        // Dưới 48 giờ: tiền sân không được hoàn → viền đỏ cảnh báo
+        const isLocked = tier ? tier.percent === 0 : isCardLocked(cancelMatchModal)
 
         return (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fadeIn">
@@ -3162,7 +3152,7 @@ function CommunityFeed() {
                 <div className="flex items-center gap-2 text-rose-700">
                   <span className="material-symbols-outlined text-2xl">{isLocked ? 'gpp_bad' : 'warning'}</span>
                   <h3 className={`font-black text-base ${isLocked ? 'text-rose-800' : 'text-[#111827]'}`}>
-                    {isLocked ? 'Cảnh Báo Hủy Kèo Sát Giờ (< 48h)' : 'Xác Nhận Hủy Kèo Ghép'}
+                    {isLocked ? `Cảnh Báo Hủy Kèo Sát Giờ (< ${LOCK_H}h)` : 'Xác Nhận Hủy Kèo Ghép'}
                   </h3>
                 </div>
                 <button
@@ -3180,7 +3170,7 @@ function CommunityFeed() {
                 >
                   <span className="material-symbols-outlined text-[20px] shrink-0 mt-0.5">report</span>
                   <div>
-                    <strong>Hủy kèo sát giờ:</strong> Bạn sẽ bị trừ <strong>{compensationText}</strong> bồi thường và <strong>-20 điểm FairPlay</strong>.
+                    <strong>Hủy kèo dưới {LOCK_H} giờ:</strong> Tiền sân của bạn <strong>không được hoàn (0%)</strong> và bạn bị trừ <strong>{HOST_CANCEL_FP} điểm FairPlay</strong>.
                   </div>
                 </div>
               )}
@@ -3199,21 +3189,21 @@ function CommunityFeed() {
                 custom={customCancelReason}
                 onCustom={setCustomCancelReason}
               />
-              <p className={`text-[11px] m-0 ${isLocked ? 'text-rose-600 font-semibold' : 'text-gray-500'}`}>
-                {isLocked
-                  ? 'Kèo đã qua mốc khóa 48 tiếng trước giờ chơi (isLocked = true). Nếu vẫn hủy đơn phương, hệ thống sẽ trừ tiền bồi thường và điểm FairPlay ngay khi xác nhận.'
-                  : 'Chủ kèo có thể hủy đơn phương trước giờ chơi từ 48 tiếng trở lên mà không bị phạt sát giờ; BE chặn hủy khi đã có người check-in.'}
+              <p className="text-[11px] m-0 text-gray-500">
+                Không hủy được khi đã có người check-in.
               </p>
 
-              {/* Refund policy note */}
+              {/* Chính sách hủy kèo: tiền sân hoàn theo bậc thời gian còn lại */}
               <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-900 text-xs leading-relaxed flex items-start gap-2">
                 <span className="material-symbols-outlined text-[18px] text-blue-600 shrink-0 mt-0.5">policy</span>
-                <div>
-                  <strong>Chính sách hủy kèo (2.6 Bước 5):</strong>
-                  <ul className="list-disc pl-4 mt-1 space-y-0.5">
-                    <li>Trước giờ chơi từ 48 giờ trở lên: hoàn 100% Điểm cho các thành viên tham gia và hoàn tiền sân cho chủ kèo theo chính sách.</li>
-                    <li>Dưới 48 giờ (sát giờ): người tham gia được hoàn 100% Điểm; chủ kèo bị trừ <strong>50% tiền sân bồi thường</strong> và <strong>-20 điểm FairPlay</strong>.</li>
+                <div className="flex-1 min-w-0">
+                  <strong>Chính sách hủy kèo:</strong>
+                  <ul className="list-disc pl-4 mt-1 mb-2 space-y-0.5">
+                    <li>Tiền sân của bạn được hoàn theo thời gian còn lại tới giờ chơi (bảng dưới).</li>
+                    <li>Bạn bị trừ <strong>{HOST_CANCEL_FP} điểm FairPlay</strong>.</li>
+                    <li>Người tham gia được hoàn <strong>100%</strong> và nhận <strong>mã giảm {HOST_VOUCHER_PCT}%</strong>.</li>
                   </ul>
+                  <RefundTierTable hoursLeft={hoursLeft} lateNote="" />
                 </div>
               </div>
 
@@ -3231,7 +3221,7 @@ function CommunityFeed() {
                   onClick={handleConfirmCancelMatch}
                   className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-md cursor-pointer disabled:opacity-50"
                 >
-                  {actionLoadingId === cancelMatchModal.id ? 'Đang hủy...' : (isLocked ? 'Chấp Nhận Phạt & Hủy Kèo' : 'Xác Nhận Hủy Kèo')}
+                  {actionLoadingId === cancelMatchModal.id ? 'Đang hủy...' : (isLocked ? 'Chấp Nhận Mất Tiền Sân & Hủy' : 'Xác Nhận Hủy Kèo')}
                 </button>
               </div>
             </div>
@@ -3270,11 +3260,15 @@ function CommunityFeed() {
               placeholder="Nhập lý do rút khỏi trận..."
             />
 
-            {/* 2-hour window rule (2.6 Bước 4) */}
+            {/* Tỉ lệ hoàn theo thời gian còn lại (2.6 Bước 4) */}
             <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs leading-relaxed flex items-start gap-2">
               <span className="material-symbols-outlined text-[18px] text-amber-600 shrink-0 mt-0.5">timer</span>
-              <div>
-                <strong>Quy định hoàn Điểm:</strong> Rời kèo trước giờ chơi từ 48 giờ trở lên được hoàn 100% Điểm, sau mốc này không được hoàn (rút yêu cầu đang chờ thì không mất Điểm). <em>Lưu ý: Hệ thống không cho phép rời kèo trong vòng 2 giờ trước giờ chơi để bảo vệ các vận động viên khác.</em>
+              <div className="flex-1 min-w-0">
+                <strong>Quy định hoàn Điểm khi rời kèo:</strong>
+                <div className="mt-1 mb-1.5">
+                  <RefundTierTable hoursLeft={hoursLeftOf(leaveMatchModal)} lateNote={`Bị trừ ${LATE_LEAVE_FP} Fair Play`} />
+                </div>
+                Phần không được hoàn chuyển cho chủ kèo. Rút yêu cầu đang chờ duyệt thì không mất Điểm.
               </div>
             </div>
 
@@ -3330,9 +3324,9 @@ function CommunityFeed() {
                 <strong className="text-gray-900 block mb-1">
                   2. Cơ chế xử phạt huỷ slot &amp; No-show
                 </strong>
-                - Rời kèo trước giờ chơi từ 48 giờ trở lên: Hoàn 100% Điểm về Ví Escrow.<br />
-                - Rời kèo trong vòng 48 giờ trước giờ chơi hoặc vắng mặt: Không được hoàn Điểm.<br />
-                - Chủ kèo hủy kèo: người tham gia luôn được hoàn 100% (trong vòng 48 giờ còn được bồi thường thêm).
+                - Rời kèo: hoàn theo thời gian còn lại tới giờ chơi (từ 7 ngày 100%, từ 3 ngày 80%, từ {LOCK_H} giờ 50%, dưới {LOCK_H} giờ 0% và trừ {LATE_LEAVE_FP} điểm Fair Play).<br />
+                - Vắng mặt: Không được hoàn Điểm.<br />
+                - Chủ kèo hủy kèo: người tham gia luôn được hoàn 100% và nhận mã giảm {HOST_VOUCHER_PCT}%.
               </div>
               <div className="p-3 rounded-xl bg-gray-50 border border-gray-200">
                 <strong className="text-gray-900 block mb-1">
@@ -3505,11 +3499,7 @@ function CommunityFeed() {
                   <div className="grid grid-cols-3 gap-2">
                     {[
                       { key: 'all', label: 'Tất cả môn', emoji: '✨' },
-                      { key: 'badminton', label: 'Cầu lông', emoji: '🏸' },
-                      { key: 'pickleball', label: 'Pickleball', emoji: '🏓' },
-                      { key: 'football', label: 'Bóng đá', emoji: '⚽' },
-                      { key: 'basketball', label: 'Bóng rổ', emoji: '🏀' },
-                      { key: 'tennis', label: 'Tennis', emoji: '🎾' },
+                      ...Object.values(SPORT_CATALOG).map((c) => ({ key: c.key, label: c.name, emoji: c.emoji })),
                     ].map((s) => (
                       <button
                         key={s.key}
@@ -3641,7 +3631,7 @@ function CommunityFeed() {
                       <span className="material-symbols-outlined text-[#15803D] text-[18px]">verified_user</span>
                       <div>
                         <p className="font-bold text-gray-800">Chỉ hiện Host có điểm Fair Play &ge; 90</p>
-                        <p className="text-[10.5px] text-gray-500">Uy tín cao, cam kết 100% không bùng hẹn hoặc huỷ kèo đột xuất</p>
+                        <p className="text-[10.5px] text-gray-500">Theo điểm Fair Play hệ thống ghi nhận của chủ kèo</p>
                       </div>
                     </div>
                     <input
@@ -3652,39 +3642,6 @@ function CommunityFeed() {
                     />
                   </label>
 
-                  {/* Switch 2 */}
-                  <label className="flex items-center justify-between p-2 rounded-xl hover:bg-gray-50 cursor-pointer">
-                    <div className="flex items-center gap-2.5">
-                      <span className="material-symbols-outlined text-amber-500 text-[18px]">bolt</span>
-                      <div>
-                        <p className="font-bold text-gray-800">Ưu tiên kèo Tranh Slot Nóng (Flash Queue)</p>
-                        <p className="text-[10.5px] text-gray-500">Chỉ hiển thị các kèo cần bổ sung slot khẩn cấp hoặc đang giữ chỗ 15p</p>
-                      </div>
-                    </div>
-                    <input
-                      type="checkbox"
-                      checked={filterFlashOnly}
-                      onChange={(e) => setFilterFlashOnly(e.target.checked)}
-                      className="w-4 h-4 rounded accent-[#3B6817] cursor-pointer"
-                    />
-                  </label>
-
-                  {/* Switch 3 */}
-                  <label className="flex items-center justify-between p-2 rounded-xl hover:bg-gray-50 cursor-pointer">
-                    <div className="flex items-center gap-2.5">
-                      <span className="material-symbols-outlined text-[#3B6817] text-[18px]">check_circle</span>
-                      <div>
-                        <p className="font-bold text-gray-800">Chỉ chọn sân thảm tiêu chuẩn thi đấu</p>
-                        <p className="text-[10.5px] text-gray-500">Sân thảm cao su chuyên dụng, đèn đạt chuẩn chống chói, bảo vệ khớp gối</p>
-                      </div>
-                    </div>
-                    <input
-                      type="checkbox"
-                      checked={filterStandardCourt}
-                      onChange={(e) => setFilterStandardCourt(e.target.checked)}
-                      className="w-4 h-4 rounded accent-[#3B6817] cursor-pointer"
-                    />
-                  </label>
                 </div>
               </div>
             </div>
@@ -3788,7 +3745,7 @@ function CommunityFeed() {
                     <strong className="text-[#15803D] font-bold">Tích lũy trên 40 điểm:</strong> Muốn cộng điểm vượt mốc 40 điểm, bắt buộc người chơi phải tham gia thi đấu thực tế và được người chơi khác đánh giá tốt.
                   </li>
                   <li>
-                    <strong className="text-red-700 font-bold">Vắng mặt hoặc trễ giờ:</strong> Không có mặt check-in hoặc đến trễ quá <strong>15 phút</strong> sẽ bị <strong>trừ 10 điểm</strong>.
+                    <strong className="text-red-700 font-bold">Vắng mặt hoặc trễ giờ:</strong> Không có mặt check-in hoặc đến trễ quá <strong>{GRACE_MIN} phút</strong> sẽ bị <strong>trừ {NO_SHOW_FP} điểm</strong>.
                   </li>
                 </ul>
               </div>
@@ -3846,13 +3803,13 @@ function CommunityFeed() {
                 </div>
                 <ul className="space-y-1.5 list-disc pl-5 text-gray-600 leading-relaxed">
                   <li>
-                    <strong className="text-gray-900 font-bold">Người tham gia rời kèo:</strong> trước giờ chơi từ <strong>48 giờ</strong> trở lên được <strong>hoàn 100% Điểm</strong>; trong vòng 48 giờ <strong>không được hoàn</strong>.
+                    <strong className="text-gray-900 font-bold">Bậc hoàn theo thời gian còn lại tới giờ chơi:</strong> từ 7 ngày <strong>100%</strong>, từ 3 ngày <strong>80%</strong>, từ {LOCK_H} giờ <strong>50%</strong>, dưới {LOCK_H} giờ <strong>0%</strong>.
                   </li>
                   <li>
-                    <strong className="text-gray-900 font-bold">Hủy kèo trước mốc 48 giờ:</strong> Chủ kèo có thể hủy kèo trước giờ chơi <strong>48 giờ</strong> mà <strong>không bị trừ điểm FairPlay</strong>; tiền cọc của các thành viên tham gia được hoàn 100% Điểm từ Escrow.
+                    <strong className="text-gray-900 font-bold">Người tham gia rời kèo:</strong> hoàn tiền cọc theo bậc trên; rời dưới {LOCK_H} giờ còn bị <strong>trừ {LATE_LEAVE_FP} điểm FairPlay</strong>. Phần không được hoàn chuyển cho chủ kèo.
                   </li>
                   <li>
-                    <strong className="text-red-700 font-bold">Hủy kèo đơn phương dưới 48 giờ (sát giờ):</strong> Sau mốc <strong>48 giờ</strong> trước giờ chơi (kèo đã khóa), nếu chủ kèo vẫn hủy đơn phương sẽ bị trừ <strong>50% tiền sân bồi thường</strong> (tính theo Điểm, chia bồi thường cho người tham gia) và <strong>-20 điểm FairPlay</strong>.
+                    <strong className="text-red-700 font-bold">Chủ kèo hủy kèo:</strong> tiền sân hoàn theo bậc trên và bị <strong>trừ {HOST_CANCEL_FP} điểm FairPlay</strong>; người tham gia được hoàn 100% Điểm và nhận <strong>mã giảm {HOST_VOUCHER_PCT}%</strong>.
                   </li>
                 </ul>
               </div>

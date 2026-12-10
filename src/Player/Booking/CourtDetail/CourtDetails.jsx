@@ -6,13 +6,19 @@ import { getCourtSlots, getFacilityAvailability } from '../../../api/player/book
 import { vnClock, vnDateKey } from '../../../utils/vnTime.js'
 import FacilityShop from '../../Shop/FacilityShop.jsx'
 import { getFacilityTournaments } from '../../../api/player/tournamentApi.js'
+import { bulkDiscount, facilityDiscountPercent, isBulkPackage } from '../Recurring/recurringBooking.js'
+import { BulkDiscountBanner, BulkDiscountNote } from '../Recurring/BulkDiscount.jsx'
+import PricePeriodTag from '../Recurring/PricePeriodTag.jsx'
+import { FACILITY_SUSPENDED_TEXT, SLOT_LOCKING_TEXT, isFacilitySuspended, isSlotLocking, isSlotOpen, normalizeCourtSlots } from '../Recurring/courtSlots.js'
+import { watchFacilitySlots } from '../../../api/realtimeHub.js'
+import { useRepeatBooking } from '../Recurring/useRepeatBooking.js'
+import RepeatBookingPanel from '../Recurring/RepeatBookingPanel.jsx'
+import { MAX_SLOTS_PER_BOOKING, tooManySlotsText } from '../slotLimit.js'
+import { useCurrentUser } from '../../../hooks/useCurrentUser.js'
+import { reviewPlayLine } from '../../../utils/facilityReview.js'
 
 // Chu kỳ tải lại lưới ca ngầm để thấy ca vừa bị người khác đặt
 const SLOT_REFRESH_MS = 20000
-
-// Ca còn đặt được (khung 2 tiếng đã ghép)
-const isSlotOpen = (slot) =>
-  Boolean(slot) && String(slot.status || '').toLowerCase() === 'available' && slot.isBookable !== false && !slot.isPast
 
 // Tạo danh sách 7 ngày từ hôm nay (định dạng YYYY-MM-DD cho backend)
 function getNext7Days() {
@@ -37,61 +43,13 @@ function getNext7Days() {
   return days
 }
 
-// Chuyển đổi lưới ca thành các khung giờ chơi chuẩn 2 tiếng (không cho phép 1 tiếng)
-function buildTwoHourSlots(rawSlots, defaultPrice = 0) {
-  if (!Array.isArray(rawSlots) || rawSlots.length === 0) return []
-
-  const sorted = [...rawSlots].sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime())
-
-  const firstSlotDiffHours = (new Date(sorted[0].endTime).getTime() - new Date(sorted[0].startTime).getTime()) / (1000 * 60 * 60)
-  if (firstSlotDiffHours >= 1.8) {
-    return sorted.map((s) => ({
-      ...s,
-      slotIds: [s.id],
-      durationHours: 2,
-      rawSlots: [s],
-      formattedStart: vnClock(s.startTime) || '',
-      formattedEnd: vnClock(s.endTime) || '',
-    }))
-  }
-
-  const twoHourSlots = []
-  for (let i = 0; i < sorted.length; i += 2) {
-    const slotA = sorted[i]
-    const slotB = sorted[i + 1]
-    if (!slotB) break // Không nhận ca lẻ 1 tiếng vì quy chuẩn là 2 tiếng
-
-    const isAvailA = String(slotA.status || '').toLowerCase() === 'available' && slotA.isBookable !== false && !slotA.isPast
-    const isAvailB = String(slotB.status || '').toLowerCase() === 'available' && slotB.isBookable !== false && !slotB.isPast
-    const isAvail = isAvailA && isAvailB
-    const isPast = Boolean(slotA.isPast || slotB.isPast)
-    const priceA = Number(slotA.price) > 0 ? Number(slotA.price) : defaultPrice
-    const priceB = Number(slotB.price) > 0 ? Number(slotB.price) : defaultPrice
-
-    twoHourSlots.push({
-      id: slotA.id,
-      slotIds: [slotA.id, slotB.id],
-      courtId: slotA.courtId,
-      startTime: slotA.startTime,
-      endTime: slotB.endTime,
-      price: priceA + priceB,
-      status: isAvail ? 'Available' : (isPast ? 'Past' : 'Booked'),
-      isBookable: isAvail,
-      isPast,
-      durationHours: 2,
-      rawSlots: [slotA, slotB],
-      formattedStart: vnClock(slotA.startTime) || '',
-      formattedEnd: vnClock(slotB.endTime) || '',
-      note: !isAvail ? (!isAvailA && !isAvailB ? 'Đã kín lịch' : 'Đã kín 1 phần ca') : null,
-    })
-  }
-
-  return twoHourSlots
-}
+// "1 tiếng", "1,5 tiếng", "90 phút"…
+const formatDuration = (hours) => (Number.isInteger(hours) ? `${hours} tiếng` : hours > 1 ? `${String(hours).replace('.', ',')} tiếng` : `${Math.round(hours * 60)} phút`)
 
 function CourtDetails() {
   const navigate = useNavigate()
   const location = useLocation()
+  const currentUser = useCurrentUser()
   const [searchParams] = useSearchParams()
 
   const dateList = useMemo(() => getNext7Days(), [])
@@ -175,7 +133,8 @@ function CourtDetails() {
   useEffect(() => { selectedSlotsRef.current = selectedSlots }, [selectedSlots])
 
   // Bỏ khỏi lựa chọn các ca của sân / ngày vừa tải mà không còn trống (người khác vừa đặt, sân bảo trì…)
-  const dropTakenSelections = useCallback((courtId, dateStr, freshSlots) => {
+  // byMe: sự kiện realtime do chính mình gây ra (giữ chỗ / đặt ở tab hoặc thiết bị khác)
+  const dropTakenSelections = useCallback((courtId, dateStr, freshSlots, byMe = false) => {
     const freshById = new Map(freshSlots.map((s) => [s.id, s]))
     const taken = selectedSlotsRef.current.filter((s) => {
       if (s.courtId !== courtId || vnDateKey(s.startTime) !== dateStr) return false
@@ -186,7 +145,9 @@ function CourtDetails() {
     const takenIds = new Set(taken.map((s) => s.id))
     setSelectedSlots((prev) => prev.filter((s) => !takenIds.has(s.id)))
     const labels = taken.map((s) => `${s.formattedStart} - ${s.formattedEnd} (${s.courtName})`).join(', ')
-    toast.warning(`Ca ${labels} vừa có người đặt hoặc không còn trống, đã bỏ khỏi lựa chọn của bạn.`)
+    toast.warning(byMe
+      ? `Ca ${labels} vừa được chính bạn giữ chỗ / đặt ở tab hoặc thiết bị khác, đã bỏ khỏi lựa chọn ở đây.`
+      : `Ca ${labels} vừa có người đặt hoặc không còn trống, đã bỏ khỏi lựa chọn của bạn.`)
     return taken.length
   }, [])
 
@@ -196,7 +157,7 @@ function CourtDetails() {
   const activeCourtId = activeCourt?.id
   const activeCourtPrice = activeCourt?.defaultPrice || 0
   const latestSlotsKey = useRef('') // sân|ngày đang xem, để bỏ kết quả trả về muộn của sân / ngày cũ
-  const loadSlots = useCallback(async ({ silent = false } = {}) => {
+  const loadSlots = useCallback(async ({ silent = false, byMe = false } = {}) => {
     if (!activeCourtId) return
     const courtId = activeCourtId
     const dateStr = selectedDateStr
@@ -209,11 +170,11 @@ function CourtDetails() {
       }
       const slotsData = await getCourtSlots(courtId, dateStr)
       if (latestSlotsKey.current !== requestKey) return
-      const slots = buildTwoHourSlots(Array.isArray(slotsData) ? slotsData : [], activeCourtPrice)
+      const slots = normalizeCourtSlots(Array.isArray(slotsData) ? slotsData : [], activeCourtPrice)
       setCourtSlots(slots)
       setSlotsError(null)
       setSlotsCheckedAt(new Date())
-      dropTakenSelections(courtId, dateStr, slots)
+      dropTakenSelections(courtId, dateStr, slots, byMe)
     } catch (err) {
       console.warn(`[CourtDetails] Lỗi khi tải lưới ca sân ${courtId}:`, err)
       // Lỗi khi tải ngầm thì giữ lưới đang có, lần sau thử lại
@@ -259,6 +220,23 @@ function CourtDetails() {
       window.removeEventListener('focus', refresh)
     }
   }, [loadSlots])
+
+  // SignalR courtSlotsChanged (đặt, giữ chỗ, nhả chỗ, hết hạn giữ chỗ…): tải lại lưới ca ngay
+  // byUserId là chính mình (giữ chỗ / đặt ở tab khác) thì báo khác với người khác đặt
+  const watchedFacilityId = facility?.id
+  const currentUserId = currentUser?.id
+  useEffect(() => {
+    if (!watchedFacilityId) return undefined
+    return watchFacilitySlots(watchedFacilityId, {
+      onChange: (event) => {
+        if (!Array.isArray(event?.dates) || event.dates.includes(selectedDateStr)) {
+          const byMe = event?.byUserId != null && String(event.byUserId) === String(currentUserId)
+          loadSlots({ silent: true, byMe })
+        }
+      },
+      onReconnected: () => loadSlots({ silent: true }),
+    })
+  }, [watchedFacilityId, selectedDateStr, loadSlots, currentUserId])
 
   // Format giờ từ ISO string "2026-10-19T06:00:00+07:00" -> "06:00"
 
@@ -332,10 +310,19 @@ function CourtDetails() {
   const warnOtherSport = () => toast.info('Một lần đặt chỉ gồm các sân cùng môn. Đã bỏ các ca môn khác, sân môn khác vui lòng đặt riêng.')
 
   const handleToggleSlot = (slot, court) => {
+    if (isFacilitySuspended(facility)) {
+      toast.info(FACILITY_SUSPENDED_TEXT)
+      return
+    }
     if (!isSlotAvailable(slot)) {
       return
     }
 
+    const adding = !selectedSlots.some((s) => s.id === slot.id)
+    if (adding && !otherSport(selectedSlots, court.sportName) && selectedSlots.length >= MAX_SLOTS_PER_BOOKING) {
+      toast.warning(tooManySlotsText(selectedSlots.length + 1))
+      return
+    }
     if (otherSport(selectedSlots, court.sportName)) warnOtherSport()
     setSelectedSlots((prev) => {
       const exists = prev.some((s) => s.id === slot.id)
@@ -362,6 +349,12 @@ function CourtDetails() {
     if (!activeCourt) return
     const avail = courtSlots.filter(isSlotAvailable)
     if (avail.length === 0) return
+    const keptNow = otherSport(selectedSlots, activeCourt.sportName) ? [] : selectedSlots
+    const total = keptNow.length + avail.filter((s) => !keptNow.some((p) => p.id === s.id)).length
+    if (total > MAX_SLOTS_PER_BOOKING) {
+      toast.warning(tooManySlotsText(total))
+      return
+    }
 
     if (otherSport(selectedSlots, activeCourt.sportName)) warnOtherSport()
     setSelectedSlots((prev) => {
@@ -391,7 +384,7 @@ function CourtDetails() {
       return { courtSlotId: null, numberOfSlots: 0, courtSlotIds: [], isConsecutive: false }
     }
 
-    // Lấy danh sách ca gốc từ các khung giờ 2 tiếng đã chọn
+    // Lấy danh sách ca gốc đã chọn
     const allRawSlots = selectedSlots.flatMap((s) => s.rawSlots || [s])
     const sorted = [...allRawSlots].sort(
       (a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime()
@@ -430,6 +423,30 @@ function CourtDetails() {
     return selectedSlots.reduce((sum, slot) => sum + (Number(slot.price) || 0), 0)
   }, [selectedSlots])
 
+  // ---------- Đặt định kỳ: lặp lại các ca đã chọn vào các thứ đã chọn trong N tuần ----------
+  // Chỉ lặp lại khi các ca đang chọn cùng một ngày (ngày gốc). Mặc định lặp đúng thứ của ngày gốc.
+  const repeatBaseDate =
+    selectedSlots.length > 0 && selectedSlots.every((s) => vnDateKey(s.startTime) === vnDateKey(selectedSlots[0].startTime))
+      ? vnDateKey(selectedSlots[0].startTime)
+      : null
+  const repeat = useRepeatBooking(
+    selectedSlots.map((s) => ({
+      courtId: s.courtId,
+      courtName: s.courtName,
+      sportName: s.sportName,
+      start: s.formattedStart,
+      end: s.formattedEnd,
+      price: courtsList.find((c) => c.id === s.courtId)?.defaultPrice || 0,
+    })),
+    repeatBaseDate,
+  )
+  const repeatSlots = repeat.slots
+  const orderSlotCount = selectedSlots.length + repeatSlots.length
+  const orderTotal = totalAmountVnd + repeatSlots.reduce((sum, slot) => sum + (Number(slot.price) || 0), 0)
+  // Gói định kỳ (luật BE): cùng ca, cùng sân, cùng thứ, đặt liên tiếp từ 4 tuần → giảm giá (nếu cơ sở bật) + không chia tiền
+  const orderIsPackage = isBulkPackage([...selectedSlots, ...repeatSlots])
+  const discountPercent = facilityDiscountPercent(facility)
+  const orderDiscount = bulkDiscount(orderTotal, orderIsPackage, discountPercent)
   // Tên các sân con được chọn
   const uniqueCourtNames = useMemo(() => {
     return Array.from(new Set(selectedSlots.map((s) => s.courtName)))
@@ -454,7 +471,7 @@ function CourtDetails() {
     for (const { courtId, dateStr } of groups.values()) {
       const price = courtsList.find((c) => c.id === courtId)?.defaultPrice || 0
       const raw = await getCourtSlots(courtId, dateStr)
-      const fresh = buildTwoHourSlots(Array.isArray(raw) ? raw : [], price)
+      const fresh = normalizeCourtSlots(Array.isArray(raw) ? raw : [], price)
       if (courtId === activeCourt?.id && dateStr === selectedDateStr) setCourtSlots(fresh)
       dropped += dropTakenSelections(courtId, dateStr, fresh)
     }
@@ -474,6 +491,17 @@ function CourtDetails() {
     if (validSlots.length === 0) {
       toast.error('Ca sân được chọn không có mã định danh (GUID) hợp lệ từ máy chủ. Vui lòng chọn ca sân trong danh sách ca trống!')
       return
+    }
+
+    if (repeat.enabled) {
+      if (!repeat.baseDate) {
+        toast.warning('Chỉ đặt lặp lại được khi các ca đã chọn cùng một ngày.')
+        return
+      }
+      if (!repeat.ready) {
+        toast.warning(repeat.loading ? 'Đang kiểm tra lịch các tuần tiếp theo, vui lòng chờ.' : 'Có buổi lặp lại không đặt được. Vui lòng đổi giờ hoặc bỏ bớt thứ / số tuần.')
+        return
+      }
     }
 
     setCheckingOut(true)
@@ -499,10 +527,17 @@ function CourtDetails() {
       .join(', ')
 
     const firstId = bookingPayloadConfig.courtSlotId || validSlots[0]?.id
-    const allIds =
+    const baseIds =
       Array.isArray(bookingPayloadConfig.courtSlotIds) && bookingPayloadConfig.courtSlotIds.length > 0
         ? bookingPayloadConfig.courtSlotIds.filter((id) => GUID_REGEX.test(id))
         : validSlots.map((s) => s.id)
+    // Đặt định kỳ: gửi thêm ca của các ngày lặp lại (BE nhận courtSlotIds nhiều ngày, lỗi 1 ca thì hủy cả đơn)
+    const allIds = [...baseIds, ...repeatSlots.map((s) => s.id).filter((id) => GUID_REGEX.test(id))]
+    const recurring = repeat.recurring
+    if (allIds.length > MAX_SLOTS_PER_BOOKING) {
+      toast.warning(tooManySlotsText(allIds.length))
+      return
+    }
 
     // Lưu cache để SplitPayment không bao giờ bị thiếu ID
     try {
@@ -533,16 +568,20 @@ function CourtDetails() {
         sport: primarySport,
         date: selectedDateStr,
         slot: timeSummary,
-        slotCount: selectedSlots.length,
-        hours: selectedSlots.length * 2.0,
-        total: totalAmountVnd,
-        unitPrice: activeCourt?.defaultPrice ? activeCourt.defaultPrice * 2 : totalAmountVnd,
+        slotCount: orderSlotCount,
+        hours: [...selectedSlots, ...repeatSlots].reduce((sum, s) => sum + (s.durationHours || 1), 0),
+        total: orderTotal,
+        // Giảm giá đặt gói: trang thanh toán tự trừ % khi cơ sở bật và đơn đủ số ca
+        bulkDiscountPercent: discountPercent,
+        bulkPackage: orderIsPackage,
+        recurring,
+        unitPrice: activeCourt?.defaultPrice || totalAmountVnd,
         // Dữ liệu Bước 3: Đảm bảo luôn có ít nhất 1 ca sân
         courtSlotId: firstId,
-        numberOfSlots: bookingPayloadConfig.numberOfSlots || allIds.length || 2,
+        numberOfSlots: recurring ? allIds.length : bookingPayloadConfig.numberOfSlots || allIds.length || 2,
         courtSlotIds: allIds,
-        isConsecutive: bookingPayloadConfig.isConsecutive,
-        selectedSlots: selectedSlots.flatMap((s) => s.rawSlots || [s]),
+        isConsecutive: recurring ? false : bookingPayloadConfig.isConsecutive,
+        selectedSlots: [...selectedSlots, ...repeatSlots].flatMap((s) => s.rawSlots || [s]),
       },
     })
   }
@@ -776,6 +815,7 @@ function CourtDetails() {
 
           {/* BƯỚC 2: BẢNG LƯỚI CA CỦA SÂN CON (GET /api/v1/courts/{courtId}/slots) */}
           <div className="flex flex-col gap-space-md p-space-lg rounded-2xl bg-surface-container-low shadow-xl border border-outline-variant/15">
+            <BulkDiscountBanner percent={discountPercent} />
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-space-sm">
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
@@ -783,12 +823,9 @@ function CourtDetails() {
                     <span className="material-symbols-outlined text-primary">schedule</span>
                     Lưới Ca Sân: {activeCourt?.name || 'Sân con'} (Ngày {selectedDateStr})
                   </h3>
-                  <span className="px-2.5 py-0.5 rounded-full bg-primary/10 text-primary text-xs font-bold border border-primary/20">
-                    Quy chuẩn: 2 tiếng / ca
-                  </span>
                 </div>
                 <p className="font-body-sm text-body-sm text-on-surface-variant mt-0.5">
-                  <span className="text-secondary-container font-semibold">Chỉ ca trạng thái Available mới đặt được</span> • Mỗi khung giờ thi đấu kéo dài 2 tiếng chuẩn
+                  <span className="text-secondary-container font-semibold">Chỉ ca trạng thái Available mới đặt được</span> • Độ dài mỗi ca theo cài đặt của chủ sân, chọn nhiều ca liền nhau để chơi lâu hơn
                 </p>
               </div>
 
@@ -858,11 +895,20 @@ function CourtDetails() {
               </div>
             )}
 
+            {!slotsLoading && !slotsError && courtSlots.length > 0 && isFacilitySuspended(facility) && (
+              <div role="note" className="mt-space-xs px-3 py-2 rounded-lg border border-amber-300 bg-amber-50 text-amber-800 text-[13px] font-semibold">
+                {FACILITY_SUSPENDED_TEXT}. Tạm thời chưa nhận đặt ca mới.
+              </div>
+            )}
+
             {!slotsLoading && !slotsError && courtSlots.length > 0 && (
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-space-sm pt-space-xs">
                 {courtSlots.map((slot) => {
-                  const isAvailable = slot.status === 'Available' && slot.isBookable && !slot.isPast
+                  // Cơ sở tạm ngưng: ca xám lại nhưng vẫn bấm được để báo lý do
+                  const suspended = isFacilitySuspended(facility)
+                  const isAvailable = isSlotOpen(slot) && !suspended
                   const isSelected = selectedSlots.some((s) => s.id === slot.id)
+                  const locking = isSlotLocking(slot)
                   const startStr = formatTimeSlot(slot.startTime)
                   const endStr = formatTimeSlot(slot.endTime)
 
@@ -870,7 +916,9 @@ function CourtDetails() {
                     <button
                       key={slot.id}
                       type="button"
-                      disabled={!isAvailable}
+                      disabled={!isAvailable && !suspended}
+                      aria-disabled={suspended || undefined}
+                      title={suspended ? FACILITY_SUSPENDED_TEXT : locking ? SLOT_LOCKING_TEXT : undefined}
                       onClick={() => handleToggleSlot(slot, activeCourt)}
                       className={`relative p-3.5 rounded-xl flex flex-col justify-between text-left transition-all border ${
                         isSelected
@@ -887,7 +935,7 @@ function CourtDetails() {
                     <span className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold uppercase ${
                       isSelected ? 'bg-secondary-container/30 text-secondary-container' : 'bg-primary/10 text-primary border border-primary/20'
                     }`}>
-                      2 tiếng
+                      {formatDuration(slot.durationHours)}
                     </span>
                   </div>
                   {isSelected ? (
@@ -908,6 +956,8 @@ function CourtDetails() {
                             'Có thể đặt'
                           ) : slot.isPast ? (
                             'Đã qua'
+                          ) : locking ? (
+                            SLOT_LOCKING_TEXT
                           ) : slot.status === 'Maintenance' ? (
                             'Bảo trì'
                           ) : (
@@ -917,6 +967,7 @@ function CourtDetails() {
                         <span className="font-label-md text-label-md font-bold text-primary">
                           {Number(slot.price || 0).toLocaleString('vi-VN')} Điểm
                         </span>
+                        <PricePeriodTag slot={slot} />
                       </div>
                     </button>
                   )
@@ -1035,9 +1086,13 @@ function CourtDetails() {
                         <div className="w-7 h-7 rounded-full bg-emerald-800 text-white flex items-center justify-center font-bold text-xs">
                           {(rev.userFullName || rev.authorName || 'P')[0]?.toUpperCase()}
                         </div>
-                        <span className="text-sm font-bold text-on-surface">
-                          {rev.userFullName || rev.authorName || 'Người chơi SportNexus'}
-                        </span>
+                        <div className="flex flex-col">
+                          <span className="text-sm font-bold text-on-surface">
+                            {rev.userFullName || rev.authorName || 'Người chơi SportNexus'}
+                          </span>
+                          {/* Lượt chơi: "Sân 2 · 19:00 05/12" hoặc tên giải (đánh giá cũ không có thì ẩn) */}
+                          {reviewPlayLine(rev) && <span className="text-xs text-on-surface-variant">{reviewPlayLine(rev)}</span>}
+                        </div>
                       </div>
                       <div className="flex items-center gap-1">
                         {Array.from({ length: 5 }).map((_, i) => (
@@ -1123,8 +1178,11 @@ function CourtDetails() {
               )}
             </div>
 
+            {/* Đặt định kỳ: lặp lại các ca đã chọn vào các thứ đã chọn trong N tuần */}
+            {selectedSlots.length > 0 && <RepeatBookingPanel repeat={repeat} />}
+
             {/* Chế độ đặt theo Bước 3 */}
-            {selectedSlots.length > 0 && (
+            {selectedSlots.length > 0 && !repeatSlots.length && (
               <div className="p-3 rounded-xl bg-surface-container text-xs text-on-surface-variant flex items-center justify-between">
                 <span>Chế độ đặt (Bước 3):</span>
                 <strong className="text-primary">
@@ -1134,6 +1192,9 @@ function CourtDetails() {
                 </strong>
               </div>
             )}
+
+            {/* Giảm giá đặt gói: đủ ca thì gạch giá cũ + giá mới; chưa đủ thì gợi ý chọn thêm N ca */}
+            {selectedSlots.length > 0 && <BulkDiscountNote total={orderTotal} isPackage={orderIsPackage} percent={discountPercent} />}
 
             {/* Total Amount */}
             <div className="pt-space-md flex items-baseline justify-between border-t border-outline-variant/20">
@@ -1147,23 +1208,29 @@ function CourtDetails() {
               </div>
               <div className="flex items-baseline gap-1">
                 <span className="font-display-lg text-display-lg font-extrabold text-primary leading-none tracking-tight">
-                  {totalAmountVnd.toLocaleString('vi-VN')}
+                  {orderDiscount.payable.toLocaleString('vi-VN')}
                 </span>
                 <span className="font-headline-sm text-headline-sm text-primary font-bold">Điểm</span>
               </div>
             </div>
 
+            {/* Chủ sân bị Admin khóa: cơ sở vẫn xem được nhưng tạm ngừng nhận đặt sân */}
+            {facility?.isOwnerLocked && (
+              <p className="text-sm font-bold text-red-600 text-center mb-space-sm">Cơ sở tạm ngừng nhận đặt sân.</p>
+            )}
             <button
               type="button"
-              disabled={selectedSlots.length === 0 || checkingOut}
+              disabled={facility?.isOwnerLocked || selectedSlots.length === 0 || checkingOut || !repeat.ready}
               className="w-full py-space-md rounded-xl bg-primary-container hover:bg-primary-fixed text-on-primary font-headline-sm text-headline-sm font-extrabold flex items-center justify-center gap-space-sm transition-all shadow-[0_0_28px_rgba(0,229,255,0.45)] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
               onClick={handleCheckout}
             >
               <span>
-                {checkingOut
+                {facility?.isOwnerLocked
+                  ? 'Cơ sở tạm ngừng nhận đặt sân'
+                  : checkingOut
                   ? 'Đang kiểm tra ca còn trống…'
                   : selectedSlots.length > 0
-                  ? `Xác Nhận & Tiếp Tục Thanh Toán (${selectedSlots.length} Ca)`
+                  ? `Xác Nhận & Tiếp Tục Thanh Toán (${orderSlotCount} Ca)`
                   : 'Vui Lòng Chọn Ít Nhất 1 Ca Sân'}
               </span>
               <span className="material-symbols-outlined text-[22px]">arrow_forward</span>
