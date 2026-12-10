@@ -31,6 +31,7 @@ import { uploadImage } from '../../api/player/uploadApi.js'
 import { canEscalateComplaint } from '../../CourtOwner/Tournament/tournamentRules.js'
 import IdentityVerificationRow from './IdentityVerification.jsx'
 import { clearPhoneVerification, confirmPhoneCode, isFirebasePhoneEnabled, sendPhoneCode } from '../../Auth/firebasePhone.js'
+import { sendOtp } from '../../api/auth/authApi.js'
 import {
   getMyFacilityReviews,
   getFacilityReviewById,
@@ -382,7 +383,8 @@ export default function Profile() {
     }
   }
 
-  // Đổi số điện thoại: gửi OTP Firebase tới số MỚI → nhập mã → POST /api/auth/me/phone { phone, firebaseIdToken }
+  // Đổi số điện thoại: gửi OTP tới số MỚI → nhập mã → POST /api/auth/me/phone.
+  // Có Firebase: SMS thật, gửi { phone, firebaseIdToken }. Chưa có: send-otp (REGISTER) của BE, gửi { phone, otpCode } (devOtp khi BE bật).
   const [phoneOtp, setPhoneOtp] = useState('')
   const [phoneCodeSent, setPhoneCodeSent] = useState(false)
   const [phoneBusy, setPhoneBusy] = useState(false)
@@ -391,15 +393,13 @@ export default function Profile() {
       triggerToast('⚠️ Vui lòng nhập số điện thoại mới')
       return
     }
-    if (!isFirebasePhoneEnabled) {
-      triggerToast('⚠️ Chưa cấu hình xác thực số điện thoại (Firebase). Vui lòng liên hệ quản trị viên.')
-      return
-    }
     setPhoneBusy(true)
     try {
-      await sendPhoneCode(phoneInput.trim())
+      let devOtp = null
+      if (isFirebasePhoneEnabled) await sendPhoneCode(phoneInput.trim())
+      else devOtp = (await sendOtp(phoneInput.trim(), 'REGISTER'))?.devOtp
       setPhoneCodeSent(true)
-      triggerToast('📩 Đã gửi mã OTP tới số điện thoại mới.')
+      triggerToast(devOtp ? `📩 Đã gửi mã OTP (môi trường thử nghiệm: ${devOtp}).` : '📩 Đã gửi mã OTP tới số điện thoại mới.')
     } catch (err) {
       triggerToast(`⚠️ ${err?.message || 'Không gửi được mã OTP'}`)
     } finally {
@@ -413,9 +413,11 @@ export default function Profile() {
     }
     setPhoneBusy(true)
     try {
-      const firebaseIdToken = await confirmPhoneCode(phoneInput.trim(), phoneOtp.trim())
-      const res = await updatePhone({ phone: phoneInput.trim(), firebaseIdToken })
-      clearPhoneVerification()
+      const proof = isFirebasePhoneEnabled
+        ? { firebaseIdToken: await confirmPhoneCode(phoneInput.trim(), phoneOtp.trim()) }
+        : { otpCode: phoneOtp.trim() }
+      const res = await updatePhone({ phone: phoneInput.trim(), ...proof })
+      if (isFirebasePhoneEnabled) clearPhoneVerification()
       setProfile((prev) => ({ ...prev, phone: res?.phone || phoneInput.trim() }))
       setPhoneCodeSent(false)
       setPhoneOtp('')
