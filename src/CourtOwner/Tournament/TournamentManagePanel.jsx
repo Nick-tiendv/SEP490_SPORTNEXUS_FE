@@ -4,7 +4,7 @@ import { useApi } from '../../hooks/useApi.js'
 import {
   addTournamentStaff, assignMatchCourt, assignMatchOfficials, autoScheduleTournament, blockCourts, decideMatchComplaint, decideRegistration,
   getCourtSchedule, getCourts, getTournament, getFacilitySlots, getMatchComplaints, getTournamentStaff, releaseCourts, removeTournamentStaff,
-  resolveMatchComplaint, updateTournamentInfo, updateTournamentStaff,
+  rescheduleMatch, resolveMatchComplaint, updateTournamentInfo, updateTournamentStaff,
 } from '../../api/owner'
 import { getReportReasons } from '../../api/player/reportApi.js'
 import MatchScoreModal from '../../components/common/MatchScoreModal.jsx'
@@ -15,7 +15,7 @@ import TournamentDocumentsField from './TournamentDocumentsField.jsx'
 import { documentsPayload, documentsToValue, missingDocumentError } from './tournamentDocuments.js'
 import { lookupAccountByPhone } from '../../api/player/bookingApi.js'
 import { addDays, formatDate, formatDateTime, formatTime, toDateKey, toTimeSpan } from '../shared.js'
-import { MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, addMinutesToTime, dateLimits, dateTimeForApi, validateMatchTime, validateTournamentDates } from './tournamentRules.js'
+import { BREAK_MINUTES_MAX, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, addMinutesToTime, dateLimits, dateTimeForApi, validateMatchTime, validateTournamentDates } from './tournamentRules.js'
 
 // Ngày ISO -> giá trị cho <input type="date">.
 const dateInput = (value) => (value ? toDateKey(value) : '')
@@ -261,9 +261,10 @@ function CourtScheduleView({ blocks, scheduled, matches }) {
   )
 }
 
-// Tự xếp lịch: bỏ trống số phút = mỗi trận một ca; bỏ trống "xếp từ" = từ ca sớm nhất đã giữ.
+// Tự xếp lịch: bỏ trống số phút = mỗi trận một ca; bỏ trống "xếp từ" = từ bây giờ (ca đã giữ sớm nhất chưa qua giờ);
+// giờ nghỉ giữa các trận chỉ dùng khi có số phút mỗi trận.
 function AutoScheduleModal({ busy, onClose, onSubmit }) {
-  const [form, setForm] = useState({ matchMinutes: '', startFrom: '' })
+  const [form, setForm] = useState({ matchMinutes: '', startFrom: '', breakMinutes: '' })
   const submit = (event) => {
     event.preventDefault()
     const minutes = form.matchMinutes === '' ? null : Number(form.matchMinutes)
@@ -271,8 +272,13 @@ function AutoScheduleModal({ busy, onClose, onSubmit }) {
       toast.error(`Số phút mỗi trận từ ${MATCH_MINUTES_MIN} đến ${MATCH_MINUTES_MAX}.`)
       return
     }
+    const breakMinutes = minutes === null || form.breakMinutes === '' ? null : Number(form.breakMinutes)
+    if (breakMinutes !== null && !(Number.isInteger(breakMinutes) && breakMinutes >= 0 && breakMinutes <= BREAK_MINUTES_MAX)) {
+      toast.error(`Giờ nghỉ giữa các trận từ 0 đến ${BREAK_MINUTES_MAX} phút.`)
+      return
+    }
     // <input type="datetime-local"> trả giờ địa phương không kèm múi giờ: đổi sang ISO
-    onSubmit({ matchMinutes: minutes, startFrom: form.startFrom ? new Date(form.startFrom).toISOString() : null })
+    onSubmit({ matchMinutes: minutes, startFrom: form.startFrom ? new Date(form.startFrom).toISOString() : null, breakMinutes })
   }
 
   return (
@@ -296,10 +302,74 @@ function AutoScheduleModal({ busy, onClose, onSubmit }) {
             <input className="snx-input" type="datetime-local" value={form.startFrom} onChange={(e) => setForm({ ...form, startFrom: e.target.value })} />
             <span className="snx-muted" style={{ fontSize: 12.5 }}>Ví dụ giữ sân từ 7h nhưng muốn trận đầu lúc 8h thì chọn 8:00.</span>
           </label>
+          <label className="snx-field">
+            <span className="snx-label">Nghỉ giữa các trận (phút, không bắt buộc)</span>
+            <input className="snx-input" type="number" min={0} max={BREAK_MINUTES_MAX} placeholder={form.matchMinutes === '' ? 'Nhập số phút mỗi trận trước' : 'Bỏ trống: không nghỉ'} disabled={form.matchMinutes === ''} value={form.breakMinutes} onChange={(e) => setForm({ ...form, breakMinutes: e.target.value })} />
+            <span className="snx-muted" style={{ fontSize: 12.5 }}>Khoảng trống giữa 2 trận liền nhau trên cùng sân. Ví dụ 30 phút + nghỉ 15 phút: 8:00, 8:45, 9:30…</span>
+          </label>
         </div>
         <div className="snx-modal-foot">
           <button type="button" className="snx-btn snx-btn--ghost" onClick={onClose}>Hủy</button>
           <button type="submit" className="snx-btn snx-btn--primary" disabled={busy}>{busy ? 'Đang xếp…' : 'Xếp lịch'}</button>
+        </div>
+      </form>
+    </div>
+  )
+}
+
+// ISO -> giá trị cho <input type="datetime-local"> (giờ máy người dùng)
+const dateTimeInput = (value) => {
+  if (!value) return ''
+  const d = new Date(value)
+  const pad = (n) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+// Dời giờ 1 trận đã xếp (vd chung kết 14:00 sang 16:00): giữ sân và thời lượng, giờ mới phải nằm trong phần sân đã giữ
+function RescheduleModal({ match, current, onClose, onDone }) {
+  const [startTime, setStartTime] = useState(dateTimeInput(current?.startTime))
+  const [busy, setBusy] = useState(false)
+  const minutes = current?.startTime && current?.endTime ? Math.round((new Date(current.endTime) - new Date(current.startTime)) / 60000) : null
+  const submit = async (event) => {
+    event.preventDefault()
+    if (!startTime) { toast.error('Chọn giờ bắt đầu mới.'); return }
+    if (new Date(startTime) <= new Date()) { toast.error('Giờ bắt đầu phải ở tương lai.'); return }
+    setBusy(true)
+    try {
+      const r = await rescheduleMatch(match.id, { startTime: new Date(startTime).toISOString() })
+      toast.success(`Đã dời trận sang ${formatDateTime(r?.startTime)}${r?.courtName ? ` tại ${r.courtName}` : ''}.`)
+      onDone()
+      onClose()
+    } catch (error) {
+      toast.error(error.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="snx-modal-backdrop" role="presentation">
+      <form className="snx-modal" role="dialog" aria-modal="true" aria-labelledby="reschedule-title" onSubmit={submit}>
+        <div className="snx-modal-head">
+          <div>
+            <h2 id="reschedule-title" className="snx-card-title">Dời giờ trận</h2>
+            <p className="snx-card-subtitle">{match.roundName || 'Trận'}: {match.a?.name || 'Chờ xác định'} vs {match.b?.name || 'Chờ xác định'}</p>
+          </div>
+          <button type="button" className="snx-btn snx-btn--ghost snx-btn--icon" onClick={onClose} aria-label="Đóng"><span className="material-symbols-outlined">close</span></button>
+        </div>
+        <div className="snx-stack" style={{ gap: 12 }}>
+          <p className="snx-muted" style={{ margin: 0 }}>
+            Hiện tại: {current?.court || '—'} • {formatDateTime(current?.startTime)}{minutes ? ` (${minutes} phút)` : ''}
+          </p>
+          <label className="snx-field">
+            <span className="snx-label">Giờ bắt đầu mới</span>
+            <input className="snx-input" type="datetime-local" value={startTime} onChange={(e) => setStartTime(e.target.value)} required />
+            <span className="snx-muted" style={{ fontSize: 12.5 }}>Giữ nguyên sân và thời lượng trận. Giờ mới phải nằm trong các ca đã giữ cho giải, không trùng trận khác.</span>
+          </label>
+        </div>
+        <div className="snx-modal-foot">
+          <button type="button" className="snx-btn snx-btn--ghost" onClick={onClose}>Hủy</button>
+          <button type="submit" className="snx-btn snx-btn--primary" disabled={busy || !startTime}>{busy ? 'Đang dời…' : 'Dời giờ'}</button>
         </div>
       </form>
     </div>
@@ -704,6 +774,7 @@ export default function TournamentManagePanel({ tournament, child, rounds, facil
   const canBlockCourts = mode !== 'player'
   const [editing, setEditing] = useState(false)
   const [assigning, setAssigning] = useState(null)
+  const [rescheduling, setRescheduling] = useState(null)
   const courts = useApi(() => getCourts(facilityId), [facilityId], { enabled: !!facilityId && canBlockCourts, initialData: [] })
   const schedule = useApi(() => getCourtSchedule(tournament.id), [tournament.id])
   const staff = useApi(() => getTournamentStaff(tournament.id), [tournament.id], { enabled: !courtOnly, initialData: [] })
@@ -834,7 +905,14 @@ export default function TournamentManagePanel({ tournament, child, rounds, facil
                           </select>
                         ) : <span className="snx-muted">{referees.length ? '—' : 'Chưa có trọng tài'}</span>}
                       </td>
-                      <td>{!done && !closed && <button type="button" className="snx-btn snx-btn--secondary snx-btn--sm" onClick={() => setAssigning(m)}>{slot ? 'Đổi sân' : 'Xếp sân'}</button>}</td>
+                      <td>
+                        {!done && !closed && (
+                          <div className="snx-row" style={{ gap: 6, flexWrap: 'nowrap' }}>
+                            {slot && <button type="button" className="snx-btn snx-btn--secondary snx-btn--sm" onClick={() => setRescheduling(m)}>Dời giờ</button>}
+                            <button type="button" className="snx-btn snx-btn--secondary snx-btn--sm" onClick={() => setAssigning(m)}>{slot ? 'Đổi sân' : 'Xếp sân'}</button>
+                          </div>
+                        )}
+                      </td>
                     </tr>
                   )
                 })}
@@ -850,6 +928,11 @@ export default function TournamentManagePanel({ tournament, child, rounds, facil
 
       {editing && <EditInfoModal tournament={tournament} isPlayer={mode === 'player'} onClose={() => setEditing(false)} onSaved={onChanged} />}
       {autoOpen && <AutoScheduleModal busy={scheduling} onClose={() => setAutoOpen(false)} onSubmit={autoSchedule} />}
+      {rescheduling && (() => {
+        const s = scheduled.find((x) => String(x.matchId) === String(rescheduling.id))
+        const current = { court: s?.courtName || rescheduling.court, startTime: s?.startTime || rescheduling.time, endTime: s?.endTime }
+        return <RescheduleModal match={rescheduling} current={current} onClose={() => setRescheduling(null)} onDone={() => { schedule.refresh(); onChanged() }} />
+      })()}
       {assigning && (
         <AssignCourtModal
           match={assigning}
