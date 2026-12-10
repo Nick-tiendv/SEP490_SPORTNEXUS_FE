@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
-import { X, Ban, MapPin, CheckCircle2, Lock, LockOpen } from 'lucide-react'
+import { X, Ban, MapPin, CheckCircle2, Lock, LockOpen, UserPlus } from 'lucide-react'
 import StatusBadge from '../components/StatusBadge.jsx'
 import { UserAvatar } from '../Users/UserDetails.jsx'
 import TournamentBracket from './TournamentBracket.jsx'
-import { getBracket, getParticipants, getStandings, getTournament } from '../../api/admin/tournamentApi.js'
+import { demoFillTournament, getBracket, getParticipants, getStandings, getTournament } from '../../api/admin/tournamentApi.js'
+import { TEST_RULES } from '../../CourtOwner/Tournament/tournamentRules.js'
 import { statusLabels, sportLabels, categoryTypeLabels, formatLabels, matchLabels, money, number, date, isClosed, statusBadge, isPostponed } from './tournamentData.js'
 
 // status (giai đoạn: OPEN…) và isLocked (admin khóa) là 2 field riêng; khi bị khóa thì "Đã khóa" là trạng thái chính.
@@ -24,7 +25,7 @@ const tabs = [['bracket', 'Sơ đồ nhánh đấu'], ['participants', 'Người
 const settled = result => (result.status === 'fulfilled' ? result.value : null)
 
 // Giải 1 tầng (BE 24/11): mọi thao tác dùng id giải. Giải cũ còn hạng mục con (children) thì dùng id hạng mục đang chọn.
-export default function TournamentDetails({ tournament: base, onClose, onAction }) {
+export default function TournamentDetails({ tournament: base, onClose, onAction, onFilled }) {
   const [tab, setTab] = useState('bracket')
   const [childId, setChildId] = useState('')
   const [info, setInfo] = useState({ id: '', data: null })
@@ -54,6 +55,22 @@ export default function TournamentDetails({ tournament: base, onClose, onAction 
   const matches = lists.rounds.flatMap(round => round.matches.map(match => ({ ...match, roundLabel: round.label })))
   // Admin chỉ theo dõi giải (QĐ-G): thao tác thi đấu do Ban tổ chức làm; Admin chỉ duyệt / từ chối / khóa / hủy
   const act = type => onAction(type, { tournament })
+  // Chế độ test: lấp đủ người cho giải đang mở đăng ký (BE demo-fill), xong tải lại chi tiết
+  const [filling, setFilling] = useState(false)
+  const [fillError, setFillError] = useState('')
+  const canDemoFill = TEST_RULES && tournament.approvalStatus === 'APPROVED' && String(tournament.status).toUpperCase() === 'OPEN' && !tournament.locked
+  const demoFill = async () => {
+    setFilling(true)
+    setFillError('')
+    try {
+      await demoFillTournament(targetId)
+      onFilled?.('Đã lấp người cho giải (demo).')
+    } catch (error) {
+      setFillError(error?.message || 'Không lấp được người cho giải.')
+    } finally {
+      setFilling(false)
+    }
+  }
   const roster = list => <ul className={`tournaments-roster ${list.length < lists.participants.length ? 'compact' : ''}`}>{list.map(player => <li key={player.id}><div className="tournaments-roster-item"><UserAvatar user={player} /><span><strong>{player.name}</strong><small>{[player.seed != null && `Hạt giống ${player.seed}`, player.phone].filter(Boolean).join(' · ') || 'Người tham gia'}</small></span><i>{player.checkedIn ? 'Đã check-in' : player.paid ? 'Đã thanh toán' : 'Chưa thanh toán'}</i></div></li>)}</ul>
 
   return <aside className="tournaments-details" aria-label="Chi tiết giải đấu"><header><div><p><span className="tournaments-id" title={tournament.id}>#{tournament.id.slice(0, 8).toUpperCase()}</span><TournamentStatus status={tournament.status} locked={tournament.locked} lockReason={tournament.lockReason} approval={tournament.approvalStatus} /></p><h2>{tournament.name}</h2><small><MapPin size={11} />{tournament.facility || 'Chưa rõ cơ sở'}{tournament.starts && ` · ${date(tournament.starts)}${tournament.ends ? ` – ${date(tournament.ends)}` : ''}`}</small></div><button aria-label="Đóng chi tiết giải đấu" onClick={onClose}><X size={17} /></button></header>
@@ -63,6 +80,7 @@ export default function TournamentDetails({ tournament: base, onClose, onAction 
       <section className="tournaments-registration"><h3>Số lượng đăng ký {tournament.deadline && <small>Hạn: {date(tournament.deadline)}</small>}</h3><RegistrationProgress tournament={activeChild || tournament} /><dl><div><dt>Phí tham gia</dt><dd>{money((activeChild || tournament).entryFee)}</dd></div><div><dt>Giải thưởng (BTC tự trao)</dt><dd>{money(tournament.prize)}</dd></div><div><dt>Ban tổ chức</dt><dd>{tournament.organizer || '—'}</dd></div><div><dt>Môn thể thao</dt><dd>{sportLabels[tournament.sport] || tournament.sport || '—'}</dd></div>{tournament.format && <div><dt>Thể thức</dt><dd>{formatLabels[tournament.format] || tournament.format}{categoryTypeLabels[tournament.categoryType] ? ` · ${categoryTypeLabels[tournament.categoryType]}` : ''}</dd></div>}{tournament.prizePaid > 0 && <div><dt>Đã trả thưởng</dt><dd>{money(tournament.prizePaid)}</dd></div>}</dl></section>
       {tournament.documents?.length > 0 && <section className="tournaments-registration"><h3>Tài liệu Ban tổ chức gửi</h3><ul style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 4 }}>{tournament.documents.map(doc => <li key={doc.url}>{doc.label}: <a href={doc.url} target="_blank" rel="noreferrer">{doc.fileName || 'Mở file (PDF)'}</a></li>)}</ul></section>}
       {tournament.approvalStatus === 'PENDING' && <div className="users-form-error" role="status" style={{ display: 'grid', gap: 8 }}><span>Giải đang chờ duyệt: chưa hiện công khai và chưa nhận đăng ký.</span><span style={{ display: 'flex', gap: 8 }}><button className="users-button primary" onClick={() => act('approve')}><CheckCircle2 size={12} />Duyệt giải</button><button className="users-button users-danger" onClick={() => act('reject')}><Ban size={12} />Từ chối</button></span></div>}
+      {canDemoFill && <div className="users-form-error" role="status" style={{ display: 'grid', gap: 8 }}><span>Chế độ test: lấp đủ suất còn trống bằng người chơi / đội demo (đăng ký qua luồng thật, trừ lệ phí ví).</span>{fillError && <span>{fillError}</span>}<span><button className="users-button primary" disabled={filling} onClick={demoFill}><UserPlus size={12} />{filling ? 'Đang lấp người…' : 'Lấp đủ người (demo)'}</button></span></div>}
       {tournament.approvalStatus === 'REJECTED' && <p className="users-form-error" role="status">Đã từ chối giải{tournament.approvalNote ? `: ${tournament.approvalNote}` : '.'}</p>}
       {tournament.locked && <p className="users-form-error" role="status"><Lock size={12} /> Giải đang bị khóa{tournament.lockReason ? `: ${tournament.lockReason}` : ''}. Trạng thái trước khi khóa: {statusLabels[tournament.status] || tournament.status}.</p>}
       {lists.errors && <p className="users-form-error" role="alert">Không tải được đầy đủ dữ liệu: {lists.errors}</p>}

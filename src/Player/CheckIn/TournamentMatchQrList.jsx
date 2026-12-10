@@ -63,7 +63,7 @@ export default function TournamentMatchQrList({ matches }) {
       <div>
         <strong>Mã QR từng trận</strong>
         <div className="snx-muted" style={{ fontSize: 13 }}>
-          Mỗi trận có một mã riêng. Đưa mã của trận sắp đá cho Ban tổ chức / nhân sự điểm danh quét (mở từ 45 phút trước giờ trận).
+          Mỗi trận có một mã riêng. Đưa mã của trận sắp đá cho Ban tổ chức / nhân sự điểm danh quét (mở điểm danh trước giờ trận, bấm sớm hệ thống sẽ báo giờ mở).
         </div>
       </div>
       {matches.map((m) => <MatchQr key={m.matchId} match={m} />)}

@@ -235,3 +235,7 @@ export async function getStandings(id) {
 // Admin duyệt giải (mọi giải đều chờ duyệt; giải PENDING không hiện công khai, không nhận đăng ký)
 export const approveTournament = async id => unwrap((await apiClient.patch(`/api/v1/admin/tournaments/${path(id)}/approve`)).data)
 export const rejectTournament = async (id, reason) => unwrap((await apiClient.patch(`/api/v1/admin/tournaments/${path(id)}/reject`, { reason })).data)
+// Chỉ dùng khi test (nút hiện khi bật VITE_TOURNAMENT_TEST_RULES): lấp suất còn trống qua luồng đăng ký thật (trừ lệ phí ví).
+// createTeams: thiếu thì BE tự tạo tài khoản / đội demo. Trả { requested, registered, ... } tùy BE.
+export const demoFillTournament = async (id, { count, createTeams = true } = {}) =>
+  unwrap((await apiClient.post(`/api/v1/admin/tournaments/${path(id)}/demo-fill`, null, { params: clean({ count, createTeams }) })).data)
