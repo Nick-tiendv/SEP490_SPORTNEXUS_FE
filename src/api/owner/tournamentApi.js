@@ -92,10 +92,18 @@ export const removeTournamentStaff = (id, staffId) => del(`${url(id)}/staff/${pa
 export const updateTournamentStaff = (id, staffId, payload) => put(`${url(id)}/staff/${path(staffId)}`, payload)
 
 // POST /auto-schedule: tự xếp ca + đề xuất trọng tài. Body không bắt buộc:
-// matchMinutes (xếp nối nhau theo số phút, bỏ trống = mỗi trận một ca), startFrom (chỉ xếp từ giờ này).
-export const autoScheduleTournament = (id, { matchMinutes, startFrom } = {}) => post(`${url(id)}/auto-schedule`, {
+// matchMinutes (xếp nối nhau theo số phút, bỏ trống = mỗi trận một ca), startFrom (chỉ xếp từ giờ này),
+// breakMinutes (nghỉ giữa 2 trận liền nhau trên cùng sân, cần matchMinutes).
+export const autoScheduleTournament = (id, { matchMinutes, startFrom, breakMinutes } = {}) => post(`${url(id)}/auto-schedule`, {
   ...(matchMinutes ? { matchMinutes: Number(matchMinutes) } : {}),
   ...(startFrom ? { startFrom } : {}),
+  ...(matchMinutes && breakMinutes ? { breakMinutes: Number(breakMinutes) } : {}),
+})
+// PUT /api/v1/matches/{matchId}/schedule: dời giờ trận đã xếp. startTime bắt buộc; endTime bỏ trống = giữ thời lượng, courtId bỏ trống = giữ sân
+export const rescheduleMatch = (matchId, { startTime, endTime, courtId } = {}) => put(`/api/v1/matches/${path(matchId)}/schedule`, {
+  startTime,
+  ...(endTime ? { endTime } : {}),
+  ...(courtId ? { courtId } : {}),
 })
 // Thiếu người khi hết hạn đăng ký: BTC chọn trong 24 giờ { decision: CANCEL | CONTINUE, reason? } (FE không dùng EXTEND: không cho gia hạn đăng ký)
 export const decideRegistration = (id, payload) => post(`${url(id)}/registration-decision`, payload)
