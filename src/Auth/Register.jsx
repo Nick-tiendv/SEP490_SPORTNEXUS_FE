@@ -17,6 +17,11 @@ const PHONE_RE = /^(0|\+84)(3|5|7|8|9)[0-9]{8}$/
 const OTP_COOLDOWN_SECONDS = 60
 const PHONE_TAKEN_MESSAGE = 'Số điện thoại này đã được sử dụng. Vui lòng đăng nhập hoặc dùng "Quên mật khẩu".'
 // Thứ tự kiểm tra các ô; nút "Tạo tài khoản" chỉ bật khi tất cả đều hợp lệ.
+// Lọc ký tự đặc biệt khi rời ô / lúc gửi, không lọc lúc gõ: bộ gõ tiếng Việt (Unikey, EVKey) chèn ký tự ẩn
+// rồi xóa lùi để bỏ dấu, lọc ngay sẽ làm bộ gõ xóa nhầm chữ ("Nguyễn" thành "Ngẫn").
+const cleanName = (value) => value.replace(/[^\p{L}\p{M}\s]/gu, '')
+const cleanAddress = (value) => value.replace(/[^\p{L}\p{M}\p{N}\s,./-]/gu, '')
+
 const FIELDS = ['username', 'fullName', 'phone', 'otp', 'email', 'password', 'confirmPassword', 'terms']
 
 // Cùng luật với BE (AccountRules): tên đăng nhập 3-30 ký tự, họ tên tối đa 100, SĐT Việt Nam 10 số, email tối đa 254, mật khẩu 6-64
@@ -80,6 +85,22 @@ function Register() {
   const [touched, setTouched] = useState({})
   const [phoneTaken, setPhoneTaken] = useState(false)
   const [termsAccepted, setTermsAccepted] = useState(false)
+  // Tài liệu pháp lý đang mở trong modal: { title, url } hoặc null
+  const [legalDoc, setLegalDoc] = useState(null)
+
+  useEffect(() => {
+    if (!legalDoc) return
+    const onKey = (e) => { if (e.key === 'Escape') setLegalDoc(null) }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [legalDoc])
+
+  // Link nằm trong <label>: chặn mặc định để bấm link không tự tick checkbox
+  const openLegalDoc = (e, title, url) => {
+    e.preventDefault()
+    e.stopPropagation()
+    setLegalDoc({ title, url })
+  }
   const submitting = useRef(false)
   const [passwordVisible, setPasswordVisible] = useState(false)
   const [confirmPasswordVisible, setConfirmPasswordVisible] = useState(false)
@@ -112,7 +133,7 @@ function Register() {
 
     const payload = {
       username: username.trim(),
-      fullName: fullName.trim().replace(/\s+/g, ' '),
+      fullName: cleanName(fullName).trim().replace(/\s+/g, ' '),
       phone: phone.trim(),
       email: email.trim().toLowerCase(),
       password,
@@ -140,7 +161,7 @@ function Register() {
             'player_profile_data',
             JSON.stringify({
               ...prevProfile,
-              location: registeredAddress.trim() || prevProfile.location || '',
+              location: cleanAddress(registeredAddress).trim() || prevProfile.location || '',
             })
           )
         }
@@ -323,8 +344,8 @@ function Register() {
                     name="fullName"
                     value={fullName}
                     // Chặn số và ký tự đặc biệt (@, !, #...): chỉ giữ chữ cái (kể cả dấu tiếng Việt) và khoảng trắng
-                    onChange={(event) => setFullName(event.target.value.replace(/[^\p{L}\p{M}\s]/gu, ''))}
-                    onBlur={() => touch('fullName')}
+                    onChange={(event) => setFullName(event.target.value)}
+                    onBlur={() => { setFullName(cleanName(fullName)); touch('fullName') }}
                     autoComplete="name"
                     maxLength={100}
                     aria-invalid={!!errors.fullName}
@@ -420,7 +441,8 @@ function Register() {
                     type="text"
                     value={registeredAddress}
                     // Chặn ký tự đặc biệt: giữ chữ, số, khoảng trắng và , . / -
-                    onChange={(e) => setRegisteredAddress(e.target.value.replace(/[^\p{L}\p{M}\p{N}\s,./-]/gu, ''))}
+                    onChange={(e) => setRegisteredAddress(e.target.value)}
+                    onBlur={() => setRegisteredAddress(cleanAddress(registeredAddress))}
                     maxLength={255}
                     placeholder="Tên đường, phường, tỉnh..."
                     className="w-full px-4 py-3 rounded-lg border border-gray-300 focus:border-[#4A7C59] focus:ring-2 focus:ring-[#4A7C59]/20 outline-none transition-all text-sm"
@@ -575,9 +597,17 @@ function Register() {
                 />
                 <label className="text-sm text-gray-600 leading-relaxed cursor-pointer" htmlFor="terms">
                   Tôi đồng ý với{' '}
-                  <a href="#" className="text-[#4A7C59] hover:underline font-medium">Điều khoản dịch vụ</a>
+                  <a
+                    href="/legal/dieu-khoan-dich-vu.pdf"
+                    onClick={(e) => openLegalDoc(e, 'Điều khoản dịch vụ', '/legal/dieu-khoan-dich-vu.pdf')}
+                    className="text-[#4A7C59] hover:underline font-medium"
+                  >Điều khoản dịch vụ</a>
                   {' '}và{' '}
-                  <a href="#" className="text-[#4A7C59] hover:underline font-medium">Chính sách bảo mật</a>
+                  <a
+                    href="/legal/chinh-sach-bao-mat.pdf"
+                    onClick={(e) => openLegalDoc(e, 'Chính sách bảo mật', '/legal/chinh-sach-bao-mat.pdf')}
+                    className="text-[#4A7C59] hover:underline font-medium"
+                  >Chính sách bảo mật</a>
                   {' '}của SportNexus.
                 </label>
               </div>
@@ -622,6 +652,61 @@ function Register() {
           </div>
         </section>
       </main>
+
+      {/* Modal xem Điều khoản dịch vụ / Chính sách bảo mật (PDF trong public/legal) */}
+      {legalDoc && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          onClick={() => setLegalDoc(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={legalDoc.title}
+            className="flex h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-xl bg-white shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-3 border-b px-5 py-3">
+              <h2 className="text-lg font-bold text-gray-800">{legalDoc.title}</h2>
+              <div className="flex items-center gap-2">
+                <a
+                  href={legalDoc.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-sm font-medium text-[#4A7C59] hover:underline"
+                >
+                  Mở tab mới
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setLegalDoc(null)}
+                  aria-label="Đóng"
+                  className="rounded-lg px-2 py-1 text-xl leading-none text-gray-500 hover:bg-gray-100"
+                >
+                  ×
+                </button>
+              </div>
+            </div>
+            <iframe title={legalDoc.title} src={legalDoc.url} className="w-full flex-1 border-0" />
+            <div className="flex justify-end gap-2 border-t px-5 py-3">
+              <button
+                type="button"
+                onClick={() => setLegalDoc(null)}
+                className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+              >
+                Đóng
+              </button>
+              <button
+                type="button"
+                onClick={() => { setTermsAccepted(true); touch('terms'); setLegalDoc(null) }}
+                className="rounded-lg bg-[#4A7C59] px-4 py-2 text-sm font-semibold text-white hover:bg-[#3D6549]"
+              >
+                Tôi đã đọc và đồng ý
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
