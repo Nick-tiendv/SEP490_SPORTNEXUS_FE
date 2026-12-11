@@ -7,6 +7,9 @@ import { useAuth } from '../context/authContext.js'
 import { finishLogin } from './finishLogin.js'
 import { FACEBOOK_APP_ID, GOOGLE_CLIENT_ID, facebookAccessToken, renderGoogleButton } from './socialSdk.js'
 
+// Tạm ẩn đăng nhập Facebook; đổi thành true để hiện lại.
+const SHOW_FACEBOOK = false
+
 // Nút đăng nhập Google / Facebook dùng ở trang Đăng nhập và Đăng ký.
 // role ('Player' | 'Owner') chỉ có tác dụng khi BE tạo tài khoản mới.
 export default function SocialLoginButtons({ role, mode = 'login' }) {
@@ -71,7 +74,7 @@ export default function SocialLoginButtons({ role, mode = 'login' }) {
   const notConfigured = (name, key) => () => toast.error(`Đăng nhập ${name} chưa được cấu hình trên web (thiếu ${key} trong .env).`)
 
   return (
-    <div className="grid grid-cols-2 gap-3" aria-busy={Boolean(busy)}>
+    <div className={`grid ${SHOW_FACEBOOK ? 'grid-cols-2' : 'grid-cols-1'} gap-3`} aria-busy={Boolean(busy)}>
       {GOOGLE_CLIENT_ID && !googleError ? (
         <div ref={googleRef} className="flex items-center justify-center min-h-[44px]" style={{ opacity: busy === 'google' ? 0.6 : 1 }} aria-label="Đăng nhập bằng Google" />
       ) : (
@@ -90,7 +93,7 @@ export default function SocialLoginButtons({ role, mode = 'login' }) {
         </button>
       )}
 
-      <button
+      {SHOW_FACEBOOK && <button
         type="button"
         onClick={FACEBOOK_APP_ID ? handleFacebook : notConfigured('Facebook', 'VITE_FACEBOOK_APP_ID')}
         disabled={busy === 'facebook'}
@@ -100,7 +103,7 @@ export default function SocialLoginButtons({ role, mode = 'login' }) {
           <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
         </svg>
         <span className="text-sm font-medium text-gray-700">{busy === 'facebook' ? 'Đang đăng nhập…' : 'Facebook'}</span>
-      </button>
+      </button>}
     </div>
   )
 }
