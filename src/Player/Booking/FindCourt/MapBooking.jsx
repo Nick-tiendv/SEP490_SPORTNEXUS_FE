@@ -21,7 +21,7 @@ import AIChatModal from '../AIChat/AIChatModal.jsx'
 import InteractiveCourtMap from './InteractiveCourtMap.jsx'
 import './MapBooking.css'
 
-const HOLD_SECONDS = 15 * 60
+const HOLD_SECONDS = 5 * 60
 
 // Bỏ dấu tiếng Việt + chữ thường để tìm kiếm không phân biệt dấu
 const normalizeText = (s = '') =>
@@ -2241,7 +2241,7 @@ function MapBooking() {
             </button>
             <p className="mb-secure-note">
               <span className="material-symbols-outlined">verified_user</span>
-              Hệ thống giữ chỗ độc quyền trong 15:00 phút để bạn tiến hành thanh toán an toàn cho toàn bộ {courtQuantity} sân.
+              Hệ thống giữ chỗ độc quyền trong 5:00 phút để bạn tiến hành thanh toán an toàn cho toàn bộ {courtQuantity} sân.
             </p>
           </section>
         </div>

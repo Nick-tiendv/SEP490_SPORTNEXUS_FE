@@ -1932,7 +1932,7 @@ Xem vé QR: ${window.location.origin}/qr-pass`
                 </div>
                 <span className="sp-pill-amber">
                   <span className="material-symbols-outlined">schedule</span>
-                  Giữ chỗ 15 phút
+                  Giữ chỗ {paymentMode === 'split' ? 30 : 5} phút
                 </span>
               </div>
 
@@ -2006,7 +2006,7 @@ Xem vé QR: ${window.location.origin}/qr-pass`
 
                   <div className="sp-pill-time-limit">
                     <span className="material-symbols-outlined">schedule</span>
-                    <span>Thời gian giới hạn là 15 phút</span>
+                    <span>Thời gian giới hạn là 5 phút</span>
                   </div>
                 </div>
 
@@ -2041,7 +2041,7 @@ Xem vé QR: ${window.location.origin}/qr-pass`
 
                   <div className="sp-pill-time-limit">
                     <span className="material-symbols-outlined">schedule</span>
-                    <span>Thời gian giới hạn là 15 phút</span>
+                    <span>Thời gian giới hạn là 5 phút</span>
                   </div>
                 </div>
               </div>
