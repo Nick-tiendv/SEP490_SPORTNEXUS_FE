@@ -209,7 +209,7 @@ function FlashClaim() {
               <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-md ${
                 isRequireApproval ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100/70 text-emerald-800'
               }`}>
-                {isRequireApproval ? 'Cần Chủ Duyệt' : 'Vào Kèo Luôn'}
+                {isRequireApproval ? 'Cần chủ kèo duyệt' : 'Vào ngay'}
               </span>
             </div>
 
@@ -231,18 +231,18 @@ function FlashClaim() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs text-gray-600">
               <div className="flex items-start gap-2">
-                <span className="material-symbols-outlined text-[17px] text-[#2D5F3F] shrink-0 mt-0.5">location_on</span>
+                <span className="material-symbols-outlined text-[17px] text-[#166534] shrink-0 mt-0.5">location_on</span>
                 <div>
-                  <span className="text-[10px] text-gray-400 block font-semibold uppercase">Địa điểm sân</span>
+                  <span className="text-[10px] text-gray-400 block font-semibold">Địa điểm sân</span>
                   <span className="text-gray-800 font-medium leading-tight">
                     {info.location}
                   </span>
                 </div>
               </div>
               <div className="flex items-start gap-2">
-                <span className="material-symbols-outlined text-[17px] text-[#2D5F3F] shrink-0 mt-0.5">schedule</span>
+                <span className="material-symbols-outlined text-[17px] text-[#166534] shrink-0 mt-0.5">schedule</span>
                 <div>
-                  <span className="text-[10px] text-gray-400 block font-semibold uppercase">Thời gian thi đấu</span>
+                  <span className="text-[10px] text-gray-400 block font-semibold">Thời gian thi đấu</span>
                   <span className="text-gray-800 font-semibold">{info.time}</span>
                 </div>
               </div>
@@ -264,7 +264,7 @@ function FlashClaim() {
                     onClick={() => setSelectedSide(s.id)}
                     className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all ${
                       selectedSide === s.id
-                        ? 'bg-[#2D5F3F] text-white shadow-2xs'
+                        ? 'bg-[#166534] text-white shadow-2xs'
                         : 'bg-white border border-gray-200 text-gray-700 hover:bg-gray-50'
                     }`}
                   >
@@ -393,7 +393,7 @@ function FlashClaim() {
               Huỷ bỏ
             </button>
             <button
-              className="flex-1 py-2.5 rounded-xl bg-[#2D5F3F] hover:bg-[#234A31] text-white text-xs font-bold shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-1.5 disabled:opacity-60"
+              className="flex-1 py-2.5 rounded-xl bg-[#166534] hover:bg-[#234A31] text-white text-xs font-bold shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-1.5 disabled:opacity-60"
               onClick={handleConfirm}
               disabled={isSubmitting || !depositKnown || (teamOnly && captainTeams.length === 0)}
             >

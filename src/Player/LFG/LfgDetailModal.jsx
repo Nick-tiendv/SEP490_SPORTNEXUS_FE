@@ -80,7 +80,7 @@ export default function LfgDetailModal({ cardId, onClose }) {
           <>
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-[11px] font-black uppercase text-[#15803D] tracking-wider">{card.sportName || 'Kèo ghép'}</p>
+                <p className="text-[11px] font-black text-[#15803D] tracking-wider">{card.sportName || 'Kèo ghép'}</p>
                 <p className="font-black text-[#111827] text-base leading-snug">{card.description || `Kèo ${card.sportName || 'ghép trận'}`}</p>
               </div>
               {status && <span className={`shrink-0 px-2.5 py-1 rounded-full text-[11px] font-black border ${status.className}`}>{status.label}</span>}
@@ -140,7 +140,7 @@ export default function LfgDetailModal({ cardId, onClose }) {
           </>
         ) : null}
 
-        <button type="button" onClick={onClose} className="w-full py-2.5 rounded-xl bg-[#3B6817] hover:bg-[#315613] text-white text-xs font-bold cursor-pointer">
+        <button type="button" onClick={onClose} className="w-full py-2.5 rounded-xl bg-[#15803D] hover:bg-[#166534] text-white text-xs font-bold cursor-pointer">
           Đóng
         </button>
       </div>

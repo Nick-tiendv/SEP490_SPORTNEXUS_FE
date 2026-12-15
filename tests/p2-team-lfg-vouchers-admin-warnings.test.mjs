@@ -155,7 +155,7 @@ test('P2: Ví Voucher, Team vs Team, Ticket Cảnh Báo Admin & Thống kê sân
     assert.equal(teamInfo.hostTeamName, 'FC Rồng Vàng')
     assert.equal(teamInfo.challengerTeamName, 'FC Bão Đêm')
 
-    assert.match(createMatchSrc, /Chọn Đội Đại Diện/)
+    assert.match(createMatchSrc, /Chọn đội đại diện/)
     assert.match(createMatchSrc, /hostTeamId/)
     assert.match(feedSrc, /Nhận kèo bằng Đội/)
     assert.match(feedSrc, /challengerTeamId/)
