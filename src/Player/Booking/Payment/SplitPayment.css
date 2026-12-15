@@ -4,11 +4,12 @@
    ========================================================================== */
 
 .sp-page {
-  --sp-green: #2f5d12;
-  --sp-green-dark: #22460d;
-  --sp-green-light: #437a1c;
-  --sp-green-soft: #f4f9f1;
-  --sp-green-border: #cfe3c1;
+  /* Màu theo khung Player (trang chủ) */
+  --sp-green: #15803d;
+  --sp-green-dark: #166534;
+  --sp-green-light: #15803d;
+  --sp-green-soft: #f0fdf4;
+  --sp-green-border: #cfe0d5;
   --sp-green-pill-bg: #dcfce7;
   --sp-green-pill-text: #15803d;
   --sp-ink: #111827;
@@ -16,7 +17,7 @@
   --sp-muted: #6b7280;
   --sp-subtle: #9ca3af;
   --sp-card-bg: #ffffff;
-  --sp-border: rgba(47, 93, 18, 0.14);
+  --sp-border: #e2ece5;
   --sp-border-light: #eef2ec;
   --sp-amber-bg: #fff7ed;
   --sp-amber-border: #fed7aa;
@@ -29,7 +30,6 @@
   max-width: 1200px;
   margin: 0 auto;
   padding: 24px 28px 50px;
-  animation: spFadeIn 0.35s ease both;
 }
 
 .sp-page * {
@@ -80,15 +80,6 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-}
-
-.sp-breadcrumb {
-  font-size: 12.5px;
-  font-weight: 700;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
-  color: var(--sp-green);
-  margin: 0;
 }
 
 .sp-main-title {
@@ -229,7 +220,7 @@
 /* ===================== TWO-COLUMN GRID ===================== */
 .sp-grid {
   display: grid;
-  grid-template-columns: 1fr 390px;
+  grid-template-columns: minmax(0, 1fr) 390px;
   gap: 24px;
   align-items: start;
 }
@@ -353,18 +344,6 @@
   gap: 10px;
   flex-wrap: wrap;
   margin-bottom: 5px;
-}
-
-.sp-tag-pro {
-  border: 1px solid var(--sp-green);
-  color: var(--sp-green);
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.4px;
-  text-transform: uppercase;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: rgba(47, 93, 18, 0.04);
 }
 
 .sp-location-text {
@@ -694,30 +673,6 @@
   font-weight: 750;
 }
 
-.sp-pill-time-limit {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 11px;
-  font-weight: 600;
-  padding: 4px 10px;
-  border-radius: 999px;
-  border: 1px solid #e5e7eb;
-  background: #f9fafb;
-  color: var(--sp-muted);
-  white-space: nowrap;
-}
-
-.sp-channel-active .sp-pill-time-limit {
-  background: var(--sp-green-pill-bg);
-  border-color: rgba(21, 128, 61, 0.3);
-  color: var(--sp-green-pill-text);
-}
-
-.sp-pill-time-limit .material-symbols-outlined {
-  font-size: 14px;
-}
-
 /* ===================== CARD 3: NOTE FOR MANAGER ===================== */
 .sp-note-input {
   width: 100%;
@@ -1033,22 +988,19 @@
   justify-content: center;
   gap: 8px;
   cursor: pointer;
-  box-shadow: 0 4px 14px rgba(47, 93, 18, 0.25);
-  transition: all 0.2s ease;
+  transition: background-color 150ms ease, transform 150ms cubic-bezier(0.23, 1, 0.32, 1);
   margin-bottom: 10px;
 }
 
-.sp-btn-confirm:hover {
-  background: var(--sp-green-dark);
-  transform: translateY(-1px);
-  box-shadow: 0 6px 18px rgba(47, 93, 18, 0.35);
-}
+.sp-btn-confirm:hover { background: var(--sp-green-dark); }
+.sp-btn-confirm:active { transform: scale(0.98); }
 
+/* Nút phụ: quay lại chọn ca (không phải thao tác nguy hiểm nên không dùng màu đỏ) */
 .sp-btn-cancel {
   width: 100%;
-  background: var(--sp-red);
-  color: #ffffff;
-  border: none;
+  background: #fff;
+  color: var(--sp-ink, #16201d);
+  border: 1px solid var(--sp-border);
   border-radius: 12px;
   padding: 11px 18px;
   font-size: 13.5px;
@@ -1058,16 +1010,12 @@
   justify-content: center;
   gap: 6px;
   cursor: pointer;
-  box-shadow: 0 2px 8px rgba(220, 38, 38, 0.2);
-  transition: all 0.2s ease;
+  transition: background-color 150ms ease;
   margin-bottom: 16px;
 }
 
-.sp-btn-cancel:hover {
-  background: var(--sp-red-hover);
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(220, 38, 38, 0.3);
-}
+.sp-btn-cancel:hover { background: #f0fdf4; }
+.sp-page :is(.sp-btn-confirm, .sp-btn-cancel):focus-visible { outline: 2px solid var(--sp-green); outline-offset: 2px; }
 
 /* Escrow Shield Guarantee Box */
 .sp-escrow-box {
@@ -1929,7 +1877,7 @@
   .sp-grid,
   .sp-bank-container,
   .sp-pass-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -2567,3 +2515,10 @@
 .sp-voucher-applied { margin: 8px 0 0; font-size: 12.5px; color: var(--sp-ink-secondary); }
 .sp-voucher-applied strong { color: #dc2626; }
 .sp-voucher-applied span { display: block; margin-top: 2px; font-size: 11px; color: var(--sp-muted); }
+
+/* ===== Phong cách Player (theo trang chủ): nhãn viết thường, không ép in hoa ===== */
+.sp-page :is(.sp-lock-label, .sp-badge-closed, .sp-stat-item small, .sp-mode-amount-row small,
+  .sp-user-stat-card small, .sp-total-head, .sp-pass-stat-pill small, .sp-spec-item small) { text-transform: none; letter-spacing: 0; }
+.sp-page :is(.sp-stat-item small, .sp-user-stat-card small, .sp-total-head, .sp-mode-amount-row small) { font-size: 12px; font-weight: 600; color: var(--sp-muted); }
+/* Khung thông tin vé QR (TicketInfoPanel) dùng chung lớp sp-* nhưng nằm ngoài .sp-page */
+.sp-details-col :is(.sp-pass-stat-pill small, .sp-spec-item small) { text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 600; color: #5c6b66; }
