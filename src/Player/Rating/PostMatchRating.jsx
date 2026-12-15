@@ -340,29 +340,17 @@ function PostMatchRating() {
         </div>
       )}
 
-      {/* Top Breadcrumb & Navigation */}
+      {/* Lối tắt sang hồ sơ (vị trí trang đã có trên thanh trên) */}
       <div
         style={{
           display: 'flex',
           alignItems: 'center',
-          justifyContent: 'space-between',
+          justifyContent: 'flex-end',
           marginBottom: '20px',
           flexWrap: 'wrap',
           gap: '12px',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', color: '#64748B' }}>
-          <Link to="/dashboard" style={{ color: '#15803D', textDecoration: 'none', fontWeight: 600 }}>
-            Dashboard
-          </Link>
-          <span>/</span>
-          <Link to="/check-in" style={{ color: '#15803D', textDecoration: 'none', fontWeight: 600 }}>
-            Check-in & Check-out QR
-          </Link>
-          <span>/</span>
-          <span style={{ color: '#1E293B', fontWeight: 700 }}>Đánh Giá Người Chơi Sau Trận</span>
-        </div>
-
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <Link
             to="/profile"
@@ -383,7 +371,7 @@ function PostMatchRating() {
             <span className="material-symbols-outlined" style={{ fontSize: '18px', color: '#15803D' }}>
               person
             </span>
-            Xem Đánh Giá Trên Profile
+            Xem trong hồ sơ
           </Link>
         </div>
       </div>
@@ -392,15 +380,14 @@ function PostMatchRating() {
       <div className="snx-page-header">
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
-            <span className="snx-page-eyebrow">
-              HỆ THỐNG FAIRPLAY SPORTNEXUS
-            </span>
-            <span style={{ fontSize: '12px', color: '#6B7280', fontWeight: 600 }}>
-              {checkoutSession ? `${checkoutSession.courtName} • ${checkoutSession.checkInTime}` : 'Chưa có trận chờ đánh giá'}
-            </span>
+            {checkoutSession && (
+              <span style={{ fontSize: '13px', color: '#374541', fontWeight: 600 }}>
+                {`${checkoutSession.courtName} • ${checkoutSession.checkInTime}`}
+              </span>
+            )}
           </div>
           <h1 className="snx-page-title">
-            Đánh Giá Sau Trận Đấu Cho Người Chơi Cùng Sân
+            Đánh giá người chơi cùng sân
           </h1>
           <p className="snx-page-subtitle">
             Quy định: Người chơi chỉ được phép đánh giá bằng hình thức <strong>viết nhận xét</strong> và{' '}
@@ -435,11 +422,10 @@ function PostMatchRating() {
                 fontSize: '10.5px',
                 fontWeight: 800,
                 color: hasCheckedIn ? '#166534' : '#991B1B',
-                textTransform: 'uppercase',
                 letterSpacing: '0.5px',
               }}
             >
-              TRẠNG THÁI CHECK-IN
+              Trạng thái check-in
             </div>
             <div
               style={{
@@ -563,7 +549,7 @@ function PostMatchRating() {
           <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
             sports_handball
           </span>
-          Đánh Giá Bạn Chơi Cùng Sân (Fair Play)
+          Chấm Fair Play bạn chơi cùng
         </button>
 
         <button
@@ -588,7 +574,7 @@ function PostMatchRating() {
           <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
             stadium
           </span>
-          Đánh Giá Chất Lượng Cơ Sở Sân Đấu
+          Đánh giá cơ sở
         </button>
 
         <button
@@ -613,7 +599,7 @@ function PostMatchRating() {
           <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
             history
           </span>
-          Đánh Giá Tôi Đã Viết
+          Đánh giá tôi đã viết
         </button>
       </div>
 
@@ -657,7 +643,7 @@ function PostMatchRating() {
           </div>
 
           <h2 style={{ fontSize: '20px', fontWeight: 800, color: '#1E293B', margin: '0 0 10px 0' }}>
-            Tính Năng Đánh Giá Đang Được Khóa
+            Chưa thể đánh giá
           </h2>
 
           <p style={{ fontSize: '14.5px', color: '#64748B', lineHeight: 1.6, margin: '0 0 24px 0' }}>
@@ -712,7 +698,7 @@ function PostMatchRating() {
               <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>
                 qr_code_scanner
               </span>
-              Đi Đến Trang Check-in QR
+              Mở vé check-in QR
             </Link>
 
           </div>
@@ -743,7 +729,7 @@ function PostMatchRating() {
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
                 <div>
                   <h3 style={{ fontSize: '16px', fontWeight: 800, color: '#111827', margin: 0 }}>
-                    Bạn Chơi Cùng Sân ({coPlayers.length})
+                    Bạn chơi cùng sân ({coPlayers.length})
                   </h3>
                   <div style={{ fontSize: '11.5px', color: '#6B7280', fontWeight: 500, marginTop: '2px' }}>
                     Đã cùng check-in • Chọn người để đánh giá
@@ -1014,12 +1000,11 @@ function PostMatchRating() {
                     fontSize: '13px',
                     fontWeight: 800,
                     color: '#334155',
-                    textTransform: 'uppercase',
                     letterSpacing: '0.5px',
                     marginBottom: '10px',
                   }}
                 >
-                  1. Chấm Điểm Sao Cho Bạn Chơi Cùng Sân (Bắt buộc)
+                  1. Chấm sao (bắt buộc)
                 </label>
 
                 {/* Dãy sao tương tác */}
@@ -1123,7 +1108,7 @@ function PostMatchRating() {
                     <span className="material-symbols-outlined" style={{ fontSize: '18px', color: '#DC2626' }}>
                       report
                     </span>
-                    <span>Lý Do Đánh Giá {rating} Sao (Bắt buộc) *</span>
+                    <span>Lý do cho {rating} sao (bắt buộc)</span>
                   </legend>
 
                   {loadingReasons ? (
@@ -1225,8 +1210,8 @@ function PostMatchRating() {
                   >
                     <span>
                       {isOtherReasonSelected
-                        ? '2. Viết Nhận Xét Đánh Giá (Bắt buộc nhập chữ cho Lý do 4 - Khác)'
-                        : '2. Viết Nhận Xét Đánh Giá (Không bắt buộc)'}
+                        ? '2. Nhận xét (bắt buộc khi chọn lý do Khác)'
+                        : '2. Nhận xét (không bắt buộc)'}
                     </span>
                     {isOtherReasonSelected && <span style={{ color: '#DC2626' }}>*</span>}
                   </label>
@@ -1315,12 +1300,11 @@ function PostMatchRating() {
                       fontSize: '11px',
                       fontWeight: 800,
                       color: '#64748B',
-                      textTransform: 'uppercase',
                       letterSpacing: '0.4px',
                       marginBottom: '6px',
                     }}
                   >
-                    GỢI Ý NHẬN XÉT NHANH (NHẤP ĐỂ CHÈN):
+                    Gợi ý nhanh (bấm để chèn):
                   </div>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                     {quickTags.map((tag, idx) => (
@@ -1420,7 +1404,7 @@ function PostMatchRating() {
                     <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
                       send
                     </span>
-                    Gửi Đánh Giá Sau Trận
+                    Gửi đánh giá
                   </button>
                 </div>
               </div>
@@ -1430,7 +1414,7 @@ function PostMatchRating() {
             {submittedReviews.length > 0 && (
               <div style={{ marginTop: '32px', paddingTop: '20px', borderTop: '1px solid #F1F5F9' }}>
                 <h3 style={{ fontSize: '15px', fontWeight: 800, color: '#111827', margin: '0 0 12px 0' }}>
-                  Đánh Giá Đã Gửi Gần Đây ({submittedReviews.length})
+                  Đánh giá đã gửi gần đây ({submittedReviews.length})
                 </h3>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>

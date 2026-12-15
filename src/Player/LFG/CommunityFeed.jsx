@@ -88,7 +88,6 @@ import {
 import {
   SPORT_CATALOG,
   setSportCatalog,
-  sportMetaOf,
   normalizeSportKey,
   normalizeSkillKey,
   loadProfileRegisteredSports,
@@ -98,6 +97,7 @@ import {
   buildPersonalizedLfgSuggestions,
   getDistanceRangeInfo,
 } from './lfgSuggestionEngine.js'
+import { sportStyle } from '../Context/sportStyle.js'
 
 // Helper to remove any leftover Elo or DUPR/DURP references from match data
 const sanitizeMatch = (m) => {
@@ -264,7 +264,7 @@ const toFeedMatch = (card) => {
     fullTimeDisplay,
     sportName: sportName || SPORT_CATALOG[sport]?.name || '',
     sport,
-    sportBadge: sportName ? sportName.toUpperCase() : 'KÈO GHÉP',
+    sportBadge: sportName || 'Kèo ghép',
     // Thể thức thật theo sideSize (số người mỗi phe); không có = giao lưu không chia phe
     format: card.format || (Number(card.sideSize) > 0 ? `${card.sideSize} vs ${card.sideSize}` : ''),
     sideSize: Number(card.sideSize) > 0 ? Number(card.sideSize) : null,
@@ -670,7 +670,7 @@ function CommunityFeed() {
     try {
       await acceptLfgInvitation(cardId)
       setToastMessage({
-        title: 'Đã Chấp Nhận Lời Mời',
+        title: 'Đã chấp nhận lời mời',
         desc: 'Bạn đã tham gia kèo ghép thành công!',
         type: 'success',
       })
@@ -686,7 +686,7 @@ function CommunityFeed() {
     try {
       await declineLfgInvitation(cardId)
       setToastMessage({
-        title: 'Đã Từ Chối Lời Mời',
+        title: 'Đã từ chối lời mời',
         desc: 'Đã từ chối tham gia kèo ghép.',
         type: 'info',
       })
@@ -703,7 +703,7 @@ function CommunityFeed() {
     try {
       await removeLfgGroupMember(cardId, friendId)
       setToastMessage({
-        title: 'Đã Xóa Thành Viên',
+        title: 'Đã xóa thành viên',
         desc: `Đã xóa ${friendName || 'thành viên'} khỏi nhóm ghép trận.`,
         type: 'success',
       })
@@ -824,7 +824,7 @@ function CommunityFeed() {
       }
 
       setToastMessage({
-        title: isApprovalRequired ? 'Đã Gửi Yêu Cầu Thành Công!' : 'Nhận Suất Thành Công!',
+        title: isApprovalRequired ? 'Đã gửi yêu cầu' : 'Nhận suất thành công',
         desc: isApprovalRequired
           ? `Kèo này bật chế độ duyệt. Yêu cầu của bạn đã được gửi tới chủ kèo, tiền cọc sẽ được giữ an toàn khi chủ kèo duyệt.`
           : `Bạn đã vào đội hình trận "${bookingModal.title}". Khoản cọc ${bookingModal.priceDisplay} đã được bảo chứng Escrow.`,
@@ -942,7 +942,7 @@ function CommunityFeed() {
       const res = await cancelLfg(cancelMatchModal.id, { reason })
       // data mới: refundPercent, policyTier, vouchersIssued, hostRefund, fairPlayPenalty, refundedParticipants, totalRefundedToParticipants
       setToastMessage({
-        title: 'Hủy Kèo Ghép Thành Công',
+        title: 'Đã hủy kèo',
         desc: `Đã hủy kèo. ${describeLfgCancelResult(res)}`,
         type: Number(res?.refundPercent) === 0 ? 'error' : 'success',
       })
@@ -979,7 +979,7 @@ function CommunityFeed() {
       const res = await leaveLfg(leaveMatchModal.id, { reason: finalReason(leaveReasonPick, leaveReason) || undefined })
       // Câu thông báo của BE đã có số tiền và tỉ lệ được hoàn
       setToastMessage({
-        title: 'Rời Kèo Thành Công',
+        title: 'Đã rời kèo',
         desc: res?.message || 'Đã rời kèo hoặc rút yêu cầu đang chờ.',
         type: 'success',
       })
@@ -1260,7 +1260,7 @@ function CommunityFeed() {
         <div className="snx-page-header">
           <div>
             <h1 className="snx-page-title">
-              Sàn Ghép Trận &amp; Tranh Slot
+              Ghép trận
             </h1>
           </div>
 
@@ -1271,16 +1271,16 @@ function CommunityFeed() {
               className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#EEF2F6] hover:bg-[#E2E8F0] text-[#334155] font-semibold text-sm transition-all shadow-sm border border-gray-200/60 whitespace-nowrap"
             >
               <span className="material-symbols-outlined text-[18px] text-[#475569]">tune</span>
-              <span>Bộ Lọc Nâng Cao</span>
+              <span>Bộ lọc</span>
             </button>
 
             {/* Đăng Kèo Ghép Mới Button */}
             <button
               onClick={() => navigate('/create-match')}
-              className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#3B6817] hover:bg-[#315613] text-white font-bold text-sm transition-all shadow-[0_4px_16px_rgba(59,104,23,0.35)] cursor-pointer active:scale-95 whitespace-nowrap"
+              className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#15803D] hover:bg-[#166534] text-white font-bold text-sm transition-all shadow-[0_4px_16px_rgba(59,104,23,0.35)] cursor-pointer active:scale-95 whitespace-nowrap"
             >
               <span className="material-symbols-outlined text-[20px]">add_circle</span>
-              <span>Đăng Kèo Ghép Mới</span>
+              <span>Đăng kèo mới</span>
             </button>
           </div>
         </div>
@@ -1291,26 +1291,26 @@ function CommunityFeed() {
             onClick={() => handleTabChange('all')}
             className={`flex items-center gap-2.5 px-5 py-3 rounded-2xl font-bold text-sm transition-all whitespace-nowrap cursor-pointer ${
               activeMainTab === 'all'
-                ? 'bg-[#3B6817] text-white shadow-md shadow-[#3B6817]/25'
+                ? 'bg-[#15803D] text-white shadow-md shadow-[#15803D]/25'
                 : 'bg-white text-gray-700 hover:bg-gray-100 border border-gray-200/80'
             }`}
           >
             <span className="material-symbols-outlined text-[20px]">explore</span>
-            <span>Sàn Ghép Trận (Tất Cả)</span>
+            <span>Kèo đang mở</span>
           </button>
 
           <button
             onClick={() => handleTabChange('my_cards')}
             className={`flex items-center gap-2.5 px-5 py-3 rounded-2xl font-bold text-sm transition-all whitespace-nowrap cursor-pointer ${
               activeMainTab === 'my_cards'
-                ? 'bg-[#3B6817] text-white shadow-md shadow-[#3B6817]/25'
+                ? 'bg-[#15803D] text-white shadow-md shadow-[#15803D]/25'
                 : 'bg-white text-gray-700 hover:bg-gray-100 border border-gray-200/80'
             }`}
           >
             <span className="material-symbols-outlined text-[20px]">campaign</span>
-            <span>Kèo Tôi Đã Tạo (Chủ Kèo)</span>
+            <span>Kèo tôi tạo</span>
             {myLfgCards.length > 0 && (
-              <span className={`px-2 py-0.5 rounded-full text-xs font-black ${activeMainTab === 'my_cards' ? 'bg-white text-[#3B6817]' : 'bg-[#EAF7EE] text-[#15803D]'}`}>
+              <span className={`px-2 py-0.5 rounded-full text-xs font-black ${activeMainTab === 'my_cards' ? 'bg-white text-[#15803D]' : 'bg-[#EAF7EE] text-[#15803D]'}`}>
                 {myLfgCards.length}
               </span>
             )}
@@ -1320,14 +1320,14 @@ function CommunityFeed() {
             onClick={() => handleTabChange('joined')}
             className={`flex items-center gap-2.5 px-5 py-3 rounded-2xl font-bold text-sm transition-all whitespace-nowrap cursor-pointer ${
               activeMainTab === 'joined'
-                ? 'bg-[#3B6817] text-white shadow-md shadow-[#3B6817]/25'
+                ? 'bg-[#15803D] text-white shadow-md shadow-[#15803D]/25'
                 : 'bg-white text-gray-700 hover:bg-gray-100 border border-gray-200/80'
             }`}
           >
             <span className="material-symbols-outlined text-[20px]">how_to_reg</span>
-            <span>Kèo Tôi Đã Tham Gia</span>
+            <span>Kèo tôi tham gia</span>
             {joinedLfgCards.length > 0 && (
-              <span className={`px-2 py-0.5 rounded-full text-xs font-black ${activeMainTab === 'joined' ? 'bg-white text-[#3B6817]' : 'bg-[#EAF7EE] text-[#15803D]'}`}>
+              <span className={`px-2 py-0.5 rounded-full text-xs font-black ${activeMainTab === 'joined' ? 'bg-white text-[#15803D]' : 'bg-[#EAF7EE] text-[#15803D]'}`}>
                 {joinedLfgCards.length}
               </span>
             )}
@@ -1351,31 +1351,21 @@ function CommunityFeed() {
           )}
 
           {/* Tất Cả Thể Thao */}
-          <button
-            onClick={() => selectAllSports()}
-            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 ${
-              isAllActive
-                ? 'bg-[#3B6817] text-white shadow-sm'
-                : 'bg-transparent text-gray-700 hover:bg-gray-100'
-            }`}
-          >
-            <span className="text-[15px] leading-none">✨</span>
-            <span>Tất Cả Thể Thao</span>
+          <button type="button" onClick={() => selectAllSports()} className="snx-sport-pill" aria-pressed={isAllActive}>
+            Tất cả môn
           </button>
 
           {/* Các môn lấy từ GET /api/v1/master-data/sports */}
           {Object.values(SPORT_CATALOG).map((s) => (
             <button
               key={s.key}
+              type="button"
               onClick={() => handleSelectSportFilterWithLearning(s.key)}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 ${
-                !isAllActive && selectedSports.includes(s.key)
-                  ? 'bg-[#3B6817] text-white shadow-sm'
-                  : 'bg-transparent text-gray-700 hover:bg-gray-100'
-              }`}
+              className="snx-sport-pill"
+              style={sportStyle(s.key)}
+              aria-pressed={!isAllActive && selectedSports.includes(s.key)}
             >
-              <span className="text-[15px] leading-none">{s.emoji}</span>
-              <span>{s.name}</span>
+              {s.name}
             </button>
           ))}
 
@@ -1386,7 +1376,7 @@ function CommunityFeed() {
               onChange={(e) => handleLevelFilterWithLearning(e.target.value)}
               className="appearance-none bg-gray-50 hover:bg-gray-100 text-gray-700 text-xs font-semibold px-4 py-2 pr-8 rounded-xl border border-gray-200 cursor-pointer focus:outline-none whitespace-nowrap"
             >
-              <option value="all">Trình độ: Tất Cả Trình Độ</option>
+              <option value="all">Mọi trình độ</option>
               <option value="BEGINNER">Mới chơi</option>
               <option value="INTERMEDIATE">Trung bình</option>
               <option value="ADVANCED">Khá / Nâng cao</option>
@@ -1428,12 +1418,12 @@ function CommunityFeed() {
             {/* Flash Queue Banner */}
             <div className="bg-[#EAF7E8] border border-[#C6E7BE] rounded-2xl p-4 flex items-center justify-between gap-4 shadow-sm">
               <div className="flex items-center gap-3.5">
-                <div className="w-10 h-10 rounded-xl bg-[#3B6817] flex items-center justify-center text-white shrink-0 shadow-sm">
+                <div className="w-10 h-10 rounded-xl bg-[#15803D] flex items-center justify-center text-white shrink-0 shadow-sm">
                   <span className="material-symbols-outlined text-[22px]">sensors</span>
                 </div>
                 <div>
                   <h3 className="text-sm font-bold text-[#111827]">
-                    Kèo Tranh Slot Nóng (Flash Queue)
+                    Suất trống vừa nhả
                   </h3>
                   <p className="text-xs text-[#4A6B45] mt-0.5">
                     Slot giải phóng tức thì khi có thành viên xin rút hoặc trễ giờ check-in {GRACE_MIN}p.
@@ -1488,12 +1478,7 @@ function CommunityFeed() {
 
                     {/* Top-left Sport Tag */}
                     <div className="absolute top-3 left-3">
-                      <span className="inline-flex items-center gap-1.5 bg-[#134E4A]/90 backdrop-blur-md text-white text-[10.5px] font-bold px-2.5 py-1 rounded-lg shadow-sm uppercase tracking-wide">
-                        <span className="text-[13px] leading-none">
-                          {sportMetaOf(match.sport).emoji}
-                        </span>
-                        {match.sportBadge}
-                      </span>
+                      <span className="snx-sport-tag" style={sportStyle(match.sport)}>{match.sportBadge}</span>
                     </div>
 
                     {/* Bottom-left Equipment / Surface Tag */}
@@ -1570,7 +1555,7 @@ function CommunityFeed() {
                       {/* Title */}
                       <h2
                         onClick={() => handleOpenMatchDetail(match)}
-                        className="text-[16px] font-bold text-[#111827] leading-snug hover:text-[#3B6817] transition-colors cursor-pointer truncate"
+                        className="text-[16px] font-bold text-[#111827] leading-snug hover:text-[#15803D] transition-colors cursor-pointer truncate"
                         title={match.title}
                       >
                         {match.title}
@@ -1678,8 +1663,8 @@ function CommunityFeed() {
                           onClick={() => openClaimModal(match)}
                           className={`flex items-center gap-1.5 px-5 py-2.5 rounded-xl font-bold text-sm text-white transition-all shadow-md active:scale-95 whitespace-nowrap shrink-0 cursor-pointer ${
                             match.isFlashClaim
-                              ? 'bg-[#3B6817] hover:bg-[#315613] shadow-[0_4px_14px_rgba(59,104,23,0.35)]'
-                              : 'bg-[#3B6817] hover:bg-[#315613] shadow-[0_4px_14px_rgba(59,104,23,0.35)]'
+                              ? 'bg-[#15803D] hover:bg-[#166534] shadow-[0_4px_14px_rgba(59,104,23,0.35)]'
+                              : 'bg-[#15803D] hover:bg-[#166534] shadow-[0_4px_14px_rgba(59,104,23,0.35)]'
                           }`}
                         >
                           <span className="material-symbols-outlined text-[17px]">bolt</span>
@@ -1700,12 +1685,12 @@ function CommunityFeed() {
                 {/* Status Sub-filter Bar (OPEN / FILLED / CANCELLED) */}
                 <div className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-white border border-gray-200/80 shadow-xs flex-wrap">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold text-gray-500 uppercase tracking-wider mr-1">Lọc trạng thái:</span>
+                    <span className="text-xs font-bold text-gray-500 mr-1">Lọc trạng thái:</span>
                     {[
                       { key: 'all', label: 'Tất Cả' },
                       { key: 'OPEN', label: 'Đang Tuyển (OPEN)' },
-                      { key: 'FILLED', label: 'Đã Đủ Người (FILLED)' },
-                      { key: 'CANCELLED', label: 'Đã Hủy (CANCELLED)' },
+                      { key: 'FILLED', label: 'Đã đủ người' },
+                      { key: 'CANCELLED', label: 'Đã hủy' },
                     ].map((st) => (
                       <button
                         key={st.key}
@@ -1715,7 +1700,7 @@ function CommunityFeed() {
                         }}
                         className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                           myStatusFilter === st.key
-                            ? 'bg-[#3B6817] text-white shadow-xs'
+                            ? 'bg-[#15803D] text-white shadow-xs'
                             : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                         }`}
                       >
@@ -1729,13 +1714,13 @@ function CommunityFeed() {
                     className="flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-[#EAF7EE] text-[#15803D] hover:bg-[#DCFCE7] text-xs font-black border border-[#86EFAC] cursor-pointer"
                   >
                     <span className="material-symbols-outlined text-[16px]">add</span>
-                    <span>Tạo Kèo Mới</span>
+                    <span>Tạo kèo mới</span>
                   </button>
                 </div>
 
                 {/* Policy Notice Box for Host */}
                 <div className="bg-[#FAFBF9] rounded-2xl border border-gray-200 p-4 text-xs text-gray-600 flex items-start gap-2.5">
-                  <span className="material-symbols-outlined text-[#3B6817] text-[18px] shrink-0 mt-0.5">info</span>
+                  <span className="material-symbols-outlined text-[#15803D] text-[18px] shrink-0 mt-0.5">info</span>
                   <div>
                     <span className="font-bold text-[#111827]">Quy chế Chủ Kèo (2.6):</span> Hệ thống tự đặt ca sân và trừ 100% tiền sân từ ví chủ kèo. Khi chủ kèo hủy kèo: người tham gia được hoàn 100% Điểm và nhận mã giảm {HOST_VOUCHER_PCT}%; tiền sân của chủ kèo hoàn theo thời gian còn lại (từ 7 ngày 100%, từ 3 ngày 80%, từ {LOCK_H} giờ 50%, dưới {LOCK_H} giờ 0%) và chủ kèo bị trừ {HOST_CANCEL_FP} điểm FairPlay.
                   </div>
@@ -1743,7 +1728,7 @@ function CommunityFeed() {
 
                 {isLoadingMyCards ? (
                   <div className="bg-white rounded-2xl border border-gray-200 p-12 text-center flex flex-col items-center justify-center gap-3">
-                    <span className="material-symbols-outlined text-4xl text-[#3B6817] animate-spin">progress_activity</span>
+                    <span className="material-symbols-outlined text-4xl text-[#15803D] animate-spin">progress_activity</span>
                     <p className="text-sm font-bold text-gray-700">Đang tải danh sách kèo đã tạo...</p>
                   </div>
                 ) : myLfgCards.length === 0 ? (
@@ -1757,9 +1742,9 @@ function CommunityFeed() {
                     </p>
                     <button
                       onClick={() => navigate('/create-match')}
-                      className="mt-2 px-5 py-2.5 rounded-xl bg-[#3B6817] hover:bg-[#315613] text-white font-bold text-xs shadow-md cursor-pointer"
+                      className="mt-2 px-5 py-2.5 rounded-xl bg-[#15803D] hover:bg-[#166534] text-white font-bold text-xs shadow-md cursor-pointer"
                     >
-                      Đăng Kèo Ghép Ngay
+                      Đăng kèo ngay
                     </button>
                   </div>
                 ) : (
@@ -1773,8 +1758,8 @@ function CommunityFeed() {
                     const statusTextMap = {
                       PENDING: 'Đang Tuyển',
                       OPEN: 'Đang Tuyển',
-                      FILLED: 'Đã Đủ Người',
-                      CANCELLED: 'Đã Hủy',
+                      FILLED: 'Đã đủ người',
+                      CANCELLED: 'Đã hủy',
                     }
                     // Kèo còn thao tác được: chưa hủy và chưa tới giờ chơi
                     const cardActive = card.status !== 'CANCELLED' && !card.isStarted
@@ -1794,7 +1779,7 @@ function CommunityFeed() {
                                 {statusTextMap[card.status] || card.status}
                               </span>
                               <span className="px-2.5 py-0.5 rounded-md text-xs font-bold bg-[#EFF6FF] text-[#1E40AF]">
-                                {card.sportName || card.sport?.toUpperCase() || 'THỂ THAO'}
+                                {card.sportName || card.sport || 'Thể thao'}
                               </span>
                               {cardTeamInfo.isTeamMatch && (
                                 <span className="px-2.5 py-0.5 rounded-md text-xs font-extrabold bg-purple-50 text-purple-800 border border-purple-200">
@@ -1802,12 +1787,12 @@ function CommunityFeed() {
                                 </span>
                               )}
                               <span className="px-2.5 py-0.5 rounded-md text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200">
-                                {card.requireApproval ? '🛡️ Cần Duyệt Người' : '⚡ Tự Động Vào'}
+                                {card.requireApproval ? 'Cần duyệt' : 'Vào ngay'}
                               </span>
                             </div>
                             <h3 className="font-black text-base text-[#111827] mt-1">{card.description || card.title || `Kèo ${card.sportName || 'ghép trận'}`}</h3>
                             <p className="text-xs text-gray-500 flex items-center gap-1">
-                              <span className="material-symbols-outlined text-[15px] text-[#3B6817]">location_on</span>
+                              <span className="material-symbols-outlined text-[15px] text-[#15803D]">location_on</span>
                               <span>{card.courtName} • {card.facilityAddress}</span>
                             </p>
                           </div>
@@ -1823,7 +1808,7 @@ function CommunityFeed() {
                         {/* Mid Row: Participants List (2.6 Bước 3 & Bước 4) */}
                         <div className="bg-[#FAFBF9] rounded-xl p-4 border border-gray-100">
                           <div className="flex items-center justify-between mb-3">
-                            <span className="text-xs font-black text-gray-800 uppercase tracking-wide">
+                            <span className="text-xs font-black text-gray-800">
                               Thành Viên: {acceptedCount} đã vào / cần {card.totalSlots ?? '—'}{card.pendingCount ? ` • ${card.pendingCount} chờ duyệt` : ''}
                             </span>
                             <span className="text-[11px] text-gray-500 font-medium">
@@ -1876,7 +1861,7 @@ function CommunityFeed() {
                                           <button
                                             disabled={isLoadingThis}
                                             onClick={() => handleApproveParticipant(card.id, p.userId, p.name)}
-                                            className="px-3 py-1.5 rounded-lg bg-[#3B6817] hover:bg-[#315613] text-white text-xs font-bold flex items-center gap-1 shadow-xs cursor-pointer disabled:opacity-50"
+                                            className="px-3 py-1.5 rounded-lg bg-[#15803D] hover:bg-[#166534] text-white text-xs font-bold flex items-center gap-1 shadow-xs cursor-pointer disabled:opacity-50"
                                           >
                                             <span className="material-symbols-outlined text-[15px]">check</span>
                                             <span>Duyệt</span>
@@ -1969,7 +1954,7 @@ function CommunityFeed() {
                               className="px-4 py-2 rounded-xl bg-[#E0F2FE] hover:bg-[#BAE6FD] text-[#0369A1] font-bold text-xs flex items-center gap-1.5 cursor-pointer"
                             >
                               <span className="material-symbols-outlined text-[17px]">qr_code_2</span>
-                              <span>Vé QR Check-in</span>
+                              <span>Vé QR check-in</span>
                             </button>
                             )}
 
@@ -2033,7 +2018,7 @@ function CommunityFeed() {
 
                 {isLoadingJoined ? (
                   <div className="bg-white rounded-2xl border border-gray-200 p-12 text-center flex flex-col items-center justify-center gap-3">
-                    <span className="material-symbols-outlined text-4xl text-[#3B6817] animate-spin">progress_activity</span>
+                    <span className="material-symbols-outlined text-4xl text-[#15803D] animate-spin">progress_activity</span>
                     <p className="text-sm font-bold text-gray-700">Đang tải danh sách kèo đã tham gia...</p>
                   </div>
                 ) : visibleJoinedCards.length === 0 ? (
@@ -2047,9 +2032,9 @@ function CommunityFeed() {
                     </p>
                     <button
                       onClick={() => handleTabChange('all')}
-                      className="mt-2 px-5 py-2.5 rounded-xl bg-[#3B6817] hover:bg-[#315613] text-white font-bold text-xs shadow-md cursor-pointer"
+                      className="mt-2 px-5 py-2.5 rounded-xl bg-[#15803D] hover:bg-[#166534] text-white font-bold text-xs shadow-md cursor-pointer"
                     >
-                      Khám Phá Sàn Ghép Trận
+                      Xem kèo đang mở
                     </button>
                   </div>
                 ) : (
@@ -2061,10 +2046,10 @@ function CommunityFeed() {
                     const cardCancelled = String(card.status || '').toUpperCase() === 'CANCELLED'
                     const inactive = isJoinedInactive(card)
                     const badgeText = cardCancelled
-                      ? 'Kèo Đã Hủy'
+                      ? 'Kèo đã hủy'
                       : isInvited
                       ? 'Được Mời Vào Kèo'
-                      : PARTICIPANT_STATUS_TEXT[myStatus] || 'Đã Vào Đội Hình'
+                      : PARTICIPANT_STATUS_TEXT[myStatus] || 'Đã vào đội'
 
                     return (
                       <div
@@ -2088,12 +2073,12 @@ function CommunityFeed() {
                                 {badgeText}
                               </span>
                               <span className="px-2.5 py-0.5 rounded-md text-xs font-bold bg-[#EFF6FF] text-[#1E40AF]">
-                                {card.sportName || card.sport?.toUpperCase() || 'THỂ THAO'}
+                                {card.sportName || card.sport || 'Thể thao'}
                               </span>
                             </div>
                             <h3 className="font-black text-base text-[#111827] mt-1">{card.description || card.title || `Kèo ${card.sportName || 'ghép trận'}`}</h3>
                             <p className="text-xs text-gray-500 flex items-center gap-1">
-                              <span className="material-symbols-outlined text-[15px] text-[#3B6817]">location_on</span>
+                              <span className="material-symbols-outlined text-[15px] text-[#15803D]">location_on</span>
                               <span>{card.courtName} • {card.facilityAddress}</span>
                             </p>
                             {(card.myJoinedAt || card.createdAt) && (
@@ -2158,10 +2143,10 @@ function CommunityFeed() {
                             <div className="flex items-center gap-2">
                               <button
                                 onClick={() => handleAcceptLfgInvite(card.id)}
-                                className="px-4 py-2 rounded-xl bg-[#3B6817] hover:bg-[#315613] text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer shadow-sm"
+                                className="px-4 py-2 rounded-xl bg-[#15803D] hover:bg-[#166534] text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer shadow-sm"
                               >
                                 <span className="material-symbols-outlined text-[16px]">check_circle</span>
-                                <span>Chấp Nhận Lời Mời</span>
+                                <span>Chấp nhận lời mời</span>
                               </button>
                               <button
                                 onClick={() => handleDeclineLfgInvite(card.id)}
@@ -2188,10 +2173,10 @@ function CommunityFeed() {
                               {!isPending && (
                                 <button
                                   onClick={() => handleOpenQrTicket(card.id, card)}
-                                  className="px-5 py-2.5 rounded-xl bg-[#3B6817] hover:bg-[#315613] text-white font-bold text-xs shadow-md flex items-center gap-1.5 cursor-pointer"
+                                  className="px-5 py-2.5 rounded-xl bg-[#15803D] hover:bg-[#166534] text-white font-bold text-xs shadow-md flex items-center gap-1.5 cursor-pointer"
                                 >
                                   <span className="material-symbols-outlined text-[18px]">qr_code_2</span>
-                                  <span>Mở Vé QR Check-in</span>
+                                  <span>Mở vé QR check-in</span>
                                 </button>
                               )}
 
@@ -2227,8 +2212,8 @@ function CommunityFeed() {
               <div className="flex flex-wrap items-center justify-between mb-4 relative z-10 gap-2">
                 <div className="flex items-center gap-1.5 min-w-0">
                   <span className="material-symbols-outlined text-[#15803D] text-[18px]">badge</span>
-                  <span className="text-[11px] font-black uppercase tracking-wider text-[#1F2937]">
-                    Hồ Sơ Ghép Trận Cá Nhân
+                  <span className="text-[11px] font-black text-[#1F2937]">
+                    Hồ sơ ghép trận
                   </span>
                 </div>
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gradient-to-r from-[#DCFCE7] to-[#BBF7D0] text-[#15803D] border border-[#86EFAC] text-[11px] font-black shadow-xs tracking-wide whitespace-nowrap shrink-0">
@@ -2244,7 +2229,7 @@ function CommunityFeed() {
               {/* Avatar + Name + Level + Status */}
               <div className="flex items-start gap-3.5 mb-4 relative z-10">
                 <div className="relative shrink-0">
-                  <div className="w-[58px] h-[58px] rounded-2xl bg-gradient-to-br from-[#1B4D2E] via-[#2D5F3F] to-[#15803D] flex items-center justify-center text-white font-black text-xl shadow-md shadow-[#2D5F3F]/35 ring-4 ring-[#86EFAC]/50 group-hover:scale-105 transition-transform">
+                  <div className="w-[58px] h-[58px] rounded-2xl bg-gradient-to-br from-[#1B4D2E] via-[#166534] to-[#15803D] flex items-center justify-center text-white font-black text-xl shadow-md shadow-[#166534]/35 ring-4 ring-[#86EFAC]/50 group-hover:scale-105 transition-transform">
                     {initialsOf(currentUser.name)}
                   </div>
                   <span className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-[#10B981] border-2 border-white flex items-center justify-center text-white shadow-xs">
@@ -2385,7 +2370,7 @@ function CommunityFeed() {
                   <span className="material-symbols-outlined text-[18px]">verified_user</span>
                 </div>
                 <h3 className="font-bold text-[15px] text-[#111827]">
-                  Cam Kết Chống Bùng Cọc &amp; Quy Chế LFG
+                  Quy chế ghép trận
                 </h3>
               </div>
 
@@ -2439,12 +2424,7 @@ function CommunityFeed() {
               </button>
 
               <div className="absolute top-3.5 left-4 flex items-center gap-2 flex-wrap">
-                <span className="inline-flex items-center gap-1.5 bg-[#134E4A]/95 backdrop-blur-md text-white text-xs font-extrabold px-3 py-1 rounded-lg shadow-sm uppercase tracking-wide">
-                  <span>
-                    {sportMetaOf(detailModal.sport).emoji}
-                  </span>
-                  <span>{detailModal.sportBadge}</span>
-                </span>
+                <span className="snx-sport-tag" style={sportStyle(detailModal.sport)}>{detailModal.sportBadge}</span>
                 <span className="px-2.5 py-1 rounded-lg bg-white/90 text-[#1E40AF] text-xs font-bold shadow-xs">
                   {detailModal.levelTag}
                 </span>
@@ -2500,7 +2480,7 @@ function CommunityFeed() {
                       <span className="material-symbols-outlined text-[19px]">schedule</span>
                     </div>
                     <div className="min-w-0">
-                      <span className="text-[10.5px] text-gray-400 font-bold uppercase block">Thời gian thi đấu</span>
+                      <span className="text-[10.5px] text-gray-400 font-bold block">Thời gian thi đấu</span>
                       <span className="font-extrabold text-gray-900 text-[13px] sm:text-sm block mt-0.5">
                         {detailModal.fullTimeDisplay || detailModal.time}
                       </span>
@@ -2518,7 +2498,7 @@ function CommunityFeed() {
                       <span className="material-symbols-outlined text-[19px]">location_on</span>
                     </div>
                     <div className="min-w-0 flex-1">
-                      <span className="text-[10.5px] text-gray-400 font-bold uppercase block">Sân &amp; Địa điểm</span>
+                      <span className="text-[10.5px] text-gray-400 font-bold block">Sân &amp; Địa điểm</span>
                       <span className="font-extrabold text-gray-900 text-[13px] sm:text-sm block mt-0.5 leading-snug">
                         {detailModal.courtName
                           ? `${detailModal.courtName}${detailModal.facilityName ? ` • ${detailModal.facilityName}` : ''}`
@@ -2544,7 +2524,7 @@ function CommunityFeed() {
                       <span className="material-symbols-outlined text-[19px]">sports_tennis</span>
                     </div>
                     <div className="min-w-0">
-                      <span className="text-[10.5px] text-gray-400 font-bold uppercase block">Môn &amp; Trình độ yêu cầu</span>
+                      <span className="text-[10.5px] text-gray-400 font-bold block">Môn &amp; Trình độ yêu cầu</span>
                       <span className="font-extrabold text-gray-900 text-[13px] block mt-0.5 whitespace-nowrap">
                         {[detailModal.sportName, detailModal.levelTag].filter(Boolean).join(' • ') || '—'}
                       </span>
@@ -2560,7 +2540,7 @@ function CommunityFeed() {
                       <span className="material-symbols-outlined text-[19px]">groups</span>
                     </div>
                     <div className="min-w-0">
-                      <span className="text-[10.5px] text-gray-400 font-bold uppercase block">Tình trạng chỗ trống</span>
+                      <span className="text-[10.5px] text-gray-400 font-bold block">Tình trạng chỗ trống</span>
                       <span className="font-extrabold text-gray-900 text-[13px] block mt-0.5 whitespace-nowrap">
                         Đã ghép {detailModal.currentSlots}/{detailModal.totalSlots} vị trí • {detailModal.slotTag}
                       </span>
@@ -2579,8 +2559,8 @@ function CommunityFeed() {
 
               {/* Mô tả / Ghi chú từ chủ kèo */}
               <div className="bg-white rounded-2xl p-4 border border-gray-200/80">
-                <div className="flex items-center gap-1.5 font-extrabold text-gray-900 text-xs uppercase tracking-wider mb-1.5">
-                  <span className="material-symbols-outlined text-[16px] text-[#3B6817]">description</span>
+                <div className="flex items-center gap-1.5 font-extrabold text-gray-900 text-xs mb-1.5">
+                  <span className="material-symbols-outlined text-[16px] text-[#15803D]">description</span>
                   <span>Mô tả &amp; Ghi chú của Chủ Kèo</span>
                 </div>
                 <p className="text-gray-700 leading-relaxed whitespace-pre-wrap">
@@ -2619,8 +2599,8 @@ function CommunityFeed() {
                 return (
                   <div className="bg-white rounded-2xl p-4 border border-gray-200/80">
                     <div className="flex items-center justify-between mb-3 gap-2 flex-wrap">
-                      <div className="flex items-center gap-1.5 font-extrabold text-gray-900 text-xs uppercase tracking-wider">
-                        <span className="material-symbols-outlined text-[16px] text-[#3B6817]">badge</span>
+                      <div className="flex items-center gap-1.5 font-extrabold text-gray-900 text-xs">
+                        <span className="material-symbols-outlined text-[16px] text-[#15803D]">badge</span>
                         <span>Danh sách Đội hình ({filledCount}/{rosterList.length} người)</span>
                       </div>
                       <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
@@ -2682,7 +2662,7 @@ function CommunityFeed() {
               {/* Chi phí cọc giữ chỗ */}
               <div className="bg-gradient-to-r from-[#EAF7EE] to-[#F0FDF4] rounded-2xl p-4 border border-[#86EFAC] flex items-center justify-between gap-4 flex-wrap">
                 <div>
-                  <span className="text-[11px] text-[#15803D] font-bold uppercase block">
+                  <span className="text-[11px] text-[#15803D] font-bold block">
                     Chi phí cọc giữ chỗ
                   </span>
                   <div className="flex items-baseline gap-1.5 mt-0.5">
@@ -2709,7 +2689,7 @@ function CommunityFeed() {
                   setDetailModal(null)
                   openClaimModal(targetMatch)
                 }}
-                className="px-6 py-2.5 rounded-xl bg-[#3B6817] hover:bg-[#315613] text-white font-extrabold text-xs shadow-md shadow-[#3B6817]/30 flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer"
+                className="px-6 py-2.5 rounded-xl bg-[#15803D] hover:bg-[#166534] text-white font-extrabold text-xs shadow-md shadow-[#15803D]/30 flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer"
               >
                 <span className="material-symbols-outlined text-[17px]">bolt</span>
                 <span>Chốt Slot Ngay</span>
@@ -2774,21 +2754,21 @@ function CommunityFeed() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs text-gray-600 pt-2 border-t border-gray-200/60">
                 <div className="flex items-start gap-2">
-                  <span className="material-symbols-outlined text-[17px] text-[#2D5F3F] shrink-0 mt-0.5">
+                  <span className="material-symbols-outlined text-[17px] text-[#166534] shrink-0 mt-0.5">
                     location_on
                   </span>
                   <div>
-                    <span className="text-[10px] text-gray-400 block font-semibold uppercase">Địa điểm sân</span>
+                    <span className="text-[10px] text-gray-400 block font-semibold">Địa điểm sân</span>
                     <span className="text-gray-800 font-medium leading-tight">{bookingModal.location}</span>
                   </div>
                 </div>
 
                 <div className="flex items-start gap-2">
-                  <span className="material-symbols-outlined text-[17px] text-[#2D5F3F] shrink-0 mt-0.5">
+                  <span className="material-symbols-outlined text-[17px] text-[#166534] shrink-0 mt-0.5">
                     schedule
                   </span>
                   <div>
-                    <span className="text-[10px] text-gray-400 block font-semibold uppercase">Thời gian thi đấu</span>
+                    <span className="text-[10px] text-gray-400 block font-semibold">Thời gian thi đấu</span>
                     <span className="text-gray-800 font-semibold">{bookingModal.time}</span>
                   </div>
                 </div>
@@ -2799,7 +2779,7 @@ function CommunityFeed() {
                       group
                     </span>
                     <div>
-                      <span className="text-[10px] text-gray-400 block font-semibold uppercase">Thông tin nhóm / Host</span>
+                      <span className="text-[10px] text-gray-400 block font-semibold">Thông tin nhóm / Host</span>
                       <span className="text-gray-700">{bookingModal.groupDesc}</span>
                     </div>
                   </div>
@@ -2830,7 +2810,7 @@ function CommunityFeed() {
                       ))}
                     </div>
                   </div>
-                  <span className="text-[11px] text-[#2D5F3F] font-bold flex items-center gap-1">
+                  <span className="text-[11px] text-[#166534] font-bold flex items-center gap-1">
                     <span className="w-1.5 h-1.5 rounded-full bg-[#16A34A] animate-ping"></span>
                     Slot còn lại mở khoá cho bạn
                   </span>
@@ -2871,7 +2851,7 @@ function CommunityFeed() {
               return (
                 <div className="p-3.5 rounded-2xl bg-[#F0FDF4] border border-[#BBF7D0] flex flex-col gap-2.5">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <span className="text-[11px] font-black uppercase text-[#14532D] tracking-wider flex items-center gap-1.5">
+                    <span className="text-[11px] font-black text-[#14532D] tracking-wider flex items-center gap-1.5">
                       <span className="material-symbols-outlined text-[16px] text-[#15803D]">groups</span>
                       Hình thức nhận kèo (Team vs Team)
                     </span>
@@ -2953,7 +2933,7 @@ function CommunityFeed() {
             {/* Chọn phe A / B: chỉ kèo đối kháng cá nhân; kèo đội thì đội nhận kèo là phe đối diện, kèo giao lưu không chia phe */}
             {bookingModal.sideSize > 0 && !bookingModal.isTeamMatch && (
             <div className="flex flex-col gap-1.5">
-              <label className="text-[11px] font-black uppercase text-gray-500 tracking-wider">
+              <label className="text-[11px] font-black text-gray-500 tracking-wider">
                 Chọn phe ({bookingModal.sideSize} vs {bookingModal.sideSize}):
               </label>
               <div className="grid grid-cols-3 gap-2">
@@ -2991,12 +2971,12 @@ function CommunityFeed() {
               <div className="leading-relaxed">
                 {bookingModal.requireApproval ? (
                   <>
-                    <strong className="block mb-0.5">Kèo Cần Chủ Kèo Duyệt (requireApproval = true):</strong>
+                    <strong className="block mb-0.5">Kèo cần chủ kèo duyệt:</strong>
                     Chỉ gửi yêu cầu tham gia tới Chủ Kèo. Tiền cọc sẽ được bảo chứng giữ an toàn từ ví khi chủ kèo chính thức duyệt.
                   </>
                 ) : (
                   <>
-                    <strong className="block mb-0.5">Kèo Vào Tự Động:</strong>
+                    <strong className="block mb-0.5">Kèo vào ngay:</strong>
                     Trừ tiền cọc ngay lập tức từ ví Smart Escrow và bạn chính thức vào đội hình ngay bây giờ.
                   </>
                 )}
@@ -3035,7 +3015,7 @@ function CommunityFeed() {
                 type="button"
                 disabled={isClaiming || (bookingModal?.isTeamMatch && eligibleTeamsForMatch(bookingModal).length === 0)}
                 onClick={handleConfirmClaim}
-                className="flex-1 py-2.5 rounded-xl bg-[#2D5F3F] hover:bg-[#234A31] text-white text-xs font-bold shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                className="flex-1 py-2.5 rounded-xl bg-[#166534] hover:bg-[#234A31] text-white text-xs font-bold shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
                 {isClaiming ? (
                   <>
@@ -3045,7 +3025,7 @@ function CommunityFeed() {
                 ) : (
                   <>
                     <span className="material-symbols-outlined text-[17px]">check_circle</span>
-                    <span>{bookingModal.requireApproval ? 'Gửi Yêu Cầu Vào Kèo' : 'Xác Nhận Nhận Suất'}</span>
+                    <span>{bookingModal.requireApproval ? 'Gửi yêu cầu vào kèo' : 'Xác nhận nhận suất'}</span>
                   </>
                 )}
               </button>
@@ -3065,7 +3045,7 @@ function CommunityFeed() {
                 <div className="w-8 h-8 rounded-xl bg-[#EAF7EE] text-[#15803D] flex items-center justify-center">
                   <span className="material-symbols-outlined text-[20px]">qr_code_scanner</span>
                 </div>
-                <h3 className="font-black text-base text-[#111827]">Vé QR Check-in LFG</h3>
+                <h3 className="font-black text-base text-[#111827]">Vé QR check-in</h3>
               </div>
               <button
                 onClick={() => setQrTicketModal(null)}
@@ -3079,7 +3059,7 @@ function CommunityFeed() {
             <div className="p-4 rounded-2xl bg-gray-50 border border-gray-200 flex flex-col items-center justify-center w-full">
               {qrTicketModal.isLoading ? (
                 <div className="w-52 h-52 flex flex-col items-center justify-center gap-2">
-                  <span className="material-symbols-outlined text-3xl text-[#3B6817] animate-spin">progress_activity</span>
+                  <span className="material-symbols-outlined text-3xl text-[#15803D] animate-spin">progress_activity</span>
                   <span className="text-xs text-gray-500 font-bold">Đang tải mã vé QR...</span>
                 </div>
               ) : (
@@ -3111,11 +3091,11 @@ function CommunityFeed() {
             <div className="w-full bg-[#FAFBF9] rounded-xl p-3 border border-gray-100 text-xs text-left flex flex-col gap-1.5">
               <p className="font-black text-[#111827]">{qrTicketModal.title}</p>
               <p className="text-gray-600 flex items-center gap-1">
-                <span className="material-symbols-outlined text-[15px] text-[#3B6817]">stadium</span>
+                <span className="material-symbols-outlined text-[15px] text-[#15803D]">stadium</span>
                 <span>{qrTicketModal.courtName}</span>
               </p>
               <p className="text-gray-600 flex items-center gap-1">
-                <span className="material-symbols-outlined text-[15px] text-[#3B6817]">schedule</span>
+                <span className="material-symbols-outlined text-[15px] text-[#15803D]">schedule</span>
                 <span>Khung giờ: {qrTicketModal.time}</span>
               </p>
             </div>
@@ -3130,9 +3110,9 @@ function CommunityFeed() {
 
             <button
               onClick={() => setQrTicketModal(null)}
-              className="w-full py-2.5 rounded-xl bg-[#3B6817] hover:bg-[#315613] text-white text-xs font-bold cursor-pointer"
+              className="w-full py-2.5 rounded-xl bg-[#15803D] hover:bg-[#166534] text-white text-xs font-bold cursor-pointer"
             >
-              Đóng Vé QR
+              Đóng
             </button>
           </div>
         </div>
@@ -3152,7 +3132,7 @@ function CommunityFeed() {
                 <div className="flex items-center gap-2 text-rose-700">
                   <span className="material-symbols-outlined text-2xl">{isLocked ? 'gpp_bad' : 'warning'}</span>
                   <h3 className={`font-black text-base ${isLocked ? 'text-rose-800' : 'text-[#111827]'}`}>
-                    {isLocked ? `Cảnh Báo Hủy Kèo Sát Giờ (< ${LOCK_H}h)` : 'Xác Nhận Hủy Kèo Ghép'}
+                    {isLocked ? `Hủy kèo sát giờ (dưới ${LOCK_H} giờ)` : 'Hủy kèo ghép?'}
                   </h3>
                 </div>
                 <button
@@ -3221,7 +3201,7 @@ function CommunityFeed() {
                   onClick={handleConfirmCancelMatch}
                   className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-md cursor-pointer disabled:opacity-50"
                 >
-                  {actionLoadingId === cancelMatchModal.id ? 'Đang hủy...' : (isLocked ? 'Chấp Nhận Mất Tiền Sân & Hủy' : 'Xác Nhận Hủy Kèo')}
+                  {actionLoadingId === cancelMatchModal.id ? 'Đang hủy...' : (isLocked ? 'Chấp nhận mất tiền sân và hủy' : 'Hủy kèo')}
                 </button>
               </div>
             </div>
@@ -3236,7 +3216,7 @@ function CommunityFeed() {
             <div className="flex items-center justify-between pb-3 border-b border-gray-100">
               <div className="flex items-center gap-2 text-amber-700">
                 <span className="material-symbols-outlined text-2xl">logout</span>
-                <h3 className="font-black text-base text-[#111827]">Xác Nhận Rời Kèo</h3>
+                <h3 className="font-black text-base text-[#111827]">Rời kèo này?</h3>
               </div>
               <button
                 onClick={() => setLeaveMatchModal(null)}
@@ -3286,7 +3266,7 @@ function CommunityFeed() {
                 onClick={handleConfirmLeaveMatch}
                 className="flex-1 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-md cursor-pointer disabled:opacity-50"
               >
-                {actionLoadingId === leaveMatchModal.id ? 'Đang xử lý...' : 'Xác Nhận Rời'}
+                {actionLoadingId === leaveMatchModal.id ? 'Đang xử lý...' : 'Rời kèo'}
               </button>
             </div>
           </div>
@@ -3301,7 +3281,7 @@ function CommunityFeed() {
               <div className="flex items-center gap-2">
                 <span className="material-symbols-outlined text-2xl text-[#15803D]">gavel</span>
                 <h3 className="font-extrabold text-lg text-[#111827]">
-                  Quy Chế Trọng Tài Số &amp; Phân Giải
+                  Quy chế trọng tài và phân xử
                 </h3>
               </div>
               <button
@@ -3315,7 +3295,7 @@ function CommunityFeed() {
             <div className="text-xs text-gray-700 flex flex-col gap-3 leading-relaxed max-h-[60vh] overflow-y-auto pr-1">
               <div className="p-3 rounded-xl bg-[#EAF7EE] border border-[#C6E7BE]">
                 <strong className="text-[#15803D] block mb-1">
-                  1. Hợp đồng thông minh Ký Quỹ Escrow
+                  1. Ký quỹ Escrow
                 </strong>
                 Mọi khoản đặt cọc được giữ an toàn bởi hệ thống SportNexus. Tiền chỉ được giải phóng
                 cho chủ sân hoặc host sau khi hoàn tất xác thực QR Check-in tại sân.
@@ -3339,7 +3319,7 @@ function CommunityFeed() {
 
             <button
               onClick={() => setRulesModalOpen(false)}
-              className="w-full py-2.5 rounded-xl bg-[#3B6817] text-white font-bold text-xs mt-2"
+              className="w-full py-2.5 rounded-xl bg-[#15803D] text-white font-bold text-xs mt-2"
             >
               Tôi Đã Hiểu &amp; Đồng Ý
             </button>
@@ -3352,20 +3332,20 @@ function CommunityFeed() {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/60 backdrop-blur-md animate-fadeIn">
           <div className="bg-white rounded-3xl max-w-3xl w-full max-h-[92vh] flex flex-col shadow-[0_25px_60px_-15px_rgba(0,0,0,0.35)] border border-gray-100 overflow-hidden">
             {/* Top Glowing Color Accent Bar */}
-            <div className="h-1.5 w-full bg-gradient-to-r from-[#22C55E] via-[#3B6817] to-[#15803D]" />
+            <div className="h-1.5 w-full bg-gradient-to-r from-[#22C55E] via-[#15803D] to-[#15803D]" />
 
             {/* Modal Header */}
             <div className="px-6 py-5 border-b border-gray-100 flex items-center justify-between gap-4 bg-gradient-to-b from-[#F9FAF8] to-white">
               <div className="flex items-center gap-3.5">
-                <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#3B6817] to-[#15803D] flex items-center justify-center text-white shadow-md shadow-[#3B6817]/25 shrink-0">
+                <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#15803D] to-[#15803D] flex items-center justify-center text-white shadow-md shadow-[#15803D]/25 shrink-0">
                   <span className="material-symbols-outlined text-[24px]">tune</span>
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
                     <h3 className="font-black text-lg text-[#111827] tracking-tight">
-                      Bộ Lọc Ghép Trận Nâng Cao
+                      Bộ lọc ghép trận
                     </h3>
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#DCFCE7] text-[#15803D] text-[10px] font-extrabold uppercase tracking-wide">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#DCFCE7] text-[#15803D] text-[10px] font-extrabold">
                       <span className="w-1.5 h-1.5 rounded-full bg-[#16A34A] animate-pulse"></span>
                       Realtime Filters
                     </span>
@@ -3390,8 +3370,8 @@ function CommunityFeed() {
               <div className="bg-[#F8FAF8] rounded-2xl p-4 sm:p-5 border border-[#DCEBDC]">
                 <div className="flex items-center justify-between mb-3">
                   <div className="flex items-center gap-2">
-                    <span className="material-symbols-outlined text-[#3B6817] text-[18px]">schedule</span>
-                    <label className="font-extrabold text-sm text-[#111827] uppercase tracking-wide">
+                    <span className="material-symbols-outlined text-[#15803D] text-[18px]">schedule</span>
+                    <label className="font-extrabold text-sm text-[#111827]">
                       Khung Giờ Thi Đấu
                     </label>
                   </div>
@@ -3407,14 +3387,14 @@ function CommunityFeed() {
                     onClick={() => toggleTimeSlot('morning')}
                     className={`relative p-3.5 rounded-2xl border-2 cursor-pointer transition-all flex flex-col justify-between ${
                       selectedTimeSlots.includes('morning')
-                        ? 'border-[#3B6817] bg-[#EAF7EE] shadow-sm'
+                        ? 'border-[#15803D] bg-[#EAF7EE] shadow-sm'
                         : 'border-gray-200 bg-white hover:border-gray-300'
                     }`}
                   >
                     <div className="flex items-center justify-between mb-1.5">
                       <span className="text-lg">🌅</span>
                       {selectedTimeSlots.includes('morning') ? (
-                        <span className="w-5 h-5 rounded-full bg-[#3B6817] text-white flex items-center justify-center text-xs">
+                        <span className="w-5 h-5 rounded-full bg-[#15803D] text-white flex items-center justify-center text-xs">
                           <span className="material-symbols-outlined text-[13px] font-bold">check</span>
                         </span>
                       ) : (
@@ -3423,7 +3403,7 @@ function CommunityFeed() {
                     </div>
                     <div>
                       <h4 className="font-bold text-[13px] text-[#111827]">Sáng</h4>
-                      <p className="font-extrabold text-[12px] text-[#3B6817] mt-0.5">06:00 - 12:00</p>
+                      <p className="font-extrabold text-[12px] text-[#15803D] mt-0.5">06:00 - 12:00</p>
                       <p className="text-[10.5px] text-gray-500 mt-1 leading-snug">
                         Khởi động ngày mới, không khí mát mẻ &amp; tràn đầy năng lượng
                       </p>
@@ -3435,14 +3415,14 @@ function CommunityFeed() {
                     onClick={() => toggleTimeSlot('afternoon')}
                     className={`relative p-3.5 rounded-2xl border-2 cursor-pointer transition-all flex flex-col justify-between ${
                       selectedTimeSlots.includes('afternoon')
-                        ? 'border-[#3B6817] bg-[#EAF7EE] shadow-sm'
+                        ? 'border-[#15803D] bg-[#EAF7EE] shadow-sm'
                         : 'border-gray-200 bg-white hover:border-gray-300'
                     }`}
                   >
                     <div className="flex items-center justify-between mb-1.5">
                       <span className="text-lg">☀️</span>
                       {selectedTimeSlots.includes('afternoon') ? (
-                        <span className="w-5 h-5 rounded-full bg-[#3B6817] text-white flex items-center justify-center text-xs">
+                        <span className="w-5 h-5 rounded-full bg-[#15803D] text-white flex items-center justify-center text-xs">
                           <span className="material-symbols-outlined text-[13px] font-bold">check</span>
                         </span>
                       ) : (
@@ -3451,7 +3431,7 @@ function CommunityFeed() {
                     </div>
                     <div>
                       <h4 className="font-bold text-[13px] text-[#111827]">Chiều</h4>
-                      <p className="font-extrabold text-[12px] text-[#3B6817] mt-0.5">12:00 - 17:00</p>
+                      <p className="font-extrabold text-[12px] text-[#15803D] mt-0.5">12:00 - 17:00</p>
                       <p className="text-[10.5px] text-gray-500 mt-1 leading-snug">
                         Giao lưu xả stress giữa giờ, rèn kỹ thuật &amp; sân vắng thoáng
                       </p>
@@ -3463,14 +3443,14 @@ function CommunityFeed() {
                     onClick={() => toggleTimeSlot('evening')}
                     className={`relative p-3.5 rounded-2xl border-2 cursor-pointer transition-all flex flex-col justify-between ${
                       selectedTimeSlots.includes('evening')
-                        ? 'border-[#3B6817] bg-[#EAF7EE] shadow-sm'
+                        ? 'border-[#15803D] bg-[#EAF7EE] shadow-sm'
                         : 'border-gray-200 bg-white hover:border-gray-300'
                     }`}
                   >
                     <div className="flex items-center justify-between mb-1.5">
                       <span className="text-lg">🌙</span>
                       {selectedTimeSlots.includes('evening') ? (
-                        <span className="w-5 h-5 rounded-full bg-[#3B6817] text-white flex items-center justify-center text-xs">
+                        <span className="w-5 h-5 rounded-full bg-[#15803D] text-white flex items-center justify-center text-xs">
                           <span className="material-symbols-outlined text-[13px] font-bold">check</span>
                         </span>
                       ) : (
@@ -3479,7 +3459,7 @@ function CommunityFeed() {
                     </div>
                     <div>
                       <h4 className="font-bold text-[13px] text-[#111827]">Tối</h4>
-                      <p className="font-extrabold text-[12px] text-[#3B6817] mt-0.5">17:00 - 22:00</p>
+                      <p className="font-extrabold text-[12px] text-[#15803D] mt-0.5">17:00 - 22:00</p>
                       <p className="text-[10.5px] text-gray-500 mt-1 leading-snug">
                         Giờ vàng thi đấu sôi động nhất, tập trung nhiều cao thủ
                       </p>
@@ -3498,21 +3478,18 @@ function CommunityFeed() {
                   </div>
                   <div className="grid grid-cols-3 gap-2">
                     {[
-                      { key: 'all', label: 'Tất cả môn', emoji: '✨' },
-                      ...Object.values(SPORT_CATALOG).map((c) => ({ key: c.key, label: c.name, emoji: c.emoji })),
+                      { key: 'all', label: 'Tất cả môn' },
+                      ...Object.values(SPORT_CATALOG).map((c) => ({ key: c.key, label: c.name })),
                     ].map((s) => (
                       <button
                         key={s.key}
                         type="button"
                         onClick={() => (s.key === 'all' ? selectAllSports() : selectOnlySport(s.key))}
-                        className={`py-2.5 px-2 rounded-xl border font-bold text-center flex flex-col items-center gap-1 transition-all ${
-                          (s.key === 'all' ? isAllActive : !isAllActive && selectedSports.includes(s.key))
-                            ? 'border-[#3B6817] bg-[#EAF7EE] text-[#15803D] shadow-xs'
-                            : 'border-gray-200 text-gray-600 hover:border-gray-300 bg-white'
-                        }`}
+                        className="snx-sport-pill"
+                        style={s.key === 'all' ? undefined : sportStyle(s.key)}
+                        aria-pressed={s.key === 'all' ? isAllActive : !isAllActive && selectedSports.includes(s.key)}
                       >
-                        <span className="text-[18px] leading-none">{s.emoji}</span>
-                        <span className="text-[11px]">{s.label}</span>
+                        {s.label}
                       </button>
                     ))}
                   </div>
@@ -3536,7 +3513,7 @@ function CommunityFeed() {
                         onClick={() => { if (f.key !== selectedFormat) { setIsLoadingLfgs(true); setSelectedFormat(f.key) } }}
                         className={`py-2 px-3 rounded-xl border text-[11px] font-bold text-center transition-all ${
                           selectedFormat === f.key
-                            ? 'border-[#3B6817] bg-[#EAF7EE] text-[#15803D]'
+                            ? 'border-[#15803D] bg-[#EAF7EE] text-[#15803D]'
                             : 'border-gray-200 text-gray-600 hover:border-gray-300 bg-white'
                         }`}
                       >
@@ -3568,7 +3545,7 @@ function CommunityFeed() {
                         onClick={() => setSelectedSkillLevel(lvl.key)}
                         className={`py-1.5 px-3 rounded-xl border text-left text-[11px] font-semibold transition-all flex items-center justify-between ${
                           selectedSkillLevel === lvl.key
-                            ? 'border-[#3B6817] bg-[#EAF7EE] text-[#15803D]'
+                            ? 'border-[#15803D] bg-[#EAF7EE] text-[#15803D]'
                             : 'border-gray-200 text-gray-600 hover:border-gray-300 bg-white'
                         }`}
                       >
@@ -3600,7 +3577,7 @@ function CommunityFeed() {
                         onClick={() => setSelectedDistance(d.key)}
                         className={`py-2 px-3 rounded-xl border text-[11px] font-bold text-center transition-all ${
                           selectedDistance === d.key
-                            ? 'border-[#3B6817] bg-[#EAF7EE] text-[#15803D]'
+                            ? 'border-[#15803D] bg-[#EAF7EE] text-[#15803D]'
                             : 'border-gray-200 text-gray-600 hover:border-gray-300 bg-white'
                         }`}
                       >
@@ -3638,7 +3615,7 @@ function CommunityFeed() {
                       type="checkbox"
                       checked={filterMinFairPlay}
                       onChange={(e) => setFilterMinFairPlay(e.target.checked)}
-                      className="w-4 h-4 rounded accent-[#3B6817] cursor-pointer"
+                      className="w-4 h-4 rounded accent-[#15803D] cursor-pointer"
                     />
                   </label>
 
@@ -3649,7 +3626,7 @@ function CommunityFeed() {
             {/* Modal Footer - Actions */}
             <div className="px-6 py-4 bg-[#F9FAF8] border-t border-gray-100 flex flex-col sm:flex-row items-center justify-between gap-3">
               <div className="flex items-center gap-2 text-xs text-gray-600">
-                <span className="material-symbols-outlined text-[16px] text-[#3B6817]">filter_alt</span>
+                <span className="material-symbols-outlined text-[16px] text-[#15803D]">filter_alt</span>
                 <span>
                   Tìm thấy <strong className="text-[#111827] font-black">{filteredMatches.length}</strong> kèo phù hợp
                 </span>
@@ -3676,21 +3653,21 @@ function CommunityFeed() {
                         sportKey: activeSportFilter !== 'all' && activeSportFilter !== 'profile_matched' ? activeSportFilter : null,
                         skillLevel: selectedSkillLevel !== 'all' ? selectedSkillLevel : null,
                         timeSlot: selectedTimeSlots.length === 1 ? selectedTimeSlots[0] : null,
-                        source: 'Áp dụng Bộ Lọc Ghép Trận Nâng Cao',
+                        source: 'Áp dụng Bộ lọc ghép trận',
                       })
                       setLearnedDesires(updated)
                     }
                     setFilterDrawerOpen(false)
                     setToastMessage({
-                      title: 'Đã Cập Nhật Bộ Lọc!',
+                      title: 'Đã cập nhật bộ lọc',
                       desc: `Tìm thấy ${filteredMatches.length} kèo ghép đấu tương thích với tiêu chí của bạn.`,
                       type: 'success',
                     })
                   }}
-                  className="flex-1 sm:flex-none px-6 py-2.5 rounded-xl bg-gradient-to-r from-[#3B6817] to-[#2D5F3F] hover:from-[#315613] hover:to-[#244E33] text-white font-extrabold text-xs shadow-md shadow-[#3B6817]/30 transition-all flex items-center justify-center gap-2 active:scale-95"
+                  className="flex-1 sm:flex-none px-6 py-2.5 rounded-xl bg-gradient-to-r from-[#15803D] to-[#166534] hover:from-[#166534] hover:to-[#244E33] text-white font-extrabold text-xs shadow-md shadow-[#15803D]/30 transition-all flex items-center justify-center gap-2 active:scale-95"
                 >
                   <span className="material-symbols-outlined text-[17px]">check_circle</span>
-                  <span>Áp Dụng Bộ Lọc ({filteredMatches.length} Kèo)</span>
+                  <span>Áp dụng ({filteredMatches.length} kèo)</span>
                 </button>
               </div>
             </div>
@@ -3710,7 +3687,7 @@ function CommunityFeed() {
                 </div>
                 <div>
                   <h3 className="font-extrabold text-lg text-[#111827] leading-tight">
-                    Quy Chế Trọng Tài Số &amp; Bảo Chứng Ghép Trận LFG
+                    Quy chế ghép trận
                   </h3>
                   <p className="text-[11px] text-gray-500 font-medium">
                     Hệ thống điều phối minh bạch, chống bùng kèo và tính điểm Fair Play thể thao
@@ -3732,7 +3709,7 @@ function CommunityFeed() {
               <div className="p-4 rounded-2xl bg-[#F8FAF9] border border-gray-200/80">
                 <div className="flex items-center gap-2 mb-2 font-bold text-sm text-[#111827]">
                   <span className="material-symbols-outlined text-[#15803D] text-[18px]">verified</span>
-                  <h4>1. Thang Điểm Fair Play &amp; Chế Tài Kỷ Luật</h4>
+                  <h4>1. Điểm Fair Play và kỷ luật</h4>
                 </div>
                 <ul className="space-y-1.5 list-disc pl-5 text-gray-600 leading-relaxed">
                   <li>
@@ -3754,7 +3731,7 @@ function CommunityFeed() {
               <div className="p-4 rounded-2xl bg-[#F8FAF9] border border-gray-200/80">
                 <div className="flex items-center gap-2 mb-2 font-bold text-sm text-[#111827]">
                   <span className="material-symbols-outlined text-amber-500 text-[18px]">star</span>
-                  <h4>2. Thang Điểm Đánh Giá Chất Lượng Sau Trận (Rating)</h4>
+                  <h4>2. Đánh giá sau trận</h4>
                 </div>
                 <p className="text-gray-500 mb-2.5">
                   Điểm Fair Play được điều chỉnh theo điểm đánh giá trung bình từ các người chơi cùng trận:
@@ -3783,7 +3760,7 @@ function CommunityFeed() {
               <div className="p-4 rounded-2xl bg-[#F8FAF9] border border-gray-200/80">
                 <div className="flex items-center gap-2 mb-2 font-bold text-sm text-[#111827]">
                   <span className="material-symbols-outlined text-[#0284C7] text-[18px]">payments</span>
-                  <h4>3. Cơ Chế Chia Tiền &amp; Đặt Cọc Sân</h4>
+                  <h4>3. Chia tiền và đặt cọc sân</h4>
                 </div>
                 <ul className="space-y-1.5 list-disc pl-5 text-gray-600 leading-relaxed">
                   <li>
@@ -3799,7 +3776,7 @@ function CommunityFeed() {
               <div className="p-4 rounded-2xl bg-[#F8FAF9] border border-gray-200/80">
                 <div className="flex items-center gap-2 mb-2 font-bold text-sm text-[#111827]">
                   <span className="material-symbols-outlined text-[#15803D] text-[18px]">assignment_return</span>
-                  <h4>4. Chính Sách Hủy Kèo &amp; Hoàn Điểm Ký Quỹ Escrow</h4>
+                  <h4>4. Hủy kèo và hoàn điểm Escrow</h4>
                 </div>
                 <ul className="space-y-1.5 list-disc pl-5 text-gray-600 leading-relaxed">
                   <li>
@@ -3839,7 +3816,7 @@ function CommunityFeed() {
               <button
                 type="button"
                 onClick={() => setRulesModalOpen(false)}
-                className="px-6 py-2.5 rounded-xl bg-[#3B6817] hover:bg-[#315613] text-white font-bold text-xs shadow-md shadow-[#3B6817]/30 transition-all active:scale-95 flex items-center gap-1.5"
+                className="px-6 py-2.5 rounded-xl bg-[#15803D] hover:bg-[#166534] text-white font-bold text-xs shadow-md shadow-[#15803D]/30 transition-all active:scale-95 flex items-center gap-1.5"
               >
                 <span className="material-symbols-outlined text-[16px]">check</span>
                 <span>Đã hiểu &amp; Đồng ý quy chế</span>
