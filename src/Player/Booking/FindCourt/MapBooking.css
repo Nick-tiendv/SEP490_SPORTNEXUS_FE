@@ -1,13 +1,14 @@
 /* ===================== MapBooking — Đặt Sân Trực Tuyến ===================== */
 .mb-page {
-  --mb-green: #2f5d12;
-  --mb-green-2: #3d7419;
-  --mb-green-soft: #eef6e8;
-  --mb-green-line: #cfe3c1;
-  --mb-ink: #1c2a17;
-  --mb-muted: #5b6757;
-  --mb-card: rgba(255, 255, 255, 0.94);
-  --mb-border: rgba(47, 93, 18, 0.12);
+  /* Màu theo khung Player (trang chủ): xanh lá thương hiệu, thẻ trắng */
+  --mb-green: #15803d;
+  --mb-green-2: #166534;
+  --mb-green-soft: #f0fdf4;
+  --mb-green-line: #cfe0d5;
+  --mb-ink: #16201d;
+  --mb-muted: #5c6b66;
+  --mb-card: #fff;
+  --mb-border: #e2ece5;
   --mb-red-bg: #fdecec;
   --mb-red-line: #f3b4b4;
   --mb-red: #c62828;
@@ -21,12 +22,6 @@
   padding: 24px 28px 48px;
   max-width: 1200px;
   margin: 0 auto 24px;
-  animation: mbPageFade 0.35s ease;
-}
-
-@keyframes mbPageFade {
-  from { opacity: 0; }
-  to { opacity: 1; }
 }
 
 .mb-page * { box-sizing: border-box; }
@@ -55,28 +50,6 @@
   line-height: 1.55;
   color: var(--mb-muted);
 }
-.mb-header-chips { display: flex; gap: 10px; flex-wrap: wrap; }
-.mb-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 7px 12px;
-  border-radius: 999px;
-  background: #fff;
-  border: 1px solid var(--mb-border);
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--mb-ink);
-  box-shadow: 0 2px 8px rgba(47, 93, 18, 0.06);
-}
-.mb-chip .mb-dot {
-  width: 8px; height: 8px; border-radius: 50%;
-  background: #22c55e;
-  box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.6);
-  animation: mbPulse 1.8s infinite;
-}
-.mb-chip--timer { font-variant-numeric: tabular-nums; }
-.mb-chip--timer.is-urgent { color: var(--mb-red); border-color: var(--mb-red-line); }
 
 /* ---------- Vệ Tinh GPS Live Chip ---------- */
 .mb-chip--gps {
@@ -130,36 +103,6 @@
 }
 
 /* ---------- AI Assistant Button & Banner ---------- */
-.mb-chip--ai {
-  background: linear-gradient(135deg, #E8F5E9 0%, #DCFCE7 100%);
-  border: 1.5px solid #10B981;
-  color: #166534;
-  cursor: pointer;
-  transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1);
-  box-shadow: 0 2px 10px rgba(16, 185, 129, 0.2);
-}
-.mb-chip--ai:hover {
-  background: linear-gradient(135deg, #2D5F3F 0%, #15803D 100%);
-  color: #ffffff;
-  border-color: #2D5F3F;
-  transform: translateY(-1.5px);
-  box-shadow: 0 4px 14px rgba(45, 95, 63, 0.28);
-}
-.mb-chip--ai:hover .mb-ai-sub-pill {
-  background: rgba(255, 255, 255, 0.2);
-  color: #ffffff;
-}
-.mb-ai-sub-pill {
-  background: #10B981;
-  color: #064E3B;
-  font-size: 10px;
-  font-weight: 700;
-  padding: 2px 7px;
-  border-radius: 999px;
-  letter-spacing: 0.3px;
-  text-transform: uppercase;
-  transition: all 0.2s ease;
-}
 .mb-ai-helper-banner {
   background: linear-gradient(135deg, #F0FDF4 0%, #E8F5E9 100%);
   border: 1.5px solid rgba(16, 185, 129, 0.35);
@@ -169,15 +112,10 @@
   align-items: center;
   gap: 12px;
   cursor: pointer;
-  transition: all 0.2s ease;
-  box-shadow: 0 2px 8px rgba(16, 185, 129, 0.08);
+  transition: border-color 150ms ease;
   margin-bottom: 4px;
 }
-.mb-ai-helper-banner:hover {
-  border-color: #10B981;
-  transform: translateY(-1px);
-  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.18);
-}
+.mb-ai-helper-banner:hover { border-color: var(--mb-green-line); }
 .mb-ai-helper-ic {
   width: 36px;
   height: 36px;
@@ -197,21 +135,21 @@
   line-height: 1.35;
 }
 .mb-ai-helper-content strong {
-  font-size: 12.5px;
+  font-size: 14px;
   color: #166534;
   font-weight: 700;
 }
 .mb-ai-helper-content span {
-  font-size: 11px;
-  color: #4B5563;
+  font-size: 12.5px;
+  color: var(--mb-muted);
 }
 .mb-ai-helper-btn {
-  background: #2D5F3F;
+  background: var(--mb-green);
   color: #fff;
   border: none;
   border-radius: 8px;
-  padding: 6px 10px;
-  font-size: 11.5px;
+  padding: 8px 12px;
+  font-size: 13px;
   font-weight: 700;
   cursor: pointer;
   display: flex;
@@ -221,7 +159,7 @@
   transition: background 0.15s ease;
 }
 .mb-ai-helper-banner:hover .mb-ai-helper-btn {
-  background: #15803D;
+  background: var(--mb-green-2);
 }
 
 
@@ -274,24 +212,6 @@
   margin: 14px 0 8px;
 }
 .mb-sport-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.mb-sport-btn {
-  display: flex; align-items: center; justify-content: center; gap: 6px;
-  padding: 10px 8px;
-  border-radius: 10px;
-  border: 1.5px solid #e3e8f0;
-  background: #f4f6fb;
-  color: var(--mb-ink);
-  font-weight: 600; font-size: 13px;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-.mb-sport-btn:hover { border-color: var(--mb-green-line); transform: translateY(-1px); }
-.mb-sport-btn.is-active {
-  background: linear-gradient(135deg, var(--mb-green) 0%, var(--mb-green-2) 100%);
-  border-color: var(--mb-green);
-  color: #fff;
-  box-shadow: 0 6px 16px rgba(47, 93, 18, 0.28);
-}
 
 .mb-label-row {
   display: flex; justify-content: space-between; align-items: center;
@@ -602,18 +522,19 @@
 }
 .mb-section-head h2 { margin: 0; font-size: 17px; font-weight: 800; }
 .mb-section-head small {
-  font-size: 10.5px; font-weight: 700; letter-spacing: 0.5px;
-  color: var(--mb-green-2); text-transform: uppercase;
+  font-size: 13px; font-weight: 600;
+  color: var(--mb-muted);
 }
 .mb-court {
   cursor: pointer;
   padding: 14px;
   border: 2px solid transparent;
-  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
-  animation: mbFadeUp 0.35s ease both;
+  transition: border-color 150ms cubic-bezier(0.23, 1, 0.32, 1);
 }
-.mb-court:hover { transform: translateY(-2px); box-shadow: 0 10px 28px rgba(47, 93, 18, 0.12); }
-.mb-court.is-active { border-color: var(--mb-green); box-shadow: 0 10px 28px rgba(47, 93, 18, 0.18); }
+@media (hover: hover) and (pointer: fine) {
+  .mb-court:hover { border-color: var(--mb-green-line); }
+}
+.mb-court.is-active { border-color: var(--mb-green); }
 .mb-court-top { display: flex; gap: 12px; }
 .mb-court-img {
   width: 62px; height: 62px; border-radius: 10px; object-fit: cover; flex-shrink: 0;
@@ -622,6 +543,8 @@
 .mb-court-info { flex: 1; min-width: 0; }
 .mb-court-name-row { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
 .mb-court-name { margin: 0; font-size: 15px; font-weight: 800; line-height: 1.25; }
+.mb-court-name-link { color: inherit; text-decoration: none; }
+.mb-court-name-link:hover { color: var(--mb-green); text-decoration: underline; text-underline-offset: 3px; }
 .mb-rating {
   display: inline-flex; align-items: center; gap: 2px;
   color: #d97706; font-size: 12px; font-weight: 700; flex-shrink: 0;
@@ -654,18 +577,13 @@
   border: none; border-radius: 9px;
   padding: 8px 14px;
   font: inherit; font-weight: 700; font-size: 12.5px;
-  cursor: pointer;
-  transition: transform 0.15s ease, box-shadow 0.2s ease, background 0.2s ease;
+  cursor: pointer; text-decoration: none;
+  transition: transform 150ms cubic-bezier(0.23, 1, 0.32, 1), background-color 150ms ease;
 }
 .mb-btn:active { transform: scale(0.97); }
-.mb-btn--primary {
-  background: linear-gradient(135deg, var(--mb-green) 0%, var(--mb-green-2) 100%);
-  color: #fff;
-  box-shadow: 0 4px 12px rgba(47, 93, 18, 0.28);
-}
-.mb-btn--primary:hover { box-shadow: 0 8px 20px rgba(47, 93, 18, 0.35); transform: translateY(-1px); }
-.mb-btn--ghost { background: #eef1f8; color: var(--mb-ink); }
-.mb-btn--ghost:hover { background: #e2e7f2; }
+.mb-btn--primary { background: var(--mb-green); color: #fff; }
+.mb-btn--primary:hover { background: var(--mb-green-2); }
+.mb-btn:focus-visible { outline: 2px solid var(--mb-green); outline-offset: 2px; }
 .mb-btn--white { background: #fff; color: var(--mb-green); }
 .mb-btn--white:hover { background: #f3faef; }
 .mb-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; box-shadow: none; }
@@ -691,6 +609,7 @@
   height: 420px;
   background: #f1f5f9;
   overflow: hidden;
+  isolation: isolate; /* giữ z-index của Leaflet trong khung, không đè thanh trên cùng */
 }
 
 .sn-map-canvas {
@@ -1201,23 +1120,26 @@
   margin-top: 10px;
 }
 .mb-origin-chip {
-  padding: 4px 8px;
-  border-radius: 6px;
-  border: 1px solid #e2e8f0;
-  background: #f1f5f9;
-  color: #475569;
-  font-size: 10.5px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--mb-border);
+  background: #f6faf7;
+  color: var(--mb-muted);
+  font-size: 12px;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 190px;
-  transition: all 0.15s;
+  max-width: 220px;
+  transition: background-color 150ms ease, color 150ms ease;
 }
 .mb-origin-chip:hover {
-  background: #e2e8f0;
-  color: #0f172a;
+  background: var(--mb-green-soft);
+  color: var(--mb-ink);
+}
+.mb-origin-chip[aria-pressed="true"] {
+  background: var(--mb-green); border-color: var(--mb-green); color: #fff; opacity: 1;
 }
 /* Khu vực có sân của môn đang lọc */
 .mb-origin-chip.has-match {
@@ -1325,127 +1247,9 @@
 }
 
 /* ---------- Slot grid ---------- */
-.mb-slots-head {
-  display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
-  margin-bottom: 14px;
-}
-.mb-slots-head h2 { margin: 0; font-size: 16px; font-weight: 800; color: var(--mb-ink); }
-.mb-legend { display: flex; gap: 14px; font-size: 12px; color: var(--mb-muted); font-weight: 600; }
-.mb-legend span { display: inline-flex; align-items: center; gap: 6px; }
-.mb-slots-sub-desc {
-  margin: 4px 0 0;
-  font-size: 13px;
-  color: var(--mb-muted);
-}
-.mb-slots-sub-desc strong {
-  color: #15803d;
-  font-weight: 700;
-}
 
 /* Thanh chọn ngày trực quan: Hôm nay, Ngày mai, và các ngày tới */
-.mb-date-bar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 16px;
-  padding: 8px;
-  background: #f8faf6;
-  border: 1px solid #e2e8df;
-  border-radius: 12px;
-}
-
-.mb-date-scroll {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  overflow-x: auto;
-  flex: 1;
-  padding: 2px;
-  scrollbar-width: thin;
-}
-.mb-date-scroll::-webkit-scrollbar {
-  height: 4px;
-}
-.mb-date-scroll::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
-  border-radius: 4px;
-}
-
-.mb-date-pill {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-width: 78px;
-  padding: 7px 10px;
-  border-radius: 10px;
-  border: 1.5px solid #dfe5dc;
-  background: #ffffff;
-  color: #4b5563;
-  cursor: pointer;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-  flex-shrink: 0;
-}
-.mb-date-pill:hover {
-  background: #f0fdf4;
-  border-color: #86efac;
-  color: #15803d;
-  transform: translateY(-1px);
-}
 /* Ngày đã qua trong tuần đang xem: mờ, không bấm được */
-.mb-date-pill:disabled { opacity: 0.45; cursor: not-allowed; background: #f3f4f6; border-color: #e5e7eb; }
-.mb-date-pill:disabled:hover { background: #f3f4f6; border-color: #e5e7eb; color: inherit; transform: none; }
-.mb-date-pill.is-active {
-  background: linear-gradient(135deg, #15803d 0%, #166534 100%);
-  border-color: #15803d;
-  color: #ffffff;
-  box-shadow: 0 4px 12px rgba(21, 128, 61, 0.28);
-}
-.mb-date-pill.is-active .mb-date-pill-day,
-.mb-date-pill.is-active .mb-date-pill-num,
-.mb-date-pill.is-active .mb-date-pill-month {
-  color: #ffffff !important;
-}
-
-.mb-date-pill-day {
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.3px;
-  color: #6b7280;
-  margin-bottom: 2px;
-}
-.mb-date-pill-num {
-  font-size: 18px;
-  font-weight: 800;
-  line-height: 1.1;
-  color: #111827;
-}
-.mb-date-pill-month {
-  font-size: 10px;
-  font-weight: 600;
-  color: #9ca3af;
-  margin-top: 1px;
-}
-
-.mb-date-pill-tag {
-  position: absolute;
-  top: -6px;
-  right: -4px;
-  background: #f59e0b;
-  color: #78350f;
-  font-size: 9px;
-  font-weight: 800;
-  padding: 1px 5px;
-  border-radius: 999px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
-  letter-spacing: 0.2px;
-}
-.mb-date-pill.is-active .mb-date-pill-tag {
-  background: #ffffff;
-  color: #15803d;
-}
 
 .mb-date-custom-picker {
   position: relative;
@@ -1474,147 +1278,20 @@
   color: #15803d;
 }
 
-.mb-slots-loading {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  padding: 30px 20px;
-  background: #f8faf6;
-  border: 1px dashed #cbd5e1;
-  border-radius: 12px;
-  color: #4b5563;
-  font-size: 13.5px;
-  font-weight: 600;
-  margin-bottom: 12px;
-}
-
-.mb-slots {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-  align-items: start;
-}
-
 /* Base Slot (Compact kích thước nhỏ lại) */
-.mb-slot {
-  position: relative;
-  min-height: 52px;
-  padding: 7px 10px;
-  border-radius: 8px;
-  border: 1.5px solid;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 2px;
-  text-align: left;
-  font: inherit;
-  transition: transform 0.18s ease, box-shadow 0.2s ease, border-color 0.2s ease, background 0.2s ease;
-  animation: mbFadeUp 0.3s ease both;
-  box-sizing: border-box;
-  white-space: nowrap !important;
-  overflow: hidden;
-}
 
 /* Cấu trúc dòng của các ô nhỏ gọn */
-.mb-slot-compact-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 4px;
-  width: 100%;
-  white-space: nowrap !important;
-  flex-wrap: nowrap !important;
-}
-.mb-slot-compact-sub {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 4px;
-  width: 100%;
-  white-space: nowrap !important;
-  flex-wrap: nowrap !important;
-}
 
 /* 1. Ô ĐỎ — ĐÃ ĐẶT (Kích thước nhỏ gọn, không cho phép click) */
-.mb-slot--booked {
-  background: var(--mb-red-bg);
-  border-color: var(--mb-red-line);
-  color: var(--mb-ink);
-  cursor: not-allowed;
-  opacity: 0.95;
-  pointer-events: none;
-  user-select: none;
-}
 /* Ca đang có người giữ chỗ để thanh toán: xám mờ (vẫn nhận hover để hiện tooltip) */
-.mb-slot--booked.mb-slot--locking {
-  background: #f3f4f6;
-  border-color: #d1d5db;
-  opacity: 0.6;
-  pointer-events: auto;
-}
-.mb-slot--locking .mb-slot-time,
-.mb-slot--locking .mb-slot-lock,
-.mb-slot--locking .mb-slot-note { color: #6b7280 !important; }
-.mb-slot--booked .mb-slot-time {
-  font-size: 11.5px !important;
-  font-weight: 700;
-  color: #991b1b;
-  white-space: nowrap !important;
-  flex-shrink: 0;
-}
-.mb-slot--booked .mb-slot-lock {
-  font-size: 13px !important;
-  color: var(--mb-red);
-  line-height: 1;
-  flex-shrink: 0;
-}
-.mb-slot--booked .mb-slot-note {
-  font-size: 10.5px;
-  font-weight: 600;
-  color: var(--mb-red);
-  white-space: nowrap !important;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  flex-shrink: 0;
-}
 
 /* 2. Ô VÀNG — ĐANG TRỐNG (Kích thước nhỏ gọn, màu vàng ấm bắt mắt) */
-.mb-slot--available,
 .mb-slot--held {
   background: linear-gradient(180deg, #fffdf2 0%, var(--mb-amber-bg) 100%);
   border-color: var(--mb-amber-line);
   color: #78350f;
   cursor: pointer;
 }
-.mb-slot--available .mb-slot-time,
-.mb-slot--held .mb-slot-time {
-  font-size: 11.5px !important;
-  font-weight: 700;
-  color: #78350f;
-  white-space: nowrap !important;
-  flex-shrink: 0;
-}
-.mb-slot--available .mb-slot-price,
-.mb-slot--held .mb-slot-price {
-  font-size: 11.5px !important;
-  font-weight: 800;
-  color: #b45309;
-  white-space: nowrap !important;
-  flex-shrink: 0;
-}
-.mb-slot-chip-avail {
-  font-size: 9.5px;
-  font-weight: 700;
-  color: #92400e;
-  background: rgba(245, 158, 11, 0.18);
-  padding: 1px 5px;
-  border-radius: 4px;
-  letter-spacing: 0.2px;
-  white-space: nowrap !important;
-  flex-shrink: 0;
-}
-.mb-slot--available:hover,
 .mb-slot--held:hover {
   background: #fef08a;
   border-color: #f59e0b;
@@ -1623,49 +1300,6 @@
 }
 
 /* 3. Ô XANH LÁ — ĐANG CHỌN (KÍCH THƯỚC GỌN ĐỒNG NHẤT 52PX) */
-.mb-slot--selected-compact {
-  background: linear-gradient(135deg, #1b440b 0%, #295711 50%, #3a7518 100%);
-  border-color: #4a8e22;
-  color: #ffffff;
-  cursor: pointer;
-  box-shadow: 0 4px 14px rgba(35, 75, 14, 0.35);
-}
-.mb-slot--selected-compact:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 18px rgba(35, 75, 14, 0.45);
-}
-.mb-slot--selected-compact .mb-slot-time {
-  font-size: 11.5px !important;
-  font-weight: 800;
-  color: #ffffff;
-  white-space: nowrap !important;
-  flex-shrink: 0;
-}
-.mb-slot--selected-compact .mb-slot-price {
-  font-size: 11.5px !important;
-  font-weight: 700;
-  color: #bbf7d0;
-  white-space: nowrap !important;
-  flex-shrink: 0;
-}
-.mb-slot-check-ic {
-  font-size: 13px !important;
-  color: #a7f3d0;
-  line-height: 1;
-  flex-shrink: 0;
-}
-.mb-slot-chip-selected {
-  font-size: 9.5px;
-  font-weight: 800;
-  padding: 1.5px 6px;
-  border-radius: 999px;
-  background: #ffffff;
-  color: #1e460d;
-  letter-spacing: 0.1px;
-  line-height: 1.2;
-  white-space: nowrap !important;
-  flex-shrink: 0;
-}
 
 .mb-slot--selected {
   grid-column: span 2;
@@ -1800,12 +1434,6 @@
   flex-direction: column;
   gap: 1px;
 }
-.mb-slot--selected .mb-slot-price {
-  font-size: 20px;
-  font-weight: 800;
-  color: #ffffff;
-  line-height: 1.1;
-}
 .mb-slot-rate {
   font-size: 11px;
   opacity: 0.82;
@@ -1838,45 +1466,6 @@
 }
 
 /* ---------- Summary ---------- */
-.mb-summary-box {
-  display: flex; align-items: center; gap: 14px;
-  padding: 14px;
-  border-radius: 12px;
-  border: 1.5px solid var(--mb-green-line);
-  background: linear-gradient(135deg, #f6fbf3 0%, #eef6e8 100%);
-}
-.mb-summary-ic {
-  width: 46px; height: 46px; border-radius: 11px; flex-shrink: 0;
-  display: flex; align-items: center; justify-content: center;
-  background: var(--mb-green); color: #fff;
-}
-.mb-summary-ic .material-symbols-outlined { font-size: 24px; }
-.mb-summary-info { flex: 1; min-width: 0; }
-.mb-summary-info h3 { margin: 0 0 4px; font-size: 15px; font-weight: 800; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.mb-pill-green {
-  background: var(--mb-green); color: #fff;
-  padding: 2px 9px; border-radius: 999px;
-  font-size: 10.5px; font-weight: 700;
-}
-.mb-summary-info p { margin: 0; display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--mb-muted); }
-.mb-summary-info p .material-symbols-outlined { font-size: 15px; }
-.mb-summary-total { text-align: right; flex-shrink: 0; }
-.mb-summary-total small { display: block; font-size: 11.5px; color: var(--mb-muted); }
-.mb-summary-total strong { font-size: 20px; font-weight: 800; }
-
-.mb-confirm {
-  width: 100%;
-  margin-top: 14px;
-  padding: 15px;
-  font-size: 15px;
-  border-radius: 11px;
-}
-.mb-confirm .material-symbols-outlined { font-size: 20px; }
-.mb-secure-note {
-  display: flex; align-items: center; justify-content: center; gap: 6px;
-  margin: 12px 0 0; font-size: 11.5px; color: var(--mb-muted);
-}
-.mb-secure-note .material-symbols-outlined { font-size: 15px; color: var(--mb-green-2); }
 
 /* ---------- Footer ---------- */
 .mb-footer {
@@ -1923,261 +1512,6 @@
 /* =====================================================================
    BẢNG CHỌN SÂN TRONG CỤM (CHO PHÉP CHỌN VÀ ĐẶT NHIỀU SÂN CÙNG KHUNG GIỜ)
    ===================================================================== */
-.mb-subcourts-container {
-  margin-top: 18px;
-  padding: 16px 18px;
-  border-radius: 14px;
-  background: #f8fafc;
-  border: 1.5px solid #e2e8f0;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  animation: mbFadeUp 0.25s ease both;
-}
-
-.mb-subcourts-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.mb-subcourts-title-group {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.mb-subcourts-ic {
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  background: #e0f2fe;
-  color: #0284c7;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 20px !important;
-  flex-shrink: 0;
-}
-
-.mb-subcourts-title {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 800;
-  color: #0f172a;
-}
-
-.mb-subcourts-sub {
-  margin: 2px 0 0;
-  font-size: 12px;
-  color: #64748b;
-}
-
-.mb-subcourts-highlight {
-  color: #15803d;
-  font-weight: 800;
-}
-
-.mb-subcourts-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.mb-subcourt-action-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 6px 12px;
-  border-radius: 8px;
-  border: 1px solid #bbf7d0;
-  background: #f0fdf4;
-  color: #15803d;
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.mb-subcourt-action-btn:hover {
-  background: #dcfce7;
-  border-color: #86efac;
-  transform: translateY(-1px);
-}
-
-.mb-subcourt-action-btn .material-symbols-outlined {
-  font-size: 15px;
-}
-
-.mb-subcourt-action-btn--ghost {
-  border-color: #e2e8f0;
-  background: #ffffff;
-  color: #64748b;
-}
-
-.mb-subcourt-action-btn--ghost:hover {
-  background: #f1f5f9;
-  border-color: #cbd5e1;
-  color: #1e293b;
-}
-
-.mb-subcourts-tip {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  border-radius: 8px;
-  background: #eff6ff;
-  border: 1px solid #bfdbfe;
-  color: #1e40af;
-  font-size: 12px;
-  line-height: 1.4;
-}
-
-.mb-subcourts-tip .material-symbols-outlined {
-  font-size: 18px;
-  color: #2563eb;
-  flex-shrink: 0;
-}
-
-.mb-subcourts-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-}
-
-.mb-subcourt-card {
-  padding: 10px 12px;
-  border-radius: 12px;
-  border: 1.5px solid #e2e8f0;
-  background: #ffffff;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 4px;
-  cursor: pointer;
-  transition: all 0.18s ease;
-  user-select: none;
-  min-height: 58px;
-}
-
-.mb-subcourt-card.is-available:hover {
-  border-color: #22c55e;
-  transform: translateY(-2px);
-  box-shadow: 0 6px 16px rgba(34, 197, 94, 0.15);
-}
-
-.mb-subcourt-card.is-selected {
-  border-color: #22c55e;
-  background: #f0fdf4;
-  box-shadow: 0 6px 18px rgba(34, 197, 94, 0.18);
-  outline: 2px solid #86efac;
-}
-
-.mb-subcourt-card.is-booked {
-  background: #fef2f2;
-  border-color: #fecaca;
-  opacity: 0.75;
-  cursor: not-allowed;
-  pointer-events: none;
-  user-select: none;
-}
-
-.mb-subcourt-row-top {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  min-width: 0;
-}
-
-.mb-subcourt-checkbox {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  flex-shrink: 0;
-}
-
-.mb-subcourt-card.is-selected .mb-subcourt-checkbox {
-  color: #16a34a;
-}
-
-.mb-subcourt-card.is-booked .mb-subcourt-checkbox {
-  color: #dc2626;
-}
-
-.mb-subcourt-card.is-available .mb-subcourt-checkbox {
-  color: #94a3b8;
-}
-
-.mb-subcourt-name {
-  font-size: 13.5px;
-  font-weight: 700;
-  color: #0f172a;
-  flex: 1;
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.mb-subcourt-row-bottom {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding-left: 28px;
-  margin-top: 1px;
-}
-
-.mb-subcourt-status {
-  font-size: 10px;
-  font-weight: 700;
-  padding: 1.5px 7px;
-  border-radius: 999px;
-  text-transform: uppercase;
-  letter-spacing: 0.2px;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.mb-subcourt-status.status-selected {
-  background: #dcfce7;
-  color: #15803d;
-}
-
-.mb-subcourt-status.status-avail {
-  background: #fef3c7;
-  color: #b45309;
-}
-
-.mb-subcourt-status.status-booked {
-  background: #fee2e2;
-  color: #991b1b;
-}
-
-.mb-summary-multicourt-note {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 3px 8px;
-  border-radius: 6px;
-  background: #f0fdf4;
-  border: 1px solid #bbf7d0;
-  color: #15803d;
-  font-size: 11.5px;
-  margin-top: 4px;
-}
-
-.mb-summary-multicourt-note .material-symbols-outlined {
-  font-size: 14px;
-}
 
 .mb-summary-unit-calc {
   display: block;
@@ -2191,22 +1525,22 @@
 @media (max-width: 1100px) {
   .mb-grid { grid-template-columns: 1fr; }
 }
-@media (max-width: 900px) {
-  .mb-subcourts-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
+/* Nút "Lọc thêm" chỉ có trên mobile; desktop luôn hiện đủ bộ lọc */
+.mb-more-toggle { display: none; }
 @media (max-width: 720px) {
   .mb-page { padding: 16px 14px 0; }
-  .mb-slots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .mb-summary-box { flex-wrap: wrap; }
-  .mb-summary-total { text-align: left; }
-  .mb-footer { margin: 40px -14px 0; padding: 22px 14px 16px; }
-}
-@media (max-width: 580px) {
-  .mb-subcourts-grid {
-    grid-template-columns: 1fr;
+  .mb-more-toggle {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    width: 100%; margin-top: 16px; padding: 12px 14px;
+    border: 1px solid var(--mb-border); border-radius: 10px; background: #f6faf7;
+    font: inherit; font-size: 14px; font-weight: 700; color: var(--mb-ink); text-align: left; cursor: pointer;
   }
+  .mb-more-toggle em { font-style: normal; color: var(--mb-green); }
+  .mb-more-filters:not(.is-open) { display: none; }
+  .sn-map-wrapper { height: 280px; }
+  .mb-map-footer-route { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
+  .mb-route-btn { justify-content: center; }
+  .mb-footer { margin: 40px -14px 0; padding: 22px 14px 16px; }
 }
 
 /* Danh sách cụm sân hợp bộ lọc nằm dưới bản đồ (cột phải): xếp lưới nhiều cột */
@@ -2214,9 +1548,6 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
   gap: 14px;
-  max-height: 640px;
-  overflow-y: auto;
-  padding: 2px;
 }
 .mb-court-grid > .mb-court { margin: 0; }
 
@@ -2229,13 +1560,12 @@
   cursor: pointer;
 }
 
-/* Khung chọn sân trong cụm: hàng "Xem lịch sân khác" */
-.mb-subcourts-other { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; font-size: 12.5px; color: #4b5563; }
-.mb-subcourts-other > span { font-weight: 600; margin-right: 2px; }
-.mb-subcourts-other button { padding: 5px 10px; border: 1px solid #dfe5dc; border-radius: 999px; background: #fff; color: #166534; font: 600 12px inherit; cursor: pointer; }
-.mb-subcourts-other button:hover { border-color: #86efac; background: #f0fdf4; }
-
-/* Cơ sở tạm ngưng do khiếu nại: ca xám lại, bấm vào chỉ báo lý do */
-.mb-suspended-note { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; padding: 9px 12px; border: 1px solid #fcd34d; border-radius: 10px; background: #fffbeb; color: #92400e; font-size: 13px; font-weight: 600; }
-.mb-suspended-note .material-symbols-outlined { font-size: 18px; }
-.mb-slot.mb-slot--suspended { filter: grayscale(1); opacity: 0.55; cursor: not-allowed; }
+/* ===================== Phong cách Player (theo trang chủ) =====================
+   Nhãn khu / tiêu đề viết thường, thẻ trắng phẳng, nút chính xanh đặc không gradient. */
+.mb-page :is(.mb-filter-head h2, .mb-label, .mb-section-head small, .mb-section-head h2) { text-transform: none; letter-spacing: 0; }
+.mb-page .mb-card { background: #fff; border: 1px solid var(--mb-border); box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.mb-page .mb-ai-helper-banner { background: #fff; border: 1px solid var(--mb-border); box-shadow: none; }
+.mb-page .mb-ai-helper-ic { background: var(--mb-green-soft); color: var(--mb-green); }
+.mb-page .mb-ai-helper-ic .material-symbols-outlined { font-size: 22px; }
+.mb-page .mb-label { font-size: 13px; color: var(--mb-ink); }
+.mb-page .mb-ai-helper-ic { box-shadow: none; }

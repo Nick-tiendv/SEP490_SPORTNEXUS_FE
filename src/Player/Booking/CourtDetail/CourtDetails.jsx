@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react'
 import { toast } from 'sonner'
 import { useNavigate, useLocation, useSearchParams } from 'react-router-dom'
-import { getFacilities, getFacilityById, getFacilityReviews, getFacilityCourtById } from '../../../api/player/facilityApi.js'
+import { categoryToSportKey, getFacilities, getFacilityById, getFacilityReviews, getFacilityCourtById } from '../../../api/player/facilityApi.js'
 import { getCourtSlots, getFacilityAvailability } from '../../../api/player/bookingApi.js'
 import { vnClock, vnDateKey } from '../../../utils/vnTime.js'
 import FacilityShop from '../../Shop/FacilityShop.jsx'
@@ -16,6 +16,8 @@ import RepeatBookingPanel from '../Recurring/RepeatBookingPanel.jsx'
 import { MAX_SLOTS_PER_BOOKING, tooManySlotsText } from '../slotLimit.js'
 import { useCurrentUser } from '../../../hooks/useCurrentUser.js'
 import { reviewPlayLine } from '../../../utils/facilityReview.js'
+import { sportStyle } from '../../Context/sportStyle.js'
+import './court-detail.css'
 
 // Chu kỳ tải lại lưới ca ngầm để thấy ca vừa bị người khác đặt
 const SLOT_REFRESH_MS = 20000
@@ -53,7 +55,9 @@ function CourtDetails() {
   const [searchParams] = useSearchParams()
 
   const dateList = useMemo(() => getNext7Days(), [])
-  const [selectedDateStr, setSelectedDateStr] = useState(() => dateList[0]?.dateStr || '')
+  // Từ trang Đặt sân sang: mở đúng ngày người chơi đang lọc (nếu nằm trong 7 ngày tới)
+  const [selectedDateStr, setSelectedDateStr] = useState(() =>
+    dateList.some((d) => d.dateStr === location.state?.date) ? location.state.date : dateList[0]?.dateStr || '')
 
   // Bước 1: Thông tin Cụm sân
   const [facility, setFacility] = useState(() => location.state?.facility || null)
@@ -133,7 +137,7 @@ function CourtDetails() {
   useEffect(() => { selectedSlotsRef.current = selectedSlots }, [selectedSlots])
 
   // Bỏ khỏi lựa chọn các ca của sân / ngày vừa tải mà không còn trống (người khác vừa đặt, sân bảo trì…)
-  // byMe: sự kiện realtime do chính mình gây ra (giữ chỗ / đặt ở tab hoặc thiết bị khác)
+  // byMe: sự kiện realtime do chính mình gây ra (giữ chỗ / đặt ở tab hoặc thiết bị khác)Reload Window
   const dropTakenSelections = useCallback((courtId, dateStr, freshSlots, byMe = false) => {
     const freshById = new Map(freshSlots.map((s) => [s.id, s]))
     const taken = selectedSlotsRef.current.filter((s) => {
@@ -586,191 +590,98 @@ function CourtDetails() {
     })
   }
 
+  // Các môn của cụm sân (lấy theo sân con) để hiện nhãn màu môn
+  const facilitySports = [...new Set(courtsList.map((c) => c.sportName).filter(Boolean))]
+  // Chỉ hiện ảnh thật của cơ sở (không dùng ảnh nền chung làm ảnh cơ sở)
+  const facilityPhoto = heroImage === '/sports-bg.jpg' ? null : heroImage
+  const openSlotCount = courtSlots.filter((s) => s.status === 'Available' && s.isBookable && !s.isPast).length
+
   return (
-    <div className="flex flex-col w-full relative">
-      {/* Hero Header Cụm Sân (Bước 1) */}
-      <section className="relative w-full overflow-hidden bg-surface-container-lowest">
-        <div className="absolute -top-32 left-1/4 w-96 h-96 bg-primary-container/10 blur-[130px] pointer-events-none rounded-full"></div>
-        <div className="relative w-full rounded-2xl overflow-hidden min-h-[380px] lg:min-h-[420px] flex flex-col justify-end">
-          <div
-            className="absolute inset-0 w-full h-full bg-cover bg-center transition-transform duration-700 hover:scale-105"
-            style={{
-              backgroundImage: `url('${heroImage}')`,
-            }}
-          ></div>
-          <div className="absolute inset-0 bg-gradient-to-t from-surface-container-lowest via-surface-container-lowest/80 to-transparent"></div>
+    <div className="snx-page cd-page">
+      <button type="button" className="cd-link-btn cd-back" onClick={() => navigate('/court-finder')}>
+        <span className="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+        Tìm cụm sân khác
+      </button>
 
-          <div className="relative z-10 p-space-lg lg:p-space-xl flex flex-col justify-between gap-space-lg mt-32">
-            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-space-lg">
-              <div className="flex flex-col gap-space-xs max-w-2xl">
-                <div className="flex items-center gap-space-xs flex-wrap">
-                  <span className="font-label-sm text-label-sm uppercase tracking-widest text-primary font-bold">
-                    Cụm Sân Thể Thao Đạt Chuẩn
-                  </span>
-                  <span className="text-on-surface-variant text-label-sm">•</span>
-                  <span className="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">
-                    {facility?.address || 'Chưa cập nhật địa chỉ'}
-                  </span>
-                  {facility?.openTime && (
-                    <>
-                      <span className="text-on-surface-variant text-label-sm">•</span>
-                      <span className="font-label-sm text-label-sm text-emerald-400 font-semibold">
-                        Mở cửa: {facility.openTime.slice(0, 5)} - {facility.closeTime?.slice(0, 5)}
-                      </span>
-                    </>
-                  )}
-                </div>
-                <h1 className="font-display-lg text-display-lg text-on-surface tracking-tight leading-none">
-                  {facility?.name || 'Cụm sân thể thao'}
-                </h1>
-                <p className="font-headline-sm text-headline-sm text-on-surface-variant font-medium flex items-center gap-space-xs">
-                  <span className="text-primary font-bold">
-                    {courtsList.length} sân con trong cụm
-                  </span>
-                  {facility?.description && (
-                    <>
-                      <span className="text-primary">•</span> {facility.description}
-                    </>
-                  )}
-                </p>
-
-                {/* Badges & Amenities */}
-                <div className="flex flex-wrap items-center gap-space-sm pt-space-xs">
-                  <div className="flex items-center gap-1.5 px-space-md py-space-xs rounded-lg bg-surface-container-high/95 backdrop-blur-md shadow-md">
-                    <span className="material-symbols-outlined text-primary-container text-[18px]">star</span>
-                    <span className="font-headline-sm text-headline-sm font-bold text-on-surface leading-none">
-                      {facility?.averageRating > 0 ? Number(facility.averageRating).toFixed(1) : '—'}
-                    </span>
-                    <span className="font-body-sm text-body-sm text-on-surface-variant font-medium">
-                      {facility?.reviewCount > 0 ? `(${facility.reviewCount} đánh giá)` : '(Chưa có đánh giá)'}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-1.5 px-space-md py-space-xs rounded-lg bg-surface-container-high/95 backdrop-blur-md shadow-md">
-                    <span className="material-symbols-outlined text-emerald-400 text-[18px]">check_circle</span>
-                    <span className="font-label-sm text-label-sm text-on-surface font-semibold">
-                      Live API Cụm Sân
-                    </span>
-                  </div>
-
-                  {facility?.phone && (
-                    <div className="flex items-center gap-1.5 px-space-md py-space-xs rounded-lg bg-surface-container-high/95 backdrop-blur-md shadow-md">
-                      <span className="material-symbols-outlined text-cyan-400 text-[18px]">call</span>
-                      <span className="font-label-sm text-label-sm text-on-surface font-semibold">
-                        {facility.phone}
-                      </span>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Action Buttons */}
-              <div className="flex items-center gap-space-sm">
-                <button
-                  type="button"
-                  onClick={() => navigate('/court-finder')}
-                  className="px-4 py-2.5 rounded-xl bg-surface-container-high hover:bg-surface-container-highest text-on-surface font-label-md text-label-md font-semibold flex items-center gap-2 transition-all border border-outline-variant/20 cursor-pointer"
-                >
-                  <span className="material-symbols-outlined text-[18px]">arrow_back</span>
-                  Đổi cụm sân khác
-                </button>
-              </div>
+      {/* Thông tin cụm sân */}
+      <header className="cd-facility-head">
+        {facilityPhoto && <img className="cd-facility-photo" src={facilityPhoto} alt={facility?.name || ''} />}
+        <div className="cd-facility-copy">
+          {facilitySports.length > 0 && (
+            <div className="cd-facility-tags">
+              {facilitySports.map((name) => (
+                <span key={name} className="snx-sport-tag" style={sportStyle(categoryToSportKey(name))}>{name}</span>
+              ))}
             </div>
+          )}
+          <h1>{facility?.name || 'Cụm sân thể thao'}</h1>
+          <p className="cd-facility-meta">
+            {[
+              facility?.address || 'Chưa cập nhật địa chỉ',
+              facility?.openTime ? `Mở cửa ${facility.openTime.slice(0, 5)} - ${facility.closeTime?.slice(0, 5)}` : null,
+              `${courtsList.length} sân con`,
+            ].filter(Boolean).join(' · ')}
+          </p>
+          <div className="cd-facility-facts">
+            <span>
+              <span className="material-symbols-outlined cd-star" aria-hidden="true">star</span>
+              <strong>{facility?.averageRating > 0 ? Number(facility.averageRating).toFixed(1) : '—'}</strong>
+              {facility?.reviewCount > 0 ? `(${facility.reviewCount} đánh giá)` : '(Chưa có đánh giá)'}
+            </span>
+            {facility?.phone && (
+              <a href={`tel:${facility.phone}`}>
+                <span className="material-symbols-outlined" aria-hidden="true">call</span>
+                {facility.phone}
+              </a>
+            )}
           </div>
+          {facility?.description && <p className="cd-facility-desc">{facility.description}</p>}
         </div>
-      </section>
+      </header>
 
-      {/* Main Content Area */}
-      <section className="py-space-xl grid grid-cols-1 lg:grid-cols-12 gap-space-xl">
-        {/* Left Column: Calendar Date + Availability Matrix (Bước 2: GET /api/v1/courts/{courtId}/slots) */}
-        <div className="lg:col-span-8 flex flex-col gap-space-xl">
-          {/* BƯỚC 2: CHỌN NGÀY THI ĐẤU */}
-          <div className="flex flex-col gap-space-md p-space-lg rounded-2xl bg-surface-container-low shadow-xl border border-outline-variant/15">
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="font-headline-sm text-headline-sm text-on-surface font-bold flex items-center gap-2">
-                  <span className="material-symbols-outlined text-primary">calendar_month</span>
-                  Bước 2: Chọn Ngày Để Lấy Lưới Ca Sân Con
-                </h3>
-                <p className="font-body-sm text-body-sm text-on-surface-variant mt-0.5">
-                  Xem và chọn ngày để kiểm tra lịch ca trống trực tiếp
-                </p>
-              </div>
-              <span className="font-label-sm text-label-sm px-3 py-1 rounded-full bg-primary/10 text-primary font-bold border border-primary/20">
-                {courtSlots.length > 0 ? `${courtSlots.filter(s => s.status === 'Available' && s.isBookable && !s.isPast).length} ca trống` : 'Đang tải lưới ca'}
-              </span>
+      <div className="cd-body">
+        <div className="cd-main">
+          {/* Khung đặt sân: 1 chọn ngày → 2 chọn sân → 3 chọn ca */}
+          <section className="cd-panel cd-booking" aria-label="Đặt sân">
+          <div className="cd-step">
+            <div className="cd-step-head">
+              <h2><span className="cd-step-num">1</span>Chọn ngày</h2>
+              <span className="cd-step-count">{courtSlots.length > 0 ? `${openSlotCount} ca trống` : 'Đang tải lịch ca'}</span>
             </div>
-
-            {/* Thanh chọn 7 ngày kế tiếp */}
-            <div className="grid grid-cols-3 sm:grid-cols-7 gap-space-xs pt-space-xs">
+            <div className="cd-dates" role="group" aria-label="Chọn ngày">
               {dateList.map((item) => {
                 const isSelected = item.dateStr === selectedDateStr
                 return (
                   <button
                     key={item.dateStr}
                     type="button"
+                    className="cd-date"
+                    aria-pressed={isSelected}
                     onClick={() => setSelectedDateStr(item.dateStr)}
-                    className={`flex flex-col items-center py-space-md px-space-xs rounded-xl transition-all cursor-pointer ${
-                      isSelected
-                        ? 'bg-surface-container-highest shadow-[0_0_20px_rgba(0,229,255,0.35)] ring-2 ring-primary/60 scale-[1.02]'
-                        : 'bg-surface-container hover:bg-surface-container-high'
-                    }`}
                   >
-                    <span
-                      className={`font-label-sm text-label-sm uppercase font-semibold ${
-                        isSelected ? 'text-primary' : 'text-on-surface-variant'
-                      }`}
-                    >
-                      {item.dayOfWeek}
-                    </span>
-                    <span
-                      className={`font-headline-md text-headline-md font-bold mt-1 ${
-                        isSelected ? 'text-primary' : 'text-on-surface'
-                      }`}
-                    >
-                      {item.dayNum}
-                    </span>
-                    <span className="font-label-sm text-xs text-on-surface-variant mt-0.5">
-                      Th{item.monthNum}
-                    </span>
+                    <span className="cd-date-dow">{item.dayOfWeek}</span>
+                    <strong>{item.dayNum}</strong>
+                    <span className="cd-date-month">Th{item.monthNum}</span>
                   </button>
                 )
               })}
             </div>
           </div>
 
-          {/* BƯỚC 1 & 2: DANH SÁCH SÂN CON TRONG CỤM SÂN */}
-          <div className="flex flex-col gap-space-md">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-space-sm">
-              <div>
-                <h3 className="font-headline-sm text-headline-sm text-on-surface font-semibold flex items-center gap-2">
-                  <span className="material-symbols-outlined text-primary">stadium</span>
-                  Chọn Sân Con Trong Cụm ({courtsList.length} sân)
-                  {facilityAvailability?.availableSlots != null && (
-                    <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold border border-emerald-200">
-                      Còn {facilityAvailability.availableSlots} ca trống
-                    </span>
-                  )}
-                </h3>
-                <p className="font-body-sm text-body-sm text-on-surface-variant">
-                  Chọn sân đấu bạn muốn đặt để xem danh sách ca tương ứng
-                </p>
-              </div>
-
+          {/* Sân con trong cụm */}
+          <div className="cd-step">
+            <div className="cd-step-head">
+              <h2>
+                <span className="cd-step-num">2</span>Chọn sân ({courtsList.length})
+                {facilityAvailability?.availableSlots != null && <span className="cd-step-count"> · còn {facilityAvailability.availableSlots} ca trống</span>}
+              </h2>
               {selectedSlots.length > 0 && (
-                <button
-                  type="button"
-                  onClick={handleClearSelectedSlots}
-                  className="px-3 py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-red-400 font-label-sm text-label-sm font-semibold flex items-center gap-1 transition-all self-start sm:self-auto cursor-pointer"
-                >
-                  <span className="material-symbols-outlined text-[16px]">delete_sweep</span>
-                  Xóa ca đã chọn ({selectedSlots.length})
+                <button type="button" className="cd-link-btn" onClick={handleClearSelectedSlots}>
+                  Bỏ chọn tất cả ({selectedSlots.length})
                 </button>
               )}
             </div>
-
-            {/* Tabs danh sách sân con */}
-            <div className="flex items-center gap-space-sm overflow-x-auto pb-2 scrollbar-none">
+            <div className="cd-tabs" role="group" aria-label="Chọn sân con">
               {courtsList.map((court) => {
                 const isCurrentCourt = court.id === activeCourt?.id
                 const countSelectedInThisCourt = selectedSlots.filter((s) => s.courtId === court.id).length
@@ -779,130 +690,77 @@ function CourtDetails() {
                   <button
                     key={court.id}
                     type="button"
+                    className="cd-tab"
+                    aria-pressed={isCurrentCourt}
                     onClick={() => setSelectedCourtId(court.id)}
-                    className={`px-4 py-3 rounded-xl flex items-center gap-3 transition-all shrink-0 cursor-pointer ${
-                      isCurrentCourt
-                        ? 'bg-surface-container-highest border-2 border-primary shadow-[0_0_20px_rgba(0,229,255,0.3)]'
-                        : 'bg-surface-container-low hover:bg-surface-container border border-outline-variant/15'
-                    }`}
                   >
-                    <div
-                      className={`w-8 h-8 rounded-lg flex items-center justify-center font-bold text-sm ${
-                        isCurrentCourt ? 'bg-primary text-surface-container-lowest' : 'bg-surface-container text-on-surface-variant'
-                      }`}
-                    >
-                      <span className="material-symbols-outlined text-[18px]">sports_tennis</span>
-                    </div>
-                    <div className="flex flex-col text-left">
-                      <span className="font-label-lg text-label-lg font-bold text-on-surface flex items-center gap-1.5">
-                        {court.name}
-                        {countSelectedInThisCourt > 0 && (
-                          <span className="w-5 h-5 rounded-full bg-secondary-container text-surface-container-lowest text-xs flex items-center justify-center font-bold">
-                            {countSelectedInThisCourt}
-                          </span>
-                        )}
-                      </span>
-                      <span className="font-label-sm text-label-sm text-on-surface-variant">
-                        {court.sportName} • {court.status === 'ACTIVE' ? 'Hoạt động' : 'Tạm ngưng'}
-                        {courtAvail?.availableSlots != null ? ` • ${courtAvail.availableSlots} ca trống` : ''}
-                      </span>
-                    </div>
+                    <strong>
+                      {court.name}
+                      {countSelectedInThisCourt > 0 && <span className="cd-tab-count">{countSelectedInThisCourt}</span>}
+                    </strong>
+                    <span>
+                      {court.sportName} · {court.status === 'ACTIVE' ? 'Hoạt động' : 'Tạm ngưng'}
+                      {courtAvail?.availableSlots != null ? ` · ${courtAvail.availableSlots} ca trống` : ''}
+                    </span>
                   </button>
                 )
               })}
             </div>
           </div>
 
-          {/* BƯỚC 2: BẢNG LƯỚI CA CỦA SÂN CON (GET /api/v1/courts/{courtId}/slots) */}
-          <div className="flex flex-col gap-space-md p-space-lg rounded-2xl bg-surface-container-low shadow-xl border border-outline-variant/15">
+          {/* Lịch ca của sân con (GET /api/v1/courts/{courtId}/slots) */}
+          <div className="cd-step">
             <BulkDiscountBanner percent={discountPercent} />
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-space-sm">
+            <div className="cd-panel-head">
               <div>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h3 className="font-headline-sm text-headline-sm text-on-surface font-bold flex items-center gap-2">
-                    <span className="material-symbols-outlined text-primary">schedule</span>
-                    Lưới Ca Sân: {activeCourt?.name || 'Sân con'} (Ngày {selectedDateStr})
-                  </h3>
-                </div>
-                <p className="font-body-sm text-body-sm text-on-surface-variant mt-0.5">
-                  <span className="text-secondary-container font-semibold">Chỉ ca trạng thái Available mới đặt được</span> • Độ dài mỗi ca theo cài đặt của chủ sân, chọn nhiều ca liền nhau để chơi lâu hơn
-                </p>
+                <h2 className="cd-step-title"><span className="cd-step-num">3</span>Chọn ca · {activeCourt?.name || 'Sân con'} · {dateList.find((d) => d.dateStr === selectedDateStr)?.label || selectedDateStr}</h2>
+                <p>Bấm ca còn trống để chọn. Độ dài mỗi ca theo cài đặt của chủ sân, chọn nhiều ca liền nhau để chơi lâu hơn.</p>
               </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleSelectAllCourtAvailableSlots}
-                  className="px-3 py-1.5 rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-primary font-label-sm text-label-sm font-bold flex items-center gap-1 transition-all border border-primary/20 cursor-pointer"
-                >
-                  <span className="material-symbols-outlined text-[16px]">select_all</span>
-                  Chọn tất cả ca trống sân này
-                </button>
-              </div>
+              <button type="button" className="cd-btn" onClick={handleSelectAllCourtAvailableSlots}>
+                <span className="material-symbols-outlined" aria-hidden="true">select_all</span>
+                Chọn tất cả ca trống
+              </button>
             </div>
 
-            {/* Legend hướng dẫn trạng thái */}
-            <div className="flex items-center gap-space-md flex-wrap py-2 px-space-md rounded-xl bg-surface-container text-label-sm text-on-surface-variant">
-              <div className="flex items-center gap-1.5">
-                <span className="w-3 h-3 rounded-full bg-emerald-400"></span>
-                <span>Available (Có thể đặt)</span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <span className="w-3 h-3 rounded-full bg-secondary-container"></span>
-                <span>Đang chọn</span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <span className="w-3 h-3 rounded-full bg-red-400/60"></span>
-                <span>Booked / Maintenance</span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <span className="w-3 h-3 rounded-full bg-slate-500/60"></span>
-                <span>Đã qua giờ (isPast)</span>
-              </div>
-            </div>
+            <ul className="cd-legend" aria-label="Chú thích">
+              <li><span className="cd-legend-swatch cd-legend-swatch--open" />Còn trống</li>
+              <li><span className="cd-legend-swatch cd-legend-swatch--picked" />Đang chọn</li>
+              <li><span className="cd-legend-swatch cd-legend-swatch--taken" />Đã đặt / bảo trì / đã qua giờ</li>
+            </ul>
 
             {/* Realtime: lưới ca tự làm mới; ca đang chọn bị người khác đặt sẽ tự bỏ chọn */}
             {slotsCheckedAt && !slotsLoading && (
-              <div className="flex items-center gap-1.5 text-[12px] text-on-surface-variant">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                <span>
-                  Tự cập nhật tình trạng ca mỗi {SLOT_REFRESH_MS / 1000} giây · lần cuối lúc{' '}
-                  {slotsCheckedAt.toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour12: false })}
-                </span>
-              </div>
+              <p className="cd-panel-note">
+                Tự cập nhật tình trạng ca mỗi {SLOT_REFRESH_MS / 1000} giây · lần cuối lúc{' '}
+                {slotsCheckedAt.toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour12: false })}
+              </p>
             )}
 
-            {/* State Loading */}
             {slotsLoading && (
-              <div className="py-12 flex flex-col items-center justify-center gap-2 text-on-surface-variant">
-                <div className="w-8 h-8 border-3 border-primary border-t-transparent rounded-full animate-spin"></div>
-                <span className="font-label-sm text-label-sm">Đang kiểm tra ca trống thời gian thực...</span>
+              <div className="cd-slots" aria-busy="true" aria-label="Đang tải lịch ca">
+                {Array.from({ length: 8 }).map((_, i) => <div key={i} className="cd-slot-skeleton" />)}
               </div>
             )}
 
-            {/* State Error */}
             {slotsError && !slotsLoading && (
-              <div className="p-4 rounded-xl bg-error-container/20 border border-error/40 text-error flex items-center gap-3">
-                <span className="material-symbols-outlined text-[20px]">error</span>
-                <span className="font-body-sm text-body-sm">{slotsError}</span>
+              <div className="cd-panel-error" role="alert">
+                <span className="material-symbols-outlined" aria-hidden="true">error</span>
+                <span>{slotsError}</span>
               </div>
             )}
 
-            {/* Slots Grid */}
             {!slotsLoading && !slotsError && courtSlots.length === 0 && (
-              <div className="py-10 text-center text-on-surface-variant font-body-sm">
-                Không tìm thấy ca thi đấu nào cho sân này vào ngày {selectedDateStr}. Vui lòng chọn ngày khác.
-              </div>
+              <p className="cd-panel-empty">Sân này chưa có ca nào vào ngày {selectedDateStr}. Vui lòng chọn ngày khác.</p>
             )}
 
             {!slotsLoading && !slotsError && courtSlots.length > 0 && isFacilitySuspended(facility) && (
-              <div role="note" className="mt-space-xs px-3 py-2 rounded-lg border border-amber-300 bg-amber-50 text-amber-800 text-[13px] font-semibold">
+              <div role="note" className="cd-panel-warn">
                 {FACILITY_SUSPENDED_TEXT}. Tạm thời chưa nhận đặt ca mới.
               </div>
             )}
 
             {!slotsLoading && !slotsError && courtSlots.length > 0 && (
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-space-sm pt-space-xs">
+              <div className="cd-slots">
                 {courtSlots.map((slot) => {
                   // Cơ sở tạm ngưng: ca xám lại nhưng vẫn bấm được để báo lý do
                   const suspended = isFacilitySuspended(facility)
@@ -911,156 +769,121 @@ function CourtDetails() {
                   const locking = isSlotLocking(slot)
                   const startStr = formatTimeSlot(slot.startTime)
                   const endStr = formatTimeSlot(slot.endTime)
+                  const state = isSelected ? 'picked' : isAvailable ? 'open' : 'taken'
 
                   return (
                     <button
                       key={slot.id}
                       type="button"
+                      className="cd-slot"
+                      data-state={state}
                       disabled={!isAvailable && !suspended}
                       aria-disabled={suspended || undefined}
+                      aria-pressed={isSelected}
                       title={suspended ? FACILITY_SUSPENDED_TEXT : locking ? SLOT_LOCKING_TEXT : undefined}
                       onClick={() => handleToggleSlot(slot, activeCourt)}
-                      className={`relative p-3.5 rounded-xl flex flex-col justify-between text-left transition-all border ${
-                        isSelected
-                          ? 'bg-surface-container-high border-secondary-container shadow-[0_0_20px_rgba(52,255,140,0.35)] ring-2 ring-secondary-container/60 scale-[1.02] cursor-pointer'
-                          : isAvailable
-                          ? 'bg-surface-container hover:bg-surface-container-high border-emerald-500/30 hover:border-emerald-400 cursor-pointer'
-                          : 'bg-surface-container-lowest/40 opacity-50 border-outline-variant/10 cursor-not-allowed'
-                      }`}
                     >
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-headline-sm text-headline-sm text-bold text-on-surface flex items-center gap-1.5">
-                      {startStr} - {endStr}
-                    </span>
-                    <span className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold uppercase ${
-                      isSelected ? 'bg-secondary-container/30 text-secondary-container' : 'bg-primary/10 text-primary border border-primary/20'
-                    }`}>
-                      {formatDuration(slot.durationHours)}
-                    </span>
-                  </div>
-                  {isSelected ? (
-                    <span className="material-symbols-outlined text-secondary-container text-[18px]">
-                      check_circle
-                    </span>
-                  ) : isAvailable ? (
-                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
-                  ) : (
-                    <span className="material-symbols-outlined text-red-400 text-[16px]">lock</span>
-                  )}
-
-                      <div className="mt-3 pt-2 border-t border-outline-variant/10 flex items-center justify-between">
-                        <span className="font-label-sm text-xs text-on-surface-variant">
-                          {isSelected ? (
-                            <strong className="text-secondary-container">Đang chọn</strong>
-                          ) : isAvailable ? (
-                            'Có thể đặt'
-                          ) : slot.isPast ? (
-                            'Đã qua'
-                          ) : locking ? (
-                            SLOT_LOCKING_TEXT
-                          ) : slot.status === 'Maintenance' ? (
-                            'Bảo trì'
-                          ) : (
-                            'Đã đặt'
-                          )}
+                      <span className="cd-slot-time">
+                        {startStr} - {endStr}
+                        {isSelected && <span className="material-symbols-outlined" aria-hidden="true">check_circle</span>}
+                        {!isSelected && !isAvailable && <span className="material-symbols-outlined" aria-hidden="true">lock</span>}
+                      </span>
+                      <span className="cd-slot-duration">{formatDuration(slot.durationHours)}</span>
+                      <span className="cd-slot-foot">
+                        <span className="cd-slot-status">
+                          {isSelected
+                            ? 'Đang chọn'
+                            : isAvailable
+                            ? 'Có thể đặt'
+                            : slot.isPast
+                            ? 'Đã qua'
+                            : locking
+                            ? SLOT_LOCKING_TEXT
+                            : slot.status === 'Maintenance'
+                            ? 'Bảo trì'
+                            : 'Đã đặt'}
                         </span>
-                        <span className="font-label-md text-label-md font-bold text-primary">
-                          {Number(slot.price || 0).toLocaleString('vi-VN')} Điểm
-                        </span>
-                        <PricePeriodTag slot={slot} />
-                      </div>
+                        <strong className="cd-slot-price">{Number(slot.price || 0).toLocaleString('vi-VN')} Điểm</strong>
+                      </span>
+                      <PricePeriodTag slot={slot} />
                     </button>
                   )
                 })}
               </div>
             )}
           </div>
+          </section>
 
           {/* Chi tiết sân con từ GET /api/v1/facilities/{facilityId}/courts/{courtId} */}
           {activeCourt && (
-            <div className="p-space-lg rounded-2xl bg-surface-container-low border border-outline-variant/10 flex flex-col gap-space-sm">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className="material-symbols-outlined text-primary text-xl">sports_score</span>
-                  <h3 className="font-headline-sm text-headline-sm font-bold text-on-surface">
-                    Thông Tin Sân: {activeCourtDetail?.name || activeCourt.name}
-                  </h3>
-                </div>
-                <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-400">
-                  {activeCourtDetail?.status || activeCourt.status || 'ACTIVE'}
-                </span>
+            <section className="cd-panel">
+              <div className="cd-panel-head">
+                <h3>Thông tin sân · {activeCourtDetail?.name || activeCourt.name}</h3>
+                <span className="cd-panel-badge">{(activeCourtDetail?.status || activeCourt.status || 'ACTIVE') === 'ACTIVE' ? 'Đang hoạt động' : 'Tạm ngưng'}</span>
               </div>
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs mt-1">
-                <div className="p-2.5 rounded-xl bg-surface-container flex flex-col">
-                  <span className="text-on-surface-variant">Môn thi đấu</span>
-                  <strong className="text-on-surface font-semibold">{activeCourtDetail?.categoryName || activeCourt.sportName}</strong>
+              <dl className="cd-facts">
+                <div>
+                  <dt>Môn thi đấu</dt>
+                  <dd>{activeCourtDetail?.categoryName || activeCourt.sportName}</dd>
                 </div>
-                <div className="p-2.5 rounded-xl bg-surface-container flex flex-col">
-                  <span className="text-on-surface-variant">Giá mặc định</span>
-                  <strong className="text-primary font-semibold">
+                <div>
+                  <dt>Giá mặc định</dt>
+                  <dd>
                     {Number(activeCourtDetail?.defaultPrice || activeCourt.defaultPrice) > 0
                       ? `${Number(activeCourtDetail?.defaultPrice || activeCourt.defaultPrice).toLocaleString('vi-VN')} Điểm/h`
                       : 'Chưa cập nhật'}
-                  </strong>
+                  </dd>
                 </div>
-                <div className="p-2.5 rounded-xl bg-surface-container flex flex-col">
-                  <span className="text-on-surface-variant">Mặt sân</span>
-                  <strong className="text-on-surface font-semibold">{activeCourtDetail?.surfaceType || 'Chưa cập nhật'}</strong>
+                <div>
+                  <dt>Mặt sân</dt>
+                  <dd>{activeCourtDetail?.surfaceType || 'Chưa cập nhật'}</dd>
                 </div>
-                <div className="p-2.5 rounded-xl bg-surface-container flex flex-col">
-                  <span className="text-on-surface-variant">Tình trạng ca</span>
-                  <strong className="text-emerald-400 font-semibold">{courtSlots.length} ca trong ngày</strong>
+                <div>
+                  <dt>Số ca trong ngày</dt>
+                  <dd>{courtSlots.length} ca</dd>
                 </div>
-              </div>
-            </div>
+              </dl>
+            </section>
           )}
 
           {/* Shop tại sân: GET /api/v1/shop/facilities/{facilityId}/products (trả tiền tại quầy) */}
-          <FacilityShop facilityId={facility?.id} />
+          <div className="cd-flat">
+            <FacilityShop facilityId={facility?.id} />
+          </div>
 
           {/* Giải đấu tại cơ sở này */}
           {facilityTournaments.length > 0 && (
-            <div className="snx-card snx-stack" style={{ gap: 10 }}>
-              <h3 className="snx-card-title" style={{ fontSize: 17 }}>Giải đấu tại sân này ({facilityTournaments.length})</h3>
-              <div className="snx-list">
+            <section className="cd-panel">
+              <div className="cd-panel-head">
+                <h2>Giải đấu tại sân này ({facilityTournaments.length})</h2>
+              </div>
+              <div className="cd-list">
                 {facilityTournaments.slice(0, 5).map((t) => (
-                  <div key={t.id} className="snx-list-item">
-                    <span className="material-symbols-outlined" style={{ color: '#ca8a04' }}>emoji_events</span>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <strong style={{ fontSize: 14 }}>{t.name}</strong>
-                      <div className="snx-muted">{t.sport} · {t.starts ? new Date(t.starts).toLocaleDateString('vi-VN') : '—'}</div>
+                  <div key={t.id} className="cd-item">
+                    <span className="material-symbols-outlined cd-item-icon" aria-hidden="true">emoji_events</span>
+                    <div className="cd-item-main">
+                      <strong className="cd-item-title">{t.name}</strong>
+                      <div className="cd-item-meta">{t.sport} · {t.starts ? new Date(t.starts).toLocaleDateString('vi-VN') : '—'}</div>
                     </div>
-                    <button type="button" className="snx-btn snx-btn--secondary snx-btn--sm" onClick={() => navigate(`/tournament?tournamentId=${encodeURIComponent(t.id)}`)}>Xem</button>
+                    <button type="button" className="cd-btn" onClick={() => navigate(`/tournament?tournamentId=${encodeURIComponent(t.id)}`)}>Xem</button>
                   </div>
                 ))}
               </div>
-            </div>
+            </section>
           )}
 
           {/* Đánh giá cơ sở thể thao từ GET /api/v1/facilities/{facilityId}/reviews */}
-          <div className="p-space-lg rounded-2xl bg-surface-container-low border border-outline-variant/10 flex flex-col gap-space-md">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-              <div>
-                <h3 className="font-headline-sm text-headline-sm font-bold text-on-surface flex items-center gap-2">
-                  <span className="material-symbols-outlined text-amber-400">reviews</span>
-                  Đánh Giá & Nhận Xét ({reviewsList.length})
-                </h3>
-                <span className="text-xs text-on-surface-variant">
-                  Phản hồi chân thực từ các vận động viên và người chơi đã check-in tại sân
-                </span>
-              </div>
-              {/* Star filter buttons */}
-              <div className="flex items-center gap-1.5 flex-wrap">
+          <section className="cd-panel">
+            <div className="cd-panel-head">
+              <h2>Đánh giá ({reviewsList.length})</h2>
+              <div className="cd-chips" role="group" aria-label="Lọc theo số sao">
                 {[0, 5, 4, 3].map((star) => (
                   <button
                     key={star}
                     type="button"
+                    className="cd-chip"
+                    aria-pressed={reviewRatingFilter === star}
                     onClick={() => setReviewRatingFilter(star)}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all ${
-                      reviewRatingFilter === star
-                        ? 'bg-amber-500 text-black font-extrabold shadow-sm'
-                        : 'bg-surface-container text-on-surface-variant hover:text-on-surface'
-                    }`}
                   >
                     {star === 0 ? 'Tất cả' : `${star} ★`}
                   </button>
@@ -1069,110 +892,66 @@ function CourtDetails() {
             </div>
 
             {reviewsLoading ? (
-              <div className="py-6 text-center text-xs text-on-surface-variant">Đang tải đánh giá từ hệ thống...</div>
+              <div className="cd-list" aria-busy="true"><div className="cd-skeleton" /><div className="cd-skeleton" /></div>
             ) : reviewsList.length === 0 ? (
-              <div className="py-6 text-center text-xs text-on-surface-variant bg-surface-container/40 rounded-xl">
-                Chưa có đánh giá nào {reviewRatingFilter > 0 ? `cho mức ${reviewRatingFilter} sao` : 'cho cụm sân này'}. Hãy là người đầu tiên trải nghiệm và chia sẻ nhận xét!
-              </div>
+              <p className="cd-note">
+                Chưa có đánh giá nào {reviewRatingFilter > 0 ? `cho mức ${reviewRatingFilter} sao` : 'cho cụm sân này'}.
+              </p>
             ) : (
-              <div className="flex flex-col gap-3">
+              <div className="cd-list">
                 {reviewsList.map((rev, index) => (
-                  <div
-                    key={rev.id || `review-${index}`}
-                    className="p-3.5 rounded-xl bg-surface-container/70 border border-outline-variant/10 flex flex-col gap-1.5"
-                  >
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <div className="w-7 h-7 rounded-full bg-emerald-800 text-white flex items-center justify-center font-bold text-xs">
-                          {(rev.userFullName || rev.authorName || 'P')[0]?.toUpperCase()}
-                        </div>
-                        <div className="flex flex-col">
-                          <span className="text-sm font-bold text-on-surface">
-                            {rev.userFullName || rev.authorName || 'Người chơi SportNexus'}
-                          </span>
-                          {/* Lượt chơi: "Sân 2 · 19:00 05/12" hoặc tên giải (đánh giá cũ không có thì ẩn) */}
-                          {reviewPlayLine(rev) && <span className="text-xs text-on-surface-variant">{reviewPlayLine(rev)}</span>}
-                        </div>
+                  <article key={rev.id || `review-${index}`} className="cd-item cd-review">
+                    <span className="cd-review-avatar" aria-hidden="true">
+                      {(rev.userFullName || rev.authorName || 'P')[0]?.toUpperCase()}
+                    </span>
+                    <div className="cd-item-main">
+                      <div className="cd-review-head">
+                        <strong className="cd-item-title">{rev.userFullName || rev.authorName || 'Người chơi SportNexus'}</strong>
+                        <span className="cd-stars" aria-label={`${rev.rating || 5} trên 5 sao`}>
+                          {Array.from({ length: 5 }).map((_, i) => (
+                            <span key={i} className="material-symbols-outlined" data-on={i < (rev.rating || 5) || undefined} aria-hidden="true">star</span>
+                          ))}
+                        </span>
                       </div>
-                      <div className="flex items-center gap-1">
-                        {Array.from({ length: 5 }).map((_, i) => (
-                          <span
-                            key={i}
-                            className={`material-symbols-outlined text-[16px] ${
-                              i < (rev.rating || 5) ? 'text-amber-400' : 'text-neutral-600'
-                            }`}
-                          >
-                            star
-                          </span>
-                        ))}
-                      </div>
+                      {/* Lượt chơi: "Sân 2 · 19:00 05/12" hoặc tên giải (đánh giá cũ không có thì ẩn) */}
+                      {(reviewPlayLine(rev) || rev.createdAt) && (
+                        <div className="cd-item-meta">
+                          {[reviewPlayLine(rev), rev.createdAt ? new Date(rev.createdAt).toLocaleDateString('vi-VN') : null].filter(Boolean).join(' · ')}
+                        </div>
+                      )}
+                      {rev.comment && <p className="cd-review-text">{rev.comment}</p>}
                     </div>
-                    {rev.comment && (
-                      <p className="text-xs text-on-surface-variant m-0 leading-relaxed pl-9">
-                        "{rev.comment}"
-                      </p>
-                    )}
-                    {rev.createdAt && (
-                      <span className="text-[10px] text-neutral-500 pl-9">
-                        {new Date(rev.createdAt).toLocaleDateString('vi-VN')}
-                      </span>
-                    )}
-                  </div>
+                  </article>
                 ))}
               </div>
             )}
-          </div>
+          </section>
         </div>
 
-
-        {/* Right Column: Checkout Summary */}
-        <div className="lg:col-span-4 sticky top-24 flex flex-col gap-space-md">
-          <div className="p-space-lg rounded-2xl bg-surface-container-low backdrop-blur-2xl shadow-[0_16px_40px_rgba(0,0,0,0.6)] flex flex-col gap-space-lg border border-outline-variant/10">
-            <div className="flex items-center justify-between">
-              <h3 className="font-headline-sm text-headline-sm text-on-surface font-bold">Tóm Tắt Đặt Sân</h3>
-              <span className="font-label-sm text-label-sm px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 font-bold">
-                {selectedSlots.length} Ca đã chọn
-              </span>
+        {/* Tóm tắt đặt sân */}
+        <aside className="cd-aside">
+          <div className="cd-panel cd-summary">
+            <div className="cd-panel-head">
+              <h3>Tóm tắt đặt sân</h3>
+              <span className="cd-panel-badge">{selectedSlots.length} ca đã chọn</span>
             </div>
 
-            {/* Cụm Sân & Ngày */}
-            <div className="p-space-md rounded-xl bg-surface-container flex flex-col gap-space-xs">
-              <div className="flex items-center justify-between">
-                <span className="font-label-sm text-label-sm text-primary font-bold uppercase tracking-wider">
-                  {facility?.name || 'Cụm Sân SportNexus'}
-                </span>
-                <span className="font-label-sm text-label-sm text-on-surface-variant font-semibold">
-                  {selectedDateStr}
-                </span>
-              </div>
-              <span className="font-body-sm text-body-sm text-on-surface-variant mt-1">
-                {facility?.address || 'Hồ Chí Minh'}
-              </span>
+            <div className="cd-summary-place">
+              <strong>{facility?.name || 'Cụm sân'}</strong>
+              <span>{[facility?.address, selectedDateStr].filter(Boolean).join(' · ')}</span>
             </div>
 
-            {/* Danh sách các ca đã chọn */}
-            <div className="flex flex-col gap-2 max-h-56 overflow-y-auto pr-1">
+            <div className="cd-summary-slots">
               {selectedSlots.length === 0 ? (
-                <div className="p-4 rounded-xl bg-surface-container/50 text-center text-on-surface-variant text-body-sm">
-                  Chưa chọn ca thi đấu nào. Nhấp vào các ca màu xanh lá để chọn giờ thi đấu.
-                </div>
+                <p className="cd-panel-empty">Chưa chọn ca nào. Bấm vào ca còn trống trong lịch để chọn giờ chơi.</p>
               ) : (
                 selectedSlots.map((s, idx) => (
-                  <div
-                    key={s.id}
-                    className="p-space-sm rounded-xl bg-surface-container-high border border-primary/20 flex items-center justify-between"
-                  >
-                    <div className="flex flex-col">
-                      <span className="font-label-md text-label-md font-bold text-on-surface">
-                        {s.courtName} • {s.formattedStart} - {s.formattedEnd}
-                      </span>
-                      <span className="font-label-sm text-xs text-on-surface-variant">
-                        Ca #{idx + 1} ({s.sportName})
-                      </span>
+                  <div key={s.id} className="cd-summary-slot">
+                    <div>
+                      <strong>{s.courtName} · {s.formattedStart} - {s.formattedEnd}</strong>
+                      <span>Ca {idx + 1} · {s.sportName}</span>
                     </div>
-                    <span className="font-label-md text-label-md font-bold text-primary">
-                      {Number(s.price || 0).toLocaleString('vi-VN')} Điểm
-                    </span>
+                    <strong>{Number(s.price || 0).toLocaleString('vi-VN')} Điểm</strong>
                   </div>
                 ))
               )}
@@ -1181,14 +960,13 @@ function CourtDetails() {
             {/* Đặt định kỳ: lặp lại các ca đã chọn vào các thứ đã chọn trong N tuần */}
             {selectedSlots.length > 0 && <RepeatBookingPanel repeat={repeat} />}
 
-            {/* Chế độ đặt theo Bước 3 */}
             {selectedSlots.length > 0 && !repeatSlots.length && (
-              <div className="p-3 rounded-xl bg-surface-container text-xs text-on-surface-variant flex items-center justify-between">
-                <span>Chế độ đặt (Bước 3):</span>
-                <strong className="text-primary">
+              <div className="cd-summary-line">
+                <span>Kiểu đặt</span>
+                <strong>
                   {bookingPayloadConfig.isConsecutive
-                    ? `Cách 1: ${bookingPayloadConfig.numberOfSlots} ca liên tiếp`
-                    : `Cách 2: ${bookingPayloadConfig.courtSlotIds.length} ca rời nhau`}
+                    ? `${bookingPayloadConfig.numberOfSlots} ca liên tiếp`
+                    : `${bookingPayloadConfig.courtSlotIds.length} ca rời nhau`}
                 </strong>
               </div>
             )}
@@ -1196,48 +974,34 @@ function CourtDetails() {
             {/* Giảm giá đặt gói: đủ ca thì gạch giá cũ + giá mới; chưa đủ thì gợi ý chọn thêm N ca */}
             {selectedSlots.length > 0 && <BulkDiscountNote total={orderTotal} isPackage={orderIsPackage} percent={discountPercent} />}
 
-            {/* Total Amount */}
-            <div className="pt-space-md flex items-baseline justify-between border-t border-outline-variant/20">
-              <div className="flex flex-col">
-                <span className="font-label-md text-label-md uppercase tracking-wider text-on-surface-variant font-bold">
-                  Tổng tiền dự kiến
-                </span>
-                <small className="text-xs text-on-surface-variant font-medium">
-                  (Server sẽ tự tính lại chính xác ở Bước 3)
-                </small>
+            <div className="cd-summary-total">
+              <div>
+                <span>Tổng tiền dự kiến</span>
+                <small>Giá chính xác được tính lại ở bước thanh toán</small>
               </div>
-              <div className="flex items-baseline gap-1">
-                <span className="font-display-lg text-display-lg font-extrabold text-primary leading-none tracking-tight">
-                  {orderDiscount.payable.toLocaleString('vi-VN')}
-                </span>
-                <span className="font-headline-sm text-headline-sm text-primary font-bold">Điểm</span>
-              </div>
+              <strong>{orderDiscount.payable.toLocaleString('vi-VN')} <small>Điểm</small></strong>
             </div>
 
             {/* Chủ sân bị Admin khóa: cơ sở vẫn xem được nhưng tạm ngừng nhận đặt sân */}
-            {facility?.isOwnerLocked && (
-              <p className="text-sm font-bold text-red-600 text-center mb-space-sm">Cơ sở tạm ngừng nhận đặt sân.</p>
-            )}
+            {facility?.isOwnerLocked && <p className="cd-panel-warn">Cơ sở tạm ngừng nhận đặt sân.</p>}
             <button
               type="button"
+              className="cd-btn cd-btn--primary cd-btn--block"
               disabled={facility?.isOwnerLocked || selectedSlots.length === 0 || checkingOut || !repeat.ready}
-              className="w-full py-space-md rounded-xl bg-primary-container hover:bg-primary-fixed text-on-primary font-headline-sm text-headline-sm font-extrabold flex items-center justify-center gap-space-sm transition-all shadow-[0_0_28px_rgba(0,229,255,0.45)] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
               onClick={handleCheckout}
             >
-              <span>
-                {facility?.isOwnerLocked
-                  ? 'Cơ sở tạm ngừng nhận đặt sân'
-                  : checkingOut
-                  ? 'Đang kiểm tra ca còn trống…'
-                  : selectedSlots.length > 0
-                  ? `Xác Nhận & Tiếp Tục Thanh Toán (${orderSlotCount} Ca)`
-                  : 'Vui Lòng Chọn Ít Nhất 1 Ca Sân'}
-              </span>
-              <span className="material-symbols-outlined text-[22px]">arrow_forward</span>
+              {facility?.isOwnerLocked
+                ? 'Cơ sở tạm ngừng nhận đặt sân'
+                : checkingOut
+                ? 'Đang kiểm tra ca còn trống…'
+                : selectedSlots.length > 0
+                ? `Tiếp tục thanh toán (${orderSlotCount} ca)`
+                : 'Chọn ít nhất 1 ca để đặt'}
+              <span className="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
             </button>
           </div>
-        </div>
-      </section>
+        </aside>
+      </div>
     </div>
   )
 }

@@ -541,7 +541,7 @@ function AIChatBooking() {
           <div>
             <div className="flex items-center gap-2">
               <h1 className="font-bold text-lg text-emerald-950">SportNexus AI Concierge</h1>
-              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 uppercase">
+              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">
                 Trực tuyến 24/7
               </span>
             </div>

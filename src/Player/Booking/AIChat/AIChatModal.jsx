@@ -528,7 +528,7 @@ function AIChatModal({
               <span className="material-symbols-outlined" style={{ fontSize: '17px', color: '#10B981' }}>
                 verified
               </span>
-              Trợ lý Đặt Sân Tức Thì &amp; Giữ Chỗ 15 Phút
+              Trợ lý đặt sân
             </h3>
             <p className="snx-ai-welcome-text">
               Bạn có thể gõ hoặc <strong>bấm Micro để nói</strong> bất kỳ tiêu chí nào (VD: <em>"sân gần nhất"</em>, <em>"sân cầu lông dưới 180k"</em>, <em>"sân pickleball có mái che"</em>). AI sẽ trả lời trực diện và giúp bạn chọn, đặt sân nhanh chóng!
