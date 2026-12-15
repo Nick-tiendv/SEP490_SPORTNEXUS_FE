@@ -1,11 +1,10 @@
 // Dashboard.jsx — SportNexus Player Dashboard
-// Thiết kế pastel sáng, năng động, chuyên nghiệp & hỗ trợ lọc linh hoạt theo 5 môn thể thao (Cầu Lông, Pickleball, Bóng Đá, Bóng Rổ, Tennis)
+// Thứ tự: việc tiếp theo của bạn → lối tắt → gợi ý (tab) → tìm sân → kèo đang thiếu người (style trong home.css)
 
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect } from 'react'
 import { toast } from 'sonner'
 import { Link, useNavigate } from 'react-router-dom'
 import { useSport } from '../Context/sportContext.js'
-import { QRCodeSVG } from 'qrcode.react'
 import { useCurrentUser } from '../../hooks/useCurrentUser.js'
 import { categoryToSportKey, getFacilities, searchFacilities } from '../../api/player/facilityApi.js'
 import { sportMetaOf } from '../LFG/lfgSuggestionEngine.js'
@@ -13,96 +12,13 @@ import { getUpcomingBookings } from '../../api/player/bookingApi.js'
 import { enrichPlayerBookings } from '../../api/player/bookingApi.js'
 import SplitBookings from '../Booking/SplitBookings.jsx'
 import { getLfgs, lfgSkillLabel } from '../../api/player/lfgApi.js'
-import HomeRecommendations from './HomeRecommendations.jsx'
+import HomeRecommendations, { ZoneError } from './HomeRecommendations.jsx'
+import { sportStyle } from '../Context/sportStyle.js'
 import { BulkDiscountBadge } from '../Booking/Recurring/BulkDiscount.jsx'
 import { facilityDiscountPercent } from '../Booking/Recurring/recurringBooking.js'
 import { eloText, usePlayerStanding } from '../../hooks/usePlayerStanding.js'
-
-const actionCards = [
-  {
-    icon: 'calendar_month',
-    iconColor: '#15803D',
-    iconBg: '#EAF7EE',
-    title: 'Đặt Sân',
-    desc: 'Tìm sân trống gần nhất, chia bill tự động.',
-    link: '/court-finder',
-  },
-  {
-    icon: 'group',
-    iconColor: '#0284C7',
-    iconBg: '#E0F2FE',
-    title: 'Ghép Trận LFG',
-    desc: 'Ghép đội đúng trình độ, cam kết uy tín.',
-    link: '/community',
-  },
-  {
-    icon: 'qr_code_scanner',
-    iconColor: '#7C3AED',
-    iconBg: '#F3E8FF',
-    title: 'Check-in QR',
-    desc: 'Mở cổng sân tự động, bảo đảm quỹ Escrow.',
-    link: '/qr-pass',
-  },
-  {
-    icon: 'emoji_events',
-    iconColor: '#EA580C',
-    iconBg: '#FFEDD5',
-    title: 'Giải Đấu Mở',
-    desc: 'Xem lịch thi đấu và bảng vàng thành tích.',
-    link: '/tournament',
-  },
-]
-
-// =========================================================================
-// QUY CHUẨN THÔNG SỐ SÂN THỰC TẾ THEO TIÊU CHUẨN THI ĐẤU QUỐC TẾ CHÍNH THỨC
-// =========================================================================
-const SPORT_COURT_STANDARDS = {
-  badminton: {
-    sportName: 'Cầu Lông',
-    federation: 'BWF (Badminton World Federation)',
-    courtType: 'Thảm PVC Yonex 5mm đạt chuẩn BWF',
-    realDimensions: '13.40m × 6.10m (Đánh đôi) / 5.18m (Đánh đơn)',
-    netHeight: '1.55m tại 2 cột trụ biên, 1.524m tại tâm lưới',
-    keyFeatures: 'Vạch giao bóng ngắn cách lưới 1.98m • Vạch đôi cách đáy 0.76m • Hành lang đơn 0.46m',
-    lighting: '800 - 1000 Lux (Chống chói góc nghiêng)',
-  },
-  pickleball: {
-    sportName: 'Pickleball',
-    federation: 'USAPA (USA Pickleball Association)',
-    courtType: 'Mặt sân Acrylic Pro 8 lớp kháng lóa & giảm chấn',
-    realDimensions: '44ft × 20ft (13.41m × 6.10m)',
-    netHeight: '36 inch (0.91m) tại 2 biên, 34 inch (0.86m) tại đai giữa',
-    keyFeatures: 'Kitchen (Non-Volley Zone) 7ft (2.13m) mỗi bên • Centerline 15ft từ Kitchen ra Baseline',
-    lighting: '600 - 800 Lux (Đèn LED chống chói ngoài trời)',
-  },
-  football: {
-    sportName: 'Bóng Đá Sân 7',
-    federation: 'VFF / FIFA Quality Concept for Football Turf',
-    courtType: 'Cỏ nhân tạo Monofilament 50mm + Hạt cao su EPDM',
-    realDimensions: '50.0m × 30.0m (Tỷ lệ tiêu chuẩn sân 7 người)',
-    netHeight: 'Khung thành 6.0m × 2.1m (Lưới dù trắng)',
-    keyFeatures: 'Vòng tròn giữa sân R=6.0m • Vòng cấm địa 16.5m × 13.0m • Chấm phạt đền 9.0m',
-    lighting: '500 - 750 Lux (Hệ thống đèn pha chuyên dụng)',
-  },
-  basketball: {
-    sportName: 'Bóng Rổ',
-    federation: 'FIBA (International Basketball Federation)',
-    courtType: 'Sàn gỗ phong Maple Bắc Mỹ thi đấu trong nhà',
-    realDimensions: '28.0m × 15.0m (Chuẩn FIBA Official)',
-    netHeight: 'Vành rổ cao 3.05m • Bảng kính cường lực 1.80m × 1.05m',
-    keyFeatures: 'Cung 3 điểm R=6.75m • Vùng ném phạt (Paint) 5.8m × 4.9m • Vòng ném phạt R=1.80m',
-    lighting: '1000 - 1500 Lux (Chuẩn thi đấu chuyên nghiệp)',
-  },
-  tennis: {
-    sportName: 'Tennis',
-    federation: 'ITF (International Tennis Federation)',
-    courtType: 'Mặt sân cứng DecoTurf US Open / Australian Open',
-    realDimensions: '23.77m × 10.97m (Đánh đôi) / 8.23m (Đánh đơn)',
-    netHeight: '1.07m tại 2 cột biên, 0.914m tại đai tâm (Center Strap)',
-    keyFeatures: 'Vạch giao bóng cách lưới 6.40m • Hành lang đôi 1.37m • Vạch chữ T chia ô Deuce & Ad',
-    lighting: '750 - 1000 Lux (Chuẩn Grand Slam & ATP Tour)',
-  },
-}
+import { vnClock, vnDayLabel } from '../Booking/AIChat/aiRealBooking.js'
+import './home.css'
 
 // Component minh họa sơ đồ sân chính xác 100% theo tỷ lệ kỹ thuật và quy chuẩn quốc tế
 export function SportCourtDiagram({ sport, width = 58, height = 32, style = {}, showDimensions = false }) {
@@ -742,24 +658,6 @@ export function SportCourtDiagram({ sport, width = 58, height = 32, style = {}, 
   return null
 }
 
-// Dữ liệu trận đấu kế tiếp của cả 5 môn thể thao
-// Thanh tiêu đề mục: có nền trắng mờ để chữ không chìm vào ảnh nền
-const SECTION_HEADER_STYLE = {
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  flexWrap: 'wrap',
-  gap: '8px 12px',
-  marginBottom: '14px',
-  padding: '10px 14px',
-  background: 'rgba(255, 255, 255, 0.9)',
-  backdropFilter: 'blur(12px)',
-  WebkitBackdropFilter: 'blur(12px)',
-  borderRadius: '12px',
-  border: '1px solid rgba(255, 255, 255, 0.8)',
-  boxShadow: '0 2px 10px rgba(45, 95, 63, 0.05)',
-}
-
 // Ảnh minh họa theo môn (chỉ để trang trí khi cơ sở / đơn chưa có ảnh). Tên, emoji, màu môn lấy từ danh mục môn của BE.
 const SPORT_IMG = {
   badminton: 'https://images.unsplash.com/photo-1626224583764-f87db24ac4ea?w=320&h=320&fit=crop',
@@ -802,8 +700,10 @@ const toSuggestedCourt = (fac) => {
     dist: fac.district || fac.address?.split(',').slice(-2, -1)[0]?.trim() || '',
     name: fac.name,
     surface: fac.description || '',
-    price: `${minPrice ? `Từ ${minPrice.toLocaleString('vi-VN')} Điểm/h` : 'Liên hệ'} • ${courtCount} sân`,
-    rating: fac.reviewCount > 0 ? `${fac.averageRating} ★ (${fac.reviewCount} đánh giá)` : 'Chưa có đánh giá',
+    price: `${minPrice ? `Từ ${minPrice.toLocaleString('vi-VN')} Điểm/h` : 'Liên hệ'}${courtCount > 0 ? ` · ${courtCount} sân` : ''}`,
+    courtCount,
+    // Chỉ hiện dòng đánh giá khi đã có đánh giá
+    rating: fac.reviewCount > 0 ? { avg: fac.averageRating, count: fac.reviewCount } : null,
     img: thumb,
     isFromApi: true,
     rawFacility: fac,
@@ -833,10 +733,11 @@ const toUpcomingCard = (b) => {
     sportBadgeBg: meta.bgColor,
     sportBadgeColor: meta.color,
     time: whenText(b.startTime, b.endTime),
-    type: [sportName, b.courtName].filter(Boolean).join(' • ') || 'Đặt sân',
+    type: [sportName, b.courtName].filter(Boolean).join(' · ') || 'Đặt sân',
     surface: b.bookingStatus || b.status || '',
     deposit: b.totalAmount ? `Tổng tiền: ${vnd(b.totalAmount)}` : '',
     title: [b.facilityName, b.courtName].filter(Boolean).join(' — ') || 'Đơn đặt sân',
+    startTime: b.startTime || null,
     address: b.facilityAddress || b.address || '',
     img: b.facilityImageUrl || b.imageUrl || meta.img,
     qrCode: id,
@@ -854,13 +755,28 @@ const toLfgRow = (c) => {
     sportName: c.title || sportName || meta.name || '',
     sportEmoji: meta.emoji,
     missing: `Thiếu ${Number(c.remainingSlots) || 0} người`,
-    missingColor: '#DC2626',
-    time: [whenText(c.startTime), c.facilityName || c.courtName].filter(Boolean).join(' • '),
+    time: [whenText(c.startTime), c.facilityName || c.courtName].filter(Boolean).join(' · '),
     price: `${vnd(c.pricePerPerson ?? c.price)} / người`,
     host: c.hostName ? `Host ${c.hostName}` : '',
     img: meta.img,
     badge: lfgSkillLabel(c.skillLevelTag),
+    startTime: c.startTime || null,
+    place: c.facilityName || c.courtName || '',
+    requireApproval: Boolean(c.requireApproval),
   }
+}
+const COURTS_PREVIEW = 6
+// "14/12" theo giờ Việt Nam
+const vnDayShort = (iso) => new Date(iso).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit' })
+
+// Ghi chú trống cho từng khu; có thể kèm nút "Xem tất cả môn"
+function ZoneNote({ children, onShowAll, showAllLabel }) {
+  return (
+    <div className="hm-note">
+      {children}
+      {onShowAll && <button type="button" className="hm-btn hm-btn--sm" onClick={onShowAll}>{showAllLabel}</button>}
+    </div>
+  )
 }
 
 function Dashboard() {
@@ -874,35 +790,56 @@ function Dashboard() {
     selectedSports,
     toggleSport,
     selectAllSports,
-    selectOnlySport,
     isSportActive,
     isAllActive,
     SPORTS_LIST,
   } = useSport()
-
-  const [qrModalMatch, setQrModalMatch] = useState(null)
-  const [inspectCourtSport, setInspectCourtSport] = useState(null)
 
   // Tải danh sách cơ sở thực tế từ API /api/v1/facilities
   const [apiSuggestedCourts, setApiSuggestedCourts] = useState([])
   // Trận sắp tới (GET /api/v1/bookings/upcoming) và kèo LFG đang mở (GET /api/v1/lfgs)
   const [upcomingMatchesData, setUpcomingMatchesData] = useState([])
   const [allLfgMatches, setAllLfgMatches] = useState([])
+  // Trạng thái tải / lỗi của từng khu: null = đang tải, '' = xong, chuỗi = lỗi
+  const [upcomingStatus, setUpcomingStatus] = useState(null)
+  const [lfgStatus, setLfgStatus] = useState(null)
+  const [courtsStatus, setCourtsStatus] = useState(null)
   // Tìm kiếm cơ sở thể thao (GET /api/v1/facilities/search)
   const [courtSearchKeyword, setCourtSearchKeyword] = useState('')
   const [isSearchingCourts, setIsSearchingCourts] = useState(false)
+  // Trang chủ chỉ hiện vài cơ sở đầu, bấm "Xem tất cả" để mở hết
+  const [showAllCourts, setShowAllCourts] = useState(false)
+  // Từ khóa của lần tìm gần nhất (rỗng = đang xem danh sách mặc định)
+  const [searchedKeyword, setSearchedKeyword] = useState('')
+  // Bấm "Thử lại" thì tăng số này để tải lại đúng khu bị lỗi
+  const [upcomingReload, setUpcomingReload] = useState(0)
+  const [lfgReload, setLfgReload] = useState(0)
+  const [courtsReload, setCourtsReload] = useState(0)
 
   useEffect(() => {
     let cancelled = false
     getUpcomingBookings()
       .then((list) => enrichPlayerBookings(list))
-      .then((list) => !cancelled && setUpcomingMatchesData(list.map(toUpcomingCard)))
-      .catch((err) => console.warn('Dashboard: Không tải được lịch sắp tới:', err))
-    getLfgs({ page: 1, pageSize: 6 })
-      .then((res) => !cancelled && setAllLfgMatches((res?.items || []).map(toLfgRow)))
-      .catch((err) => console.warn('Dashboard: Không tải được kèo LFG:', err))
+      .then((list) => {
+        if (cancelled) return
+        setUpcomingMatchesData(list.map(toUpcomingCard))
+        setUpcomingStatus('')
+      })
+      .catch((err) => !cancelled && setUpcomingStatus(err?.message || 'Không tải được lịch sắp tới.'))
     return () => { cancelled = true }
-  }, [])
+  }, [upcomingReload])
+
+  useEffect(() => {
+    let cancelled = false
+    getLfgs({ page: 1, pageSize: 6 })
+      .then((res) => {
+        if (cancelled) return
+        setAllLfgMatches((res?.items || []).map(toLfgRow))
+        setLfgStatus('')
+      })
+      .catch((err) => !cancelled && setLfgStatus(err?.message || 'Không tải được kèo ghép trận.'))
+    return () => { cancelled = true }
+  }, [lfgReload])
 
   // 1. Tải danh sách cơ sở ban đầu
   useEffect(() => {
@@ -910,31 +847,32 @@ function Dashboard() {
     async function fetchApiFacilities() {
       try {
         const raw = await getFacilities()
-        if (isMounted && Array.isArray(raw) && raw.length > 0) {
-          setApiSuggestedCourts(raw.map(toSuggestedCourt))
-        }
+        if (!isMounted) return
+        if (Array.isArray(raw)) setApiSuggestedCourts(raw.map(toSuggestedCourt))
+        setCourtsStatus('')
       } catch (err) {
-        console.warn('Dashboard: Không thể kết nối API /api/v1/facilities:', err)
+        if (isMounted) setCourtsStatus(err?.message || 'Không tải được danh sách cơ sở.')
       }
     }
     fetchApiFacilities()
     return () => { isMounted = false }
-  }, [])
+  }, [courtsReload])
 
   // 4. Tìm kiếm cơ sở thể thao (GET /api/v1/facilities/search)
   const handleFacilitySearch = async (e) => {
     if (e) e.preventDefault()
+    const keyword = courtSearchKeyword.trim()
+    if (!keyword) return
     setIsSearchingCourts(true)
     try {
       const searchRes = await searchFacilities({
-        Keyword: courtSearchKeyword.trim(),
+        Keyword: keyword,
         PageSize: 12,
       })
       const results = searchRes?.items || (Array.isArray(searchRes) ? searchRes : [])
       setApiSuggestedCourts(Array.isArray(results) ? results.map(toSuggestedCourt) : [])
-      if (!Array.isArray(results) || results.length === 0) {
-        toast.info('Không tìm thấy cơ sở phù hợp với từ khóa.')
-      }
+      setCourtsStatus('')
+      setSearchedKeyword(keyword)
     } catch (err) {
       toast.error(err?.message || 'Không tìm được cơ sở, vui lòng thử lại.')
     } finally {
@@ -942,24 +880,20 @@ function Dashboard() {
     }
   }
 
-  // Danh sách trận sắp tới và kèo LFG lấy từ API (không dùng dữ liệu giả)
-  const effectiveUpcomingMatches = upcomingMatchesData
-  const effectiveLfgMatches = allLfgMatches
+  const clearFacilitySearch = () => {
+    setCourtSearchKeyword('')
+    setSearchedKeyword('')
+    setCourtsStatus(null)
+    getFacilities()
+      .then((all) => Array.isArray(all) && setApiSuggestedCourts(all.map(toSuggestedCourt)))
+      .then(() => setCourtsStatus(''))
+      .catch((err) => setCourtsStatus(err?.message || 'Không tải lại được danh sách cơ sở.'))
+  }
 
-  // Lọc dữ liệu theo môn đang chọn
-  const filteredUpcomingMatches = effectiveUpcomingMatches.filter((m) =>
-    isSportActive(m.sport)
-  )
-
-  const filteredLfgMatches = effectiveLfgMatches.filter((m) =>
-    isSportActive(m.sport)
-  )
-
-  const combinedSuggestedCourts = useMemo(() => {
-    return apiSuggestedCourts
-  }, [apiSuggestedCourts])
-
-  const filteredCourts = combinedSuggestedCourts.filter((c) => {
+  // Lọc dữ liệu theo môn đang chọn (dữ liệu lấy từ API, không dùng dữ liệu giả)
+  const filteredUpcomingMatches = upcomingMatchesData.filter((m) => isSportActive(m.sport))
+  const filteredLfgMatches = allLfgMatches.filter((m) => isSportActive(m.sport))
+  const filteredCourts = apiSuggestedCourts.filter((c) => {
     if (Array.isArray(c.sports) && c.sports.length > 0) {
       return c.sports.some((s) => isSportActive(s))
     }
@@ -967,1414 +901,263 @@ function Dashboard() {
     return isAllActive
   })
 
+  const showAllLabel = `Xem tất cả ${SPORTS_LIST.length} môn`
+  const emptyFilterAction = isAllActive ? null : selectAllSports
+  // Trận gần nhất lên khối "Trận sắp tới", các trận sau xem ở trang Vé QR
+  const nextMatch = filteredUpcomingMatches[0]
+  const visibleCourts = showAllCourts ? filteredCourts : filteredCourts.slice(0, COURTS_PREVIEW)
+  const facilityLink = (c) => ({ pathname: '/court', search: `?facilityId=${encodeURIComponent(c.id)}` })
 
   return (
-    <div className="snx-page" style={{ overflowX: 'hidden' }}>
-      {/* Đơn chia tiền đang chờ góp (mình tạo hoặc được mời) — chỉ hiện khi có */}
-      <SplitBookings />
-
-      {/* Gợi ý theo khảo sát người chơi: kèo phù hợp, sân trống trong giờ rảnh, giải hợp Elo */}
-      <HomeRecommendations />
-
-      {/* ===================== SECTION 1: WELCOME & QUICK SPORT BAR ===================== */}
-      <section
-        style={{
-          background: 'rgba(255, 255, 255, 0.90)',
-          backdropFilter: 'blur(20px)',
-          WebkitBackdropFilter: 'blur(20px)',
-          borderRadius: '20px',
-          padding: '24px 28px',
-          marginBottom: '26px',
-          border: '1px solid rgba(255, 255, 255, 0.8)',
-          boxShadow: '0 4px 24px rgba(45, 95, 63, 0.06)',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '16px',
-        }}
-      >
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: '16px',
-          }}
-        >
-          {/* Welcome Text */}
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-              <h1 className="snx-page-title">
-                Xin chào, {currentUser.name || 'bạn'} 👋
-              </h1>
-              <span
-                style={{
-                  fontSize: '11px',
-                  fontWeight: 700,
-                  background: 'linear-gradient(135deg, #EAF7EE 0%, #DCFCE7 100%)',
-                  color: '#15803D',
-                  padding: '3px 10px',
-                  borderRadius: '20px',
-                  border: '1px solid #86EFAC',
-                }}
-              >
-                {selectedSports.length === 1
-                  ? eloText(
-                      standing.forSport(selectedSports[0]),
-                      SPORTS_LIST.find((s) => s.key === selectedSports[0])?.label || '',
-                    )
-                  : eloText(standing.best)}
-              </span>
-            </div>
-            <p style={{ fontSize: '13.5px', color: '#4B5563', margin: 0, lineHeight: 1.5 }}>
-              {isAllActive
-                ? 'Đang xem toàn bộ sân & kèo cho tất cả các môn thể thao. Chọn môn bên dưới để lọc.'
-                : selectedSports.length === 1
-                ? `Đang hiển thị chuyên biệt cho ${SPORTS_LIST.find((s) => s.key === selectedSports[0])?.label || ''}.`
-                : `${selectedSports.length} môn đang được lọc hiển thị.`}
-            </p>
-            {/* Bộ lọc môn dùng chung (Trang chủ, Đặt sân, Ghép trận): bấm môn để thêm / bỏ, luôn giữ ít nhất 1 môn */}
-            <div role="group" aria-label="Lọc theo môn" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '12px' }}>
-              {SPORTS_LIST.map((s) => {
-                const active = isSportActive(s.key)
-                return (
-                  <button
-                    key={s.key}
-                    type="button"
-                    onClick={() => toggleSport(s.key)}
-                    className={`snx-sport-chip ${active ? 'active' : ''}`}
-                    style={{ flexDirection: 'row', gap: '6px', padding: '8px 12px' }}
-                    aria-pressed={active}
-                    title={isAllActive ? `Chỉ hiển thị ${s.label}` : active ? `Bỏ ${s.label}` : `Thêm ${s.label}`}
-                  >
-                    <span aria-hidden="true">{s.emoji}</span>
-                    <span className="snx-sport-chip-label">{s.label}</span>
-                  </button>
-                )
-              })}
-              {!isAllActive && (
-                <button type="button" className="snx-sport-all" onClick={selectAllSports}>Tất cả {SPORTS_LIST.length} môn</button>
-              )}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ===================== SECTION 2: ACTION CARDS ===================== */}
-      <section
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))',
-          gap: '16px',
-          marginBottom: '32px',
-        }}
-      >
-        {actionCards.map((card) => (
-          <Link
-            key={card.title}
-            to={card.link}
-            style={{
-              background: 'rgba(255, 255, 255, 0.92)',
-              backdropFilter: 'blur(16px)',
-              WebkitBackdropFilter: 'blur(16px)',
-              borderRadius: '16px',
-              padding: '20px 18px',
-              textDecoration: 'none',
-              display: 'block',
-              minWidth: 0,
-              border: '1px solid rgba(255, 255, 255, 0.8)',
-              boxShadow: '0 4px 18px rgba(45, 95, 63, 0.05)',
-              transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
-              cursor: 'pointer',
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.boxShadow = '0 10px 28px rgba(45, 95, 63, 0.12)'
-              e.currentTarget.style.transform = 'translateY(-3px)'
-              e.currentTarget.style.borderColor = '#A7F3D0'
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.boxShadow = '0 4px 18px rgba(45, 95, 63, 0.05)'
-              e.currentTarget.style.transform = 'translateY(0)'
-              e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.8)'
-            }}
-          >
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                marginBottom: '14px',
-              }}
-            >
-              <div
-                style={{
-                  width: '54px',
-                  height: '54px',
-                  borderRadius: '12px',
-                  background: card.iconBg,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  boxShadow: '0 2px 8px rgba(0,0,0,0.04)',
-                }}
-              >
-                <span
-                  className="material-symbols-outlined"
-                  style={{ fontSize: '28px', color: card.iconColor }}
+    <div className="snx-page hm-page">
+      <div className="hm-wrap">
+        {/* Lời chào + lọc môn */}
+        <header className="hm-hello">
+          <h1>Chào {currentUser.name || 'bạn'}, hôm nay chơi gì?</h1>
+          {/* Bộ lọc môn dùng chung (Trang chủ, Đặt sân, Ghép trận): bấm môn để thêm / bỏ, luôn giữ ít nhất 1 môn */}
+          <div className="hm-chips" role="group" aria-label="Lọc theo môn">
+            <button type="button" className="hm-chip" onClick={selectAllSports} aria-pressed={isAllActive}>Tất cả</button>
+            {SPORTS_LIST.map((s) => {
+              const active = isSportActive(s.key)
+              return (
+                <button
+                  key={s.key}
+                  type="button"
+                  className="hm-chip hm-chip--sport"
+                  style={sportStyle(s.key)}
+                  onClick={() => toggleSport(s.key)}
+                  aria-pressed={!isAllActive && active}
+                  title={isAllActive ? `Chỉ hiển thị ${s.label}` : active ? `Bỏ ${s.label}` : `Thêm ${s.label}`}
                 >
-                  {card.icon}
+                  {s.label}
+                </button>
+              )
+            })}
+          </div>
+        </header>
+
+        {/* Đơn chia tiền đang chờ góp (mình tạo hoặc được mời) — chỉ hiện khi có */}
+        <div className="hm-split">
+          <SplitBookings />
+        </div>
+
+        {/* Trận sắp tới gần nhất (chỉ hiện khi có trận) */}
+        {upcomingStatus === null ? (
+          <div className="hm-skeleton" style={{ height: 96 }} aria-busy="true" aria-label="Đang tải trận sắp tới" />
+        ) : upcomingStatus ? (
+          <ZoneError onRetry={() => { setUpcomingStatus(null); setUpcomingReload((n) => n + 1) }}>Không tải được lịch sắp tới: {upcomingStatus}</ZoneError>
+        ) : nextMatch ? (
+          <section className="hm-next" aria-label="Trận sắp tới của bạn">
+            <img className="hm-next-photo" src={nextMatch.img} alt="" />
+            <div className="hm-next-body">
+              <div className="hm-next-head">
+                <h2 className="hm-next-time">
+                  {nextMatch.startTime ? `${vnClock(nextMatch.startTime)} · ${vnDayLabel(nextMatch.startTime)}` : nextMatch.time}
+                </h2>
+                <span className="hm-tag" style={sportStyle(nextMatch.sport)}>
+                  Trận sắp tới{nextMatch.sportName ? ` · ${nextMatch.sportName}` : ''}
                 </span>
               </div>
-              <span
-                className="material-symbols-outlined"
-                style={{ display: 'none' }}
-              >
-                arrow_forward
-              </span>
-            </div>
-            <p
-              style={{
-                margin: '0 0 6px 0',
-                fontWeight: 800,
-                fontSize: '15px',
-                color: '#1C3524',
-              }}
-            >
-              {card.title}
-            </p>
-            <p style={{ margin: 0, fontSize: '12.5px', color: '#6B7280', lineHeight: 1.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              {card.desc}
-            </p>
-          </Link>
-        ))}
-      </section>
-
-      {/* ===================== SECTION 3: UPCOMING MATCHES ===================== */}
-      <section style={{ marginBottom: '32px' }}>
-        <div style={SECTION_HEADER_STYLE}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span
-              style={{
-                width: '10px',
-                height: '10px',
-                borderRadius: '50%',
-                background: '#15803D',
-                display: 'inline-block',
-                boxShadow: '0 0 8px #15803D',
-              }}
-            />
-            <h2 style={{ margin: 0, fontSize: '17px', fontWeight: 800, color: '#1C3524' }}>
-              Trận đấu kế tiếp của bạn ({filteredUpcomingMatches.length})
-            </h2>
-          </div>
-          <Link
-            to="/community"
-            style={{ fontSize: '13px', color: '#15803D', textDecoration: 'none', fontWeight: 700 }}
-          >
-            Lịch thi đấu cá nhân ›
-          </Link>
-        </div>
-
-        {filteredUpcomingMatches.length === 0 ? (
-          <div
-            style={{
-              background: 'rgba(255, 255, 255, 0.85)',
-              borderRadius: '16px',
-              padding: '32px',
-              textAlign: 'center',
-              border: '1px dashed #D1D5DB',
-            }}
-          >
-            <p style={{ margin: '0 0 8px', fontSize: '14px', fontWeight: 700, color: '#374151' }}>
-              {selectedSports.length === 0
-                ? 'Chưa chọn môn nào để hiển thị trận đấu'
-                : 'Không có trận đấu sắp tới nào cho bộ lọc này'}
-            </p>
-            <button
-              onClick={selectAllSports}
-              style={{
-                background: '#15803D',
-                color: '#fff',
-                border: 'none',
-                borderRadius: '8px',
-                padding: '8px 16px',
-                fontSize: '12px',
-                fontWeight: 700,
-                cursor: 'pointer',
-              }}
-            >
-              Xem tất cả 5 môn
-            </button>
-          </div>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-            {filteredUpcomingMatches.map((m) => (
-              <div
-                key={m.id}
-                style={{
-                  background: 'rgba(255, 255, 255, 0.92)',
-                  backdropFilter: 'blur(16px)',
-                  WebkitBackdropFilter: 'blur(16px)',
-                  borderRadius: '16px',
-                  border: '1px solid rgba(255, 255, 255, 0.8)',
-                  boxShadow: '0 4px 20px rgba(45, 95, 63, 0.05)',
-                  padding: '18px 22px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '18px',
-                  transition: 'box-shadow 0.2s',
-                }}
-              >
-                {/* Court image & mini diagram */}
-                <div style={{ position: 'relative', flexShrink: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <div style={{ position: 'relative' }}>
-                    <img
-                      src={m.img}
-                      alt={m.title}
-                      style={{
-                        width: '104px',
-                        height: '84px',
-                        borderRadius: '12px',
-                        objectFit: 'cover',
-                        display: 'block',
-                      }}
-                    />
-                    <span
-                      style={{
-                        position: 'absolute',
-                        bottom: '4px',
-                        right: '4px',
-                        background: 'rgba(0, 0, 0, 0.65)',
-                        backdropFilter: 'blur(4px)',
-                        color: '#fff',
-                        fontSize: '12px',
-                        padding: '2px 4px',
-                        borderRadius: '6px',
-                        lineHeight: 1,
-                      }}
-                    >
-                      {m.sportEmoji}
-                    </span>
-                  </div>
-
-                  {/* Sơ đồ kỹ thuật sân chuẩn thi đấu quốc tế */}
-                  <div
-                    onClick={() => setInspectCourtSport(m.sport)}
-                    style={{
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                      background: '#F9FAFB',
-                      border: '1px solid #E5E7EB',
-                      borderRadius: '8px',
-                      padding: 0, maxWidth: 0, maxHeight: 0, overflow: 'hidden', opacity: 0, pointerEvents: 'none', position: 'absolute',
-                      boxShadow: '0 1px 3px rgba(0,0,0,0.04)',
-                      cursor: 'pointer',
-                      transition: 'all 0.15s ease-in-out',
-                    }}
-                    title={`Bấm để xem bản vẽ quy chuẩn kỹ thuật sân ${m.sportName} chi tiết`}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.transform = 'scale(1.06)'
-                      e.currentTarget.style.borderColor = '#15803D'
-                      e.currentTarget.style.boxShadow = '0 3px 8px rgba(21,128,61,0.18)'
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.transform = 'scale(1)'
-                      e.currentTarget.style.borderColor = '#E5E7EB'
-                      e.currentTarget.style.boxShadow = '0 1px 3px rgba(0,0,0,0.04)'
-                    }}
-                  >
-                    <SportCourtDiagram sport={m.sport} width={52} height={28} />
-                    <span style={{ fontSize: '8.5px', fontWeight: 800, color: '#15803D', marginTop: '3px', textTransform: 'uppercase', letterSpacing: '0.2px' }}>
-                      QUY CHUẨN 🔍
-                    </span>
-                  </div>
-                </div>
-
-                {/* Info */}
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '8px',
-                      marginBottom: '5px',
-                      flexWrap: 'wrap',
-                    }}
-                  >
-                    <span
-                      style={{
-                        fontSize: '11px',
-                        fontWeight: 700,
-                        color: m.sportBadgeColor,
-                        background: m.sportBadgeBg,
-                        padding: '2px 8px',
-                        borderRadius: '6px',
-                      }}
-                    >
-                      {m.sportName}
-                    </span>
-                    <span style={{ fontSize: '12.5px', fontWeight: 700, color: '#15803D' }}>
-                      {m.time}
-                    </span>
-                    <span style={{ color: '#D1D5DB', fontSize: '12px' }}>•</span>
-                    <span style={{ fontSize: '12.5px', color: '#4B5563', fontWeight: 500 }}>
-                      {m.type}
-                    </span>
-                    {m.surface && (
-                      <>
-                        <span style={{ color: '#D1D5DB', fontSize: '12px' }}>•</span>
-                        <span
-                          style={{
-                            fontSize: '11.5px',
-                            color: '#1E40AF',
-                            background: '#EFF6FF',
-                            padding: '2px 8px',
-                            borderRadius: '6px',
-                            fontWeight: 600,
-                          }}
-                        >
-                          🏟️ {m.surface}
-                        </span>
-                      </>
-                    )}
-                    <span style={{ color: '#D1D5DB', fontSize: '12px' }}>•</span>
-                    <span
-                      style={{
-                        fontSize: '12px',
-                        color: '#047857',
-                        background: '#DCFCE7',
-                        padding: '2px 8px',
-                        borderRadius: '6px',
-                        fontWeight: 600,
-                      }}
-                    >
-                      {m.deposit}
-                    </span>
-                  </div>
-
-                  <p
-                    style={{
-                      margin: '0 0 6px 0',
-                      fontWeight: 800,
-                      fontSize: '16px',
-                      color: '#1C3524',
-                    }}
-                  >
-                    {m.title}
-                  </p>
-
-                  <p
-                    style={{
-                      margin: 0,
-                      fontSize: '12.5px',
-                      color: '#6B7280',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '4px',
-                    }}
-                  >
-                    <span className="material-symbols-outlined" style={{ fontSize: '16px', color: '#15803D' }}>
-                      location_on
-                    </span>
-                    {m.address}
-                  </p>
-                </div>
-
-                {/* QR button */}
+              <span className="hm-next-place">{nextMatch.title}</span>
+              <span className="hm-next-meta">{[nextMatch.address, nextMatch.deposit].filter(Boolean).join(' · ')}</span>
+              <div className="hm-next-actions">
                 <button
                   type="button"
-                  onClick={() => navigate(`/qr-pass?type=booking&bookingId=${encodeURIComponent(m.bookingId)}`)}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    background: 'linear-gradient(135deg, #2D5F3F 0%, #15803D 100%)',
-                    color: '#fff',
-                    border: 'none',
-                    borderRadius: '12px',
-                    padding: '11px 18px',
-                    fontWeight: 700,
-                    fontSize: '13px',
-                    cursor: 'pointer',
-                    flexShrink: 0,
-                    boxShadow: '0 4px 12px rgba(45, 95, 63, 0.25)',
-                    transition: 'all 0.2s',
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.transform = 'translateY(-1px)'
-                    e.currentTarget.style.boxShadow = '0 6px 18px rgba(45, 95, 63, 0.32)'
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.transform = 'none'
-                    e.currentTarget.style.boxShadow = '0 4px 12px rgba(45, 95, 63, 0.25)'
-                  }}
+                  className="hm-btn hm-btn--primary"
+                  onClick={() => navigate(`/qr-pass?type=booking&bookingId=${encodeURIComponent(nextMatch.bookingId)}`)}
                 >
-                  <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
-                    qr_code_2
-                  </span>
-                  Mã QR Vào Sân
+                  <span className="material-symbols-outlined" aria-hidden="true">qr_code_2</span>
+                  Mở mã QR check-in
                 </button>
+                <Link className="hm-btn hm-btn--ghost" to="/qr-pass">
+                  {filteredUpcomingMatches.length > 1 ? `Xem cả ${filteredUpcomingMatches.length} trận` : 'Vé check-in của tôi'}
+                </Link>
               </div>
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* ===================== SECTION 4: LFG + SUGGESTED COURTS ===================== */}
-      <section
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 380px), 1fr))',
-          gap: '24px',
-          marginBottom: '36px',
-        }}
-      >
-        {/* LFG Column */}
-        <div style={{ minWidth: 0 }}>
-          <div style={SECTION_HEADER_STYLE}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span className="material-symbols-outlined" style={{ fontSize: '20px', color: '#15803D' }}>
-                groups
-              </span>
-              <h2 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: '#1C3524' }}>
-                Kèo ghép trận LFG ({filteredLfgMatches.length})
-              </h2>
             </div>
-            <Link
-              to="/community"
-              style={{ fontSize: '13px', color: '#15803D', textDecoration: 'none', fontWeight: 700 }}
-            >
-              Xem tất cả kèo ›
+          </section>
+        ) : null}
+
+        {/* Lối tắt; chưa có trận thì thêm một dòng trạng thái ngắn */}
+        <nav className="hm-start" aria-label="Lối tắt">
+          {upcomingStatus === '' && !nextMatch && (
+            <p className="hm-start-note">
+              {upcomingMatchesData.length > 0 ? 'Không có trận sắp tới cho môn đang chọn.' : 'Bạn chưa có trận nào sắp tới.'}{' '}
+              Đặt một ca hoặc vào một kèo đang thiếu người để bắt đầu.
+            </p>
+          )}
+          <div className="hm-shortcuts">
+            <Link className="hm-shortcut" to="/court-finder">Đặt sân</Link>
+            <Link className="hm-shortcut" to="/community">Tìm kèo</Link>
+            <Link className="hm-shortcut" to="/tournament">Giải đấu</Link>
+            <Link className="hm-shortcut" to="/qr-pass">Vé QR của tôi</Link>
+          </div>
+        </nav>
+
+        {/* Gợi ý theo khảo sát người chơi: kèo phù hợp, sân trống trong giờ rảnh, giải hợp Elo */}
+        {/* Elo nằm cạnh gợi ý vì trình độ quyết định gợi ý nào hợp */}
+        <HomeRecommendations
+          level={(
+            <Link className="hm-elo" to="/assessment" title="Elo tạm tính cho tới khi bạn đủ số trận để xếp hạng ổn định. Bấm để xem Elo và khảo sát trình độ.">
+              {selectedSports.length === 1
+                ? eloText(
+                    standing.forSport(selectedSports[0]),
+                    SPORTS_LIST.find((s) => s.key === selectedSports[0])?.label || '',
+                  )
+                : eloText(standing.best)}
             </Link>
+          )}
+        />
+
+        {/* Tìm sân: tìm cơ sở + thẻ cơ sở có ảnh */}
+        <section className="hm-section" aria-label="Tìm sân">
+          <div className="hm-head">
+            <h2>Tìm sân</h2>
+            <Link to="/court-finder">Mở bản đồ sân</Link>
           </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            {filteredLfgMatches.length === 0 ? (
-              <div
-                style={{
-                  background: 'rgba(255, 255, 255, 0.85)',
-                  borderRadius: '14px',
-                  padding: '28px',
-                  textAlign: 'center',
-                  border: '1px dashed #D1D5DB',
-                }}
-              >
-                <p style={{ margin: '0 0 8px', fontSize: '13.5px', fontWeight: 600, color: '#4B5563' }}>
-                  {selectedSports.length === 0
-                    ? 'Chưa chọn môn nào để hiển thị kèo ghép'
-                    : 'Không có kèo ghép nào cho bộ lọc này'}
-                </p>
-                <button
-                  type="button"
-                  onClick={selectAllSports}
-                  style={{
-                    background: '#15803D',
-                    color: '#fff',
-                    border: 'none',
-                    borderRadius: '8px',
-                    padding: '7px 16px',
-                    fontSize: '12px',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                  }}
-                >
-                  Xem tất cả 5 môn
-                </button>
-              </div>
-            ) : (
-              filteredLfgMatches.map((m) => (
-                <div
-                  key={m.id}
-                  style={{
-                    background: 'rgba(255, 255, 255, 0.92)',
-                    backdropFilter: 'blur(16px)',
-                    WebkitBackdropFilter: 'blur(16px)',
-                    borderRadius: '14px',
-                    border: '1px solid rgba(255, 255, 255, 0.8)',
-                    boxShadow: '0 2px 10px rgba(45, 95, 63, 0.04)',
-                    padding: '14px 16px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '14px',
-                    transition: 'all 0.2s',
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.boxShadow = '0 6px 18px rgba(45, 95, 63, 0.09)'
-                    e.currentTarget.style.transform = 'translateY(-1.5px)'
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.boxShadow = '0 2px 10px rgba(45, 95, 63, 0.04)'
-                    e.currentTarget.style.transform = 'none'
-                  }}
-                >
-                  <div style={{ position: 'relative', flexShrink: 0 }}>
-                    <img
-                      src={m.img}
-                      alt={m.sportName}
-                      style={{
-                        width: '56px',
-                        height: '56px',
-                        borderRadius: '10px',
-                        objectFit: 'cover',
-                        display: 'block',
-                      }}
-                    />
-                    <span
-                      style={{
-                        position: 'absolute',
-                        top: '-4px',
-                        left: '-4px',
-                        fontSize: '14px',
-                        background: '#fff',
-                        borderRadius: '50%',
-                        padding: '1px',
-                        boxShadow: '0 1px 4px rgba(0,0,0,0.15)',
-                      }}
-                    >
-                      {m.sportEmoji}
-                    </span>
-                  </div>
-
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '3px', flexWrap: 'wrap' }}>
-                      <span style={{ fontSize: '13.5px', fontWeight: 800, color: '#1C3524' }}>
-                        {m.sportName}
-                      </span>
-                      <span
-                        style={{
-                          fontSize: '11px',
-                          fontWeight: 700,
-                          color: m.missingColor,
-                          background: '#FEE2E2',
-                          padding: '1px 6px',
-                          borderRadius: '4px',
-                        }}
-                      >
-                        {m.missing}
-                      </span>
-                      {m.badge && (
-                        <span
-                          style={{
-                            fontSize: '10px',
-                            fontWeight: 700,
-                            color: '#15803D',
-                            background: '#DCFCE7',
-                            padding: '1px 5px',
-                            borderRadius: '4px',
-                          }}
-                        >
-                          {m.badge}
-                        </span>
-                      )}
-                    </div>
-                    <p style={{ margin: '0 0 3px 0', fontSize: '12px', color: '#4B5563' }}>
-                      {m.time}
-                    </p>
-                    <p style={{ margin: 0, fontSize: '11.5px', color: '#6B7280' }}>
-                      <strong style={{ color: '#15803D' }}>{m.price}</strong> • {m.host}
-                    </p>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => navigate('/community')}
-                    style={{
-                      background: 'linear-gradient(135deg, #2D5F3F 0%, #15803D 100%)',
-                      color: '#fff',
-                      border: 'none',
-                      borderRadius: '10px',
-                      padding: '8px 14px',
-                      fontSize: '12.5px',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                      flexShrink: 0,
-                      boxShadow: '0 2px 8px rgba(45, 95, 63, 0.2)',
-                      transition: 'all 0.2s',
-                    }}
-                    onMouseEnter={(e) => (e.currentTarget.style.filter = 'brightness(1.1)')}
-                    onMouseLeave={(e) => (e.currentTarget.style.filter = 'none')}
-                  >
-                    Vào Slot
-                  </button>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-
-        {/* Suggested Courts Column */}
-        <div style={{ minWidth: 0 }}>
-          <div style={SECTION_HEADER_STYLE}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span className="material-symbols-outlined" style={{ fontSize: '20px', color: '#15803D' }}>
-                stadium
-              </span>
-              <h2 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: '#1C3524' }}>
-                Gợi ý sân trống giờ đẹp ({filteredCourts.length})
-              </h2>
-            </div>
-            <Link
-              to="/court-finder"
-              style={{ fontSize: '13px', color: '#15803D', textDecoration: 'none', fontWeight: 700 }}
-            >
-              Mở bản đồ sân ›
-            </Link>
-          </div>
-
           {/* Thanh tìm kiếm nhanh cơ sở theo từ khóa GET /api/v1/facilities/search */}
-          <form
-            onSubmit={handleFacilitySearch}
-            style={{
-              display: 'flex',
-              gap: '8px',
-              marginBottom: '14px',
-            }}
-          >
-            <div
-              style={{
-                flex: 1,
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                background: '#FFFFFF',
-                borderRadius: '12px',
-                border: '1px solid #E5E7EB',
-                padding: '6px 12px',
-                boxShadow: '0 1px 3px rgba(0,0,0,0.04)',
-              }}
-            >
-              <span className="material-symbols-outlined" style={{ fontSize: '18px', color: '#9CA3AF' }}>
-                search
-              </span>
+          <form className="hm-search" onSubmit={handleFacilitySearch} role="search">
+            <label className="hm-search-field">
+              <span className="material-symbols-outlined" aria-hidden="true">search</span>
               <input
                 type="text"
+                aria-label="Tìm cơ sở theo địa chỉ"
                 placeholder="Tên đường, phường, tỉnh..."
                 value={courtSearchKeyword}
                 onChange={(e) => setCourtSearchKeyword(e.target.value)}
-                style={{
-                  border: 'none',
-                  outline: 'none',
-                  width: '100%',
-                  fontSize: '13px',
-                  color: '#1F2937',
-                  background: 'transparent',
-                }}
               />
               {courtSearchKeyword && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCourtSearchKeyword('')
-                    getFacilities().then((all) => Array.isArray(all) && setApiSuggestedCourts(all.map(toSuggestedCourt)))
-                  }}
-                  style={{
-                    border: 'none',
-                    background: 'transparent',
-                    cursor: 'pointer',
-                    color: '#9CA3AF',
-                    padding: 0,
-                  }}
-                >
-                  <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>close</span>
+                <button type="button" className="hm-search-clear" onClick={searchedKeyword ? clearFacilitySearch : () => setCourtSearchKeyword('')} aria-label="Xóa từ khóa">
+                  <span className="material-symbols-outlined">close</span>
                 </button>
               )}
-            </div>
-            <button
-              type="submit"
-              disabled={isSearchingCourts}
-              style={{
-                background: '#15803D',
-                color: '#FFFFFF',
-                border: 'none',
-                borderRadius: '12px',
-                padding: '0 16px',
-                fontSize: '13px',
-                fontWeight: 700,
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '4px',
-              }}
-            >
+            </label>
+            <button type="submit" className="hm-btn hm-btn--primary" disabled={isSearchingCourts || !courtSearchKeyword.trim()}>
               {isSearchingCourts ? 'Đang tìm...' : 'Tìm kiếm'}
             </button>
           </form>
+          {searchedKeyword && courtsStatus === '' && filteredCourts.length > 0 && (
+            <p className="hm-result-line">
+              {filteredCourts.length} cơ sở cho “{searchedKeyword}” ·{' '}
+              <button type="button" className="hm-link-btn" onClick={clearFacilitySearch}>Xóa tìm kiếm</button>
+            </p>
+          )}
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            {filteredCourts.length === 0 ? (
-              <div
-                style={{
-                  background: 'rgba(255, 255, 255, 0.85)',
-                  borderRadius: '14px',
-                  padding: '28px',
-                  textAlign: 'center',
-                  border: '1px dashed #D1D5DB',
-                }}
-              >
-                <p style={{ margin: '0 0 8px', fontSize: '13.5px', fontWeight: 600, color: '#4B5563' }}>
-                  {selectedSports.length === 0
-                    ? 'Chưa chọn môn nào để hiển thị sân trống'
-                    : 'Không có sân trống nào cho bộ lọc này'}
-                </p>
-                <button
-                  type="button"
-                  onClick={selectAllSports}
-                  style={{
-                    background: '#15803D',
-                    color: '#fff',
-                    border: 'none',
-                    borderRadius: '8px',
-                    padding: '7px 16px',
-                    fontSize: '12px',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                  }}
-                >
-                  Xem tất cả 5 môn
-                </button>
+          {courtsStatus === null ? (
+            <div className="hm-cards" aria-busy="true">
+              <div className="hm-skeleton" style={{ height: 280 }} /><div className="hm-skeleton" style={{ height: 280 }} /><div className="hm-skeleton" style={{ height: 280 }} />
+            </div>
+          ) : courtsStatus ? (
+            <ZoneError onRetry={() => { setCourtsStatus(null); setCourtsReload((n) => n + 1) }}>Không tải được danh sách cơ sở: {courtsStatus}</ZoneError>
+          ) : filteredCourts.length === 0 ? (
+            searchedKeyword && apiSuggestedCourts.length === 0 ? (
+              <div className="hm-note">
+                Không tìm thấy cơ sở nào cho “{searchedKeyword}”. Thử tên đường hoặc phường khác, hoặc xem trên bản đồ.
+                <div className="hm-note-actions">
+                  <button type="button" className="hm-btn hm-btn--sm" onClick={clearFacilitySearch}>Xóa tìm kiếm</button>
+                  <Link className="hm-btn hm-btn--sm hm-btn--ghost" to="/court-finder">Mở bản đồ sân</Link>
+                </div>
               </div>
             ) : (
-              filteredCourts.map((c) => (
-                <div
-                  key={c.id}
-                  style={{
-                    background: 'rgba(255, 255, 255, 0.92)',
-                    backdropFilter: 'blur(16px)',
-                    WebkitBackdropFilter: 'blur(16px)',
-                    borderRadius: '14px',
-                    border: '1px solid rgba(255, 255, 255, 0.8)',
-                    boxShadow: '0 2px 10px rgba(45, 95, 63, 0.04)',
-                    padding: '14px 16px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '14px',
-                    transition: 'all 0.2s',
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.boxShadow = '0 6px 18px rgba(45, 95, 63, 0.09)'
-                    e.currentTarget.style.transform = 'translateY(-1.5px)'
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.boxShadow = '0 2px 10px rgba(45, 95, 63, 0.04)'
-                    e.currentTarget.style.transform = 'none'
-                  }}
-                >
-                  {/* Court image & mini diagram preview */}
-                  <div style={{ position: 'relative', flexShrink: 0, display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <div style={{ position: 'relative' }}>
-                      <img
-                        src={c.img}
-                        alt={c.name}
-                        style={{
-                          width: '108px',
-                          height: '84px',
-                          borderRadius: '10px',
-                          objectFit: 'cover',
-                          display: 'block',
-                        }}
-                      />
-                      <span
-                        style={{
-                          position: 'absolute',
-                          top: '-4px',
-                          left: '-4px',
-                          fontSize: '14px',
-                          background: '#fff',
-                          borderRadius: '50%',
-                          padding: '1px',
-                          boxShadow: '0 1px 4px rgba(0,0,0,0.15)',
-                        }}
-                      >
-                        {c.sportEmoji}
-                      </span>
-                    </div>
-
-                    {/* Sơ đồ sân chuẩn kỹ thuật quốc tế */}
-                    <div
-                      onClick={() => setInspectCourtSport(c.sport)}
-                      style={{
-                        display: 'flex',
-                        flexDirection: 'column',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        background: '#F9FAFB',
-                        border: '1px solid #E5E7EB',
-                        borderRadius: '6px',
-                        padding: 0, maxWidth: 0, maxHeight: 0, overflow: 'hidden', opacity: 0, pointerEvents: 'none', position: 'absolute',
-                        cursor: 'pointer',
-                        transition: 'all 0.15s ease-in-out',
-                      }}
-                      title={`Bấm xem bản vẽ quy chuẩn & kích thước thực tế sân ${c.name}`}
-                      onMouseEnter={(e) => {
-                        e.currentTarget.style.transform = 'scale(1.06)'
-                        e.currentTarget.style.borderColor = '#15803D'
-                        e.currentTarget.style.boxShadow = '0 2px 6px rgba(21,128,61,0.18)'
-                      }}
-                      onMouseLeave={(e) => {
-                        e.currentTarget.style.transform = 'scale(1)'
-                        e.currentTarget.style.borderColor = '#E5E7EB'
-                        e.currentTarget.style.boxShadow = 'none'
-                      }}
-                    >
-                      <SportCourtDiagram sport={c.sport} width={46} height={26} />
-                      <span style={{ fontSize: '8px', fontWeight: 800, color: '#15803D', marginTop: '2px', textTransform: 'uppercase', letterSpacing: '0.2px' }}>
-                        QUY CHUẨN 🔍
-                      </span>
-                    </div>
-                  </div>
-
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '2px', flexWrap: 'wrap' }}>
-                      <span
-                        style={{
-                          fontSize: '11px',
-                          fontWeight: 700,
-                          color: '#15803D',
-                          background: '#DCFCE7',
-                          padding: '1px 6px',
-                          borderRadius: '4px',
-                        }}
-                      >
-                        {c.slot}
-                      </span>
-                      {c.dist && <span style={{ fontSize: '11px', color: '#6B7280' }}>• {c.dist}</span>}
-                    </div>
-                    <p
-                      style={{
-                        margin: '0 0 2px 0',
-                        fontSize: '13.5px',
-                        fontWeight: 800,
-                        color: '#1C3524',
-                      }}
-                    >
-                      {c.name}
-                    </p>
-                    {facilityDiscountPercent(c.rawFacility) > 0 && (
-                      <div style={{ margin: '2px 0 4px' }}><BulkDiscountBadge percent={facilityDiscountPercent(c.rawFacility)} /></div>
-                    )}
-                    {c.surface && (
-                      <p style={{ margin: '0 0 2px 0', fontSize: '11px', color: '#047857', fontWeight: 600 }}>
-                        🏟️ {String(c.surface).replace(/\s*\[TEST\]\s*/gi, '').trim()}
-                      </p>
-                    )}
-                    <p style={{ margin: 0, fontSize: '11.5px', color: '#6B7280' }}>
-                      {c.price} • {c.rating}
-                    </p>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (c.rawFacility) {
-                        navigate('/court', { state: { facility: c.rawFacility, facilityId: c.id } })
-                      } else {
-                        navigate('/court-finder')
-                      }
-                    }}
-                    style={{
-                      background: '#EAF7EE',
-                      color: '#15803D',
-                      border: '1px solid #86EFAC',
-                      borderRadius: '10px',
-                      padding: '8px 14px',
-                      fontSize: '12.5px',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                      flexShrink: 0,
-                      transition: 'all 0.2s',
-                    }}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.background = '#15803D'
-                      e.currentTarget.style.color = '#fff'
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.background = '#EAF7EE'
-                      e.currentTarget.style.color = '#15803D'
-                    }}
-                  >
-                    Đặt Sân
-                  </button>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-      </section>
-
-      {/* ===================== QR CODE MODAL ===================== */}
-      {qrModalMatch && (
-        <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(0, 0, 0, 0.5)',
-            backdropFilter: 'blur(8px)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 100,
-            padding: '16px',
-          }}
-          onClick={() => setQrModalMatch(null)}
-        >
-          <div
-            style={{
-              background: '#fff',
-              borderRadius: '24px',
-              padding: '28px',
-              maxWidth: '380px',
-              width: '100%',
-              textAlign: 'center',
-              boxShadow: '0 20px 50px rgba(0,0,0,0.2)',
-              position: 'relative',
-            }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div
-              style={{
-                width: '48px',
-                height: '48px',
-                borderRadius: '14px',
-                background: '#EAF7EE',
-                color: '#15803D',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                margin: '0 auto 12px',
-              }}
-            >
-              <span className="material-symbols-outlined" style={{ fontSize: '26px' }}>
-                qr_code_2
-              </span>
-            </div>
-
-            <h3 style={{ margin: '0 0 6px', fontSize: '18px', fontWeight: 800, color: '#1C3524' }}>
-              Mã QR Check-in Vào Cổng
-            </h3>
-            <p style={{ margin: '0 0 16px', fontSize: '12.5px', color: '#6B7280' }}>
-              Quét tại cổng turnstile IoT tại <strong>{qrModalMatch.title}</strong>
-            </p>
-
-            {/* QR Mock graphic */}
-            <div
-              style={{
-                background: '#F9FAFB',
-                border: '2px dashed #D1D5DB',
-                borderRadius: '16px',
-                padding: '20px',
-                display: 'inline-block',
-                marginBottom: '16px',
-              }}
-            >
-              <QRCodeSVG value={String(qrModalMatch.qrCode || '')} size={160} style={{ display: 'block' }} />
-              <span
-                style={{
-                  display: 'block',
-                  marginTop: '10px',
-                  fontFamily: 'monospace',
-                  fontWeight: 700,
-                  fontSize: '13px',
-                  color: '#15803D',
-                  letterSpacing: '1px',
-                }}
-              >
-                {qrModalMatch.qrCode}
-              </span>
-            </div>
-
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                justifyContent: 'center',
-                fontSize: '12px',
-                color: '#15803D',
-                marginBottom: '18px',
-                background: '#F0FDF4',
-                padding: '8px',
-                borderRadius: '10px',
-              }}
-            >
-              <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>
-                verified_user
-              </span>
-              <span>Ký quỹ Escrow đã khóa 100% tự động</span>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setQrModalMatch(null)}
-              style={{
-                width: '100%',
-                padding: '11px',
-                background: '#15803D',
-                color: '#fff',
-                border: 'none',
-                borderRadius: '12px',
-                fontWeight: 700,
-                fontSize: '13.5px',
-                cursor: 'pointer',
-              }}
-            >
-              Đóng
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* ===================== MODAL BẢN VẼ KỸ THUẬT QUY CHUẨN THI ĐẤU QUỐC TẾ ===================== */}
-      {inspectCourtSport && (
-        <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            zIndex: 9999,
-            background: 'rgba(11, 19, 43, 0.78)',
-            backdropFilter: 'blur(8px)',
-            WebkitBackdropFilter: 'blur(8px)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '16px',
-            animation: 'fadeIn 0.2s ease-out',
-          }}
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setInspectCourtSport(null)
-          }}
-        >
-          <div
-            style={{
-              background: '#FFFFFF',
-              borderRadius: '24px',
-              maxWidth: '920px',
-              width: '100%',
-              maxHeight: '92vh',
-              overflowY: 'auto',
-              boxShadow: '0 24px 60px rgba(0, 0, 0, 0.35)',
-              border: '1px solid rgba(255, 255, 255, 0.2)',
-              position: 'relative',
-              display: 'flex',
-              flexDirection: 'column',
-            }}
-          >
-            {/* Header */}
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                padding: '20px 24px 16px',
-                borderBottom: '1px solid #E5E7EB',
-                background: 'linear-gradient(to right, #F8FAFC, #F0FDF4)',
-                borderTopLeftRadius: '24px',
-                borderTopRightRadius: '24px',
-                position: 'sticky',
-                top: 0,
-                zIndex: 10,
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                <span
-                  style={{
-                    fontSize: '28px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    width: '46px',
-                    height: '46px',
-                    borderRadius: '14px',
-                    background: '#DCFCE7',
-                    border: '1px solid #86EFAC',
-                  }}
-                >
-                  {SPORTS_LIST.find((s) => s.key === inspectCourtSport)?.emoji || '🏟️'}
-                </span>
-                <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 800, color: '#0F172A' }}>
-                      Bản Vẽ Quy Chuẩn Kỹ Thuật {SPORT_COURT_STANDARDS[inspectCourtSport]?.sportName}
-                    </h3>
-                    <span
-                      style={{
-                        fontSize: '11px',
-                        fontWeight: 800,
-                        color: '#15803D',
-                        background: '#DCFCE7',
-                        padding: '2px 8px',
-                        borderRadius: '6px',
-                        border: '1px solid #86EFAC',
-                      }}
-                    >
-                      {SPORT_COURT_STANDARDS[inspectCourtSport]?.federation?.split('(')[0]?.trim()}
-                    </span>
-                  </div>
-                  <p style={{ margin: '3px 0 0', fontSize: '12.5px', color: '#64748B' }}>
-                    Chuẩn quốc tế chính thức: {SPORT_COURT_STANDARDS[inspectCourtSport]?.federation}
-                  </p>
-                </div>
+              <ZoneNote onShowAll={emptyFilterAction} showAllLabel={showAllLabel}>Không có cơ sở nào cho môn đang chọn.</ZoneNote>
+            )
+          ) : (
+            <>
+              <div className="hm-cards hm-cards--facility">
+                {visibleCourts.map((c) => {
+                  const bookable = Boolean(c.rawFacility) && c.courtCount > 0
+                  return (
+                    <article key={c.id} className="hm-card hm-card--facility">
+                      <Link to={facilityLink(c)} state={{ facility: c.rawFacility, facilityId: c.id }} tabIndex={-1} aria-hidden="true">
+                        <img className="hm-card-photo" src={c.img} alt="" loading="lazy" />
+                      </Link>
+                      <div className="hm-card-body">
+                        {c.sports.length > 0 && (
+                          <div className="hm-tags">
+                            {c.sports.map((k) => (
+                              <span key={k} className="hm-tag" style={sportStyle(k)}>
+                                {SPORTS_LIST.find((s) => s.key === k)?.label || sportMetaOf(k).shortName || 'Môn khác'}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                        <Link className="hm-card-title hm-card-link" to={facilityLink(c)} state={{ facility: c.rawFacility, facilityId: c.id }}>{c.name}</Link>
+                        <span className="hm-card-meta">{[c.dist, c.slot].filter(Boolean).join(' · ')}</span>
+                        {c.rating && (
+                          <span className="hm-card-meta hm-rating">
+                            <span className="material-symbols-outlined" aria-hidden="true">star</span>
+                            {c.rating.avg} ({c.rating.count} đánh giá)
+                          </span>
+                        )}
+                        {facilityDiscountPercent(c.rawFacility) > 0 && (
+                          <div><BulkDiscountBadge percent={facilityDiscountPercent(c.rawFacility)} /></div>
+                        )}
+                        <div className="hm-card-foot">
+                          <span className="hm-card-price">{c.price}</span>
+                          {bookable ? (
+                            <button
+                              type="button"
+                              className="hm-btn hm-btn--sm hm-btn--primary"
+                              onClick={() => navigate('/court', { state: { facility: c.rawFacility, facilityId: c.id } })}
+                            >
+                              Đặt sân
+                            </button>
+                          ) : (
+                            <Link className="hm-btn hm-btn--sm hm-btn--ghost" to={facilityLink(c)} state={{ facility: c.rawFacility, facilityId: c.id }}>Xem cơ sở</Link>
+                          )}
+                        </div>
+                      </div>
+                    </article>
+                  )
+                })}
               </div>
+              {filteredCourts.length > COURTS_PREVIEW && (
+                <button type="button" className="hm-btn hm-btn--ghost hm-more" onClick={() => setShowAllCourts((v) => !v)}>
+                  {showAllCourts ? 'Thu gọn' : `Xem tất cả ${filteredCourts.length} cơ sở`}
+                </button>
+              )}
+            </>
+          )}
+        </section>
 
-              {/* Close Button */}
-              <button
-                type="button"
-                onClick={() => setInspectCourtSport(null)}
-                style={{
-                  width: '36px',
-                  height: '36px',
-                  borderRadius: '50%',
-                  border: '1px solid #E2E8F0',
-                  background: '#FFFFFF',
-                  color: '#64748B',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  cursor: 'pointer',
-                  transition: 'all 0.15s',
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.background = '#F1F5F9'
-                  e.currentTarget.style.color = '#0F172A'
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.background = '#FFFFFF'
-                  e.currentTarget.style.color = '#64748B'
-                }}
-              >
-                <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>
-                  close
-                </span>
-              </button>
-            </div>
-
-            {/* Sub-header Sport Switcher Tabs */}
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                padding: '12px 24px',
-                background: '#F8FAFC',
-                borderBottom: '1px solid #E2E8F0',
-                overflowX: 'auto',
-              }}
-            >
-              <span style={{ fontSize: '12px', fontWeight: 700, color: '#64748B', marginRight: '4px' }}>
-                Đổi môn:
-              </span>
-              {SPORTS_LIST.map((s) => {
-                const isCur = inspectCourtSport === s.key
+        {/* Kèo LFG đang mở */}
+        <section className="hm-section" aria-label="Kèo đang thiếu người">
+          <div className="hm-head">
+            <h2>Kèo đang thiếu người</h2>
+            <Link to="/community">Xem tất cả kèo</Link>
+          </div>
+          {lfgStatus === null ? (
+            <div className="hm-rows" aria-busy="true"><div className="hm-skeleton" style={{ height: 86 }} /><div className="hm-skeleton" style={{ height: 86 }} /></div>
+          ) : lfgStatus ? (
+            <ZoneError onRetry={() => { setLfgStatus(null); setLfgReload((n) => n + 1) }}>Không tải được kèo ghép trận: {lfgStatus}</ZoneError>
+          ) : filteredLfgMatches.length === 0 ? (
+            <ZoneNote onShowAll={emptyFilterAction} showAllLabel={showAllLabel}>
+              {allLfgMatches.length > 0 ? `Không có kèo nào cho môn đang chọn trong ${allLfgMatches.length} kèo mới nhất.` : 'Chưa có kèo nào đang mở.'}
+            </ZoneNote>
+          ) : (
+            <div className="hm-rows">
+              {filteredLfgMatches.map((m) => {
                 return (
-                  <button
-                    key={s.key}
-                    type="button"
-                    onClick={() => setInspectCourtSport(s.key)}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '5px',
-                      padding: '6px 12px',
-                      borderRadius: '10px',
-                      border: isCur ? '1.5px solid #15803D' : '1px solid #E2E8F0',
-                      background: isCur ? '#15803D' : '#FFFFFF',
-                      color: isCur ? '#FFFFFF' : '#334155',
-                      fontSize: '12px',
-                      fontWeight: isCur ? 700 : 500,
-                      cursor: 'pointer',
-                      whiteSpace: 'nowrap',
-                      transition: 'all 0.15s',
-                    }}
-                  >
-                    <span>{s.emoji}</span>
-                    <span>{s.label}</span>
-                  </button>
+                  <div key={m.id} className="hm-row" style={sportStyle(m.sport)}>
+                    <div className="hm-row-time">
+                      <strong>{m.startTime ? vnClock(m.startTime) : '—'}</strong>
+                      {m.startTime && <span>{vnDayShort(m.startTime)}</span>}
+                    </div>
+                    <div className="hm-row-main">
+                      <strong className="hm-row-title">
+                        {m.sportName} <span className="hm-badge hm-badge--short">{m.missing}</span>
+                      </strong>
+                      <span className="hm-card-meta">{[m.place, m.price, m.badge].filter(Boolean).join(' · ')}</span>
+                    </div>
+                    <button type="button" className="hm-btn hm-btn--sm" onClick={() => navigate(`/flash-claim?cardId=${encodeURIComponent(m.id)}`)}>
+                      {m.requireApproval ? 'Xin vào' : 'Vào kèo'}
+                    </button>
+                  </div>
                 )
               })}
             </div>
-
-            {/* Body */}
-            <div style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
-              {/* Blueprint Display Card */}
-              <div
-                style={{
-                  background: '#0B132B',
-                  borderRadius: '16px',
-                  padding: '18px',
-                  boxShadow: '0 8px 30px rgba(11, 19, 43, 0.4)',
-                  border: '1px solid #1E293B',
-                }}
-              >
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    marginBottom: '12px',
-                    paddingBottom: '8px',
-                    borderBottom: '1px solid rgba(255, 255, 255, 0.1)',
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <span className="material-symbols-outlined" style={{ fontSize: '18px', color: '#38BDF8' }}>
-                      architecture
-                    </span>
-                    <span style={{ fontSize: '12px', fontWeight: 800, color: '#F8FAFC', textTransform: 'uppercase', letterSpacing: '0.8px', fontFamily: 'monospace' }}>
-                      SƠ ĐỒ HÌNH HỌC TỶ LỆ 1:1 THEO LUẬT THI ĐẤU
-                    </span>
-                  </div>
-                  <span style={{ fontSize: '11px', color: '#94A3B8', fontFamily: 'monospace' }}>
-                    {SPORT_COURT_STANDARDS[inspectCourtSport]?.realDimensions}
-                  </span>
-                </div>
-
-                {/* SVG Blueprint Mode */}
-                <div style={{ width: '100%', overflowX: 'auto' }}>
-                  <SportCourtDiagram sport={inspectCourtSport} width="100%" height="auto" showDimensions={true} />
-                </div>
-              </div>
-
-              {/* Technical Specifications 4-Grid */}
-              <div>
-                <h4 style={{ margin: '0 0 12px', fontSize: '14px', fontWeight: 800, color: '#1E293B', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                  Thông Số Kỹ Thuật Chi Tiết Đạt Chuẩn SportNexus
-                </h4>
-                <div
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-                    gap: '12px',
-                  }}
-                >
-                  <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '12px', padding: '14px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px', color: '#0369A1' }}>
-                      <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>straighten</span>
-                      <strong style={{ fontSize: '12px', textTransform: 'uppercase' }}>Kích Thước Sân</strong>
-                    </div>
-                    <p style={{ margin: 0, fontSize: '13px', fontWeight: 700, color: '#0F172A' }}>
-                      {SPORT_COURT_STANDARDS[inspectCourtSport]?.realDimensions}
-                    </p>
-                  </div>
-
-                  <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '12px', padding: '14px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px', color: '#B45309' }}>
-                      <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>sports_score</span>
-                      <strong style={{ fontSize: '12px', textTransform: 'uppercase' }}>Lưới / Khung Thành / Rổ</strong>
-                    </div>
-                    <p style={{ margin: 0, fontSize: '13px', fontWeight: 700, color: '#0F172A' }}>
-                      {SPORT_COURT_STANDARDS[inspectCourtSport]?.netHeight}
-                    </p>
-                  </div>
-
-                  <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '12px', padding: '14px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px', color: '#15803D' }}>
-                      <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>layers</span>
-                      <strong style={{ fontSize: '12px', textTransform: 'uppercase' }}>Chất Liệu Bề Mặt</strong>
-                    </div>
-                    <p style={{ margin: 0, fontSize: '13px', fontWeight: 700, color: '#0F172A' }}>
-                      {SPORT_COURT_STANDARDS[inspectCourtSport]?.courtType}
-                    </p>
-                  </div>
-
-                  <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '12px', padding: '14px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px', color: '#7C3AED' }}>
-                      <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>lightbulb</span>
-                      <strong style={{ fontSize: '12px', textTransform: 'uppercase' }}>Tiêu Chuẩn Chiếu Sáng</strong>
-                    </div>
-                    <p style={{ margin: 0, fontSize: '13px', fontWeight: 700, color: '#0F172A' }}>
-                      {SPORT_COURT_STANDARDS[inspectCourtSport]?.lighting}
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Key Features Callout */}
-              <div
-                style={{
-                  background: '#F0FDF4',
-                  border: '1px solid #86EFAC',
-                  borderRadius: '12px',
-                  padding: '14px 18px',
-                  display: 'flex',
-                  alignItems: 'flex-start',
-                  gap: '12px',
-                }}
-              >
-                <span className="material-symbols-outlined" style={{ color: '#15803D', fontSize: '22px', marginTop: '1px' }}>
-                  verified
-                </span>
-                <div>
-                  <strong style={{ fontSize: '13px', color: '#166534', display: 'block', marginBottom: '4px' }}>
-                    Đặc điểm nhận diện & Vạch kẻ chuẩn {SPORT_COURT_STANDARDS[inspectCourtSport]?.federation?.split('(')[0]?.trim()}
-                  </strong>
-                  <p style={{ margin: 0, fontSize: '12.5px', color: '#374151', lineHeight: 1.55 }}>
-                    {SPORT_COURT_STANDARDS[inspectCourtSport]?.keyFeatures}. Toàn bộ hệ thống sân đối tác của SportNexus đều được thẩm định định kỳ đạt tối thiểu 95% độ phẳng và hệ số ma sát thể thao chuẩn mực.
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            {/* Footer Buttons */}
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'flex-end',
-                gap: '12px',
-                padding: '16px 24px',
-                borderTop: '1px solid #E2E8F0',
-                background: '#F8FAFC',
-                borderBottomLeftRadius: '24px',
-                borderBottomRightRadius: '24px',
-              }}
-            >
-              <button
-                type="button"
-                onClick={() => setInspectCourtSport(null)}
-                style={{
-                  padding: '10px 18px',
-                  borderRadius: '10px',
-                  border: '1px solid #CBD5E1',
-                  background: '#FFFFFF',
-                  color: '#475569',
-                  fontSize: '13px',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                }}
-              >
-                Đóng Bản Vẽ
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  selectOnlySport(inspectCourtSport)
-                  setInspectCourtSport(null)
-                  navigate('/court-finder')
-                }}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  padding: '10px 20px',
-                  borderRadius: '10px',
-                  border: 'none',
-                  background: 'linear-gradient(135deg, #2D5F3F 0%, #15803D 100%)',
-                  color: '#FFFFFF',
-                  fontSize: '13px',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  boxShadow: '0 4px 12px rgba(21, 128, 61, 0.25)',
-                }}
-              >
-                <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
-                  map
-                </span>
-                <span>Tìm Sân Đạt Chuẩn Này Trên Bản Đồ</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+          )}
+        </section>
+      </div>
     </div>
   )
 }
