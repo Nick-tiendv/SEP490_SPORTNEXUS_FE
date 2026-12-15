@@ -8,6 +8,8 @@ import {
 } from '../../api/player/ratingApi.js'
 import { useApi } from '../../hooks/useApi.js'
 import EloLeaderboard from '../../components/common/EloLeaderboard.jsx'
+import { categoryToSportKey } from '../../api/player/facilityApi.js'
+import { sportStyle } from '../Context/sportStyle.js'
 
 // Khảo sát toàn diện theo môn → Elo khởi đầu. Câu hỏi / mã giá trị lấy từ BE, không hard-code.
 // Chưa có Elo môn nào thì không tạo / vào đội, không đăng ký giải môn đó.
@@ -202,7 +204,7 @@ export default function SkillAssessment() {
             const elo = eloBySport[s.id]
             const done = doneBySport[s.id]
             return (
-              <button key={s.id} type="button" className="snx-chip" aria-pressed={s.id === sportId}
+              <button key={s.id} type="button" className="snx-sport-pill" style={sportStyle(categoryToSportKey(s.name))} aria-pressed={s.id === sportId}
                 onClick={() => setParams({ sportId: s.id }, { replace: true })}>
                 {s.name}
                 {elo ? <span className="snx-muted">· Elo {elo.rating}{elo.rank ? ` (${elo.rank})` : ''}</span> : done ? <span className="snx-muted">· Đã làm</span> : null}

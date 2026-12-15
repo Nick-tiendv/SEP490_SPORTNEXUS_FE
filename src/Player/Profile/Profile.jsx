@@ -518,7 +518,7 @@ export default function Profile() {
 
   // Xóa tài khoản vĩnh viễn: DELETE /api/auth/me
   const handleDeleteAccount = async () => {
-    if (!(await confirmDialog('CẢNH BÁO: Bạn có chắc chắn muốn xóa vĩnh viễn tài khoản SportNexus không? Dữ liệu không thể khôi phục!'))) return
+    if (!(await confirmDialog('Bạn có chắc chắn muốn xóa vĩnh viễn tài khoản SportNexus không? Dữ liệu không thể khôi phục!'))) return
     try {
       await deleteMyAccount()
       triggerToast('Tài khoản đã được xóa.')
@@ -556,7 +556,7 @@ export default function Profile() {
         description: newReportForm.description.trim(),
         evidenceImageUrls: newReportForm.evidence,
       })
-      triggerToast('🎉 Đã gửi khiếu nại thành công tới Ban Quản Trị!')
+      triggerToast('Đã gửi khiếu nại tới ban quản trị')
       setNewReportForm({ reasonId: '', description: '', bookingId: '', evidence: [] })
       loadReportData()
       setSupportTab('my_reports')
@@ -856,6 +856,7 @@ export default function Profile() {
 
       {/* TOP HEADER THANH TIÊU ĐỀ: Đồng bộ hệ sinh thái SportNexus */}
       <div
+        className="profile-header"
         style={{
           display: 'flex',
           alignItems: 'center',
@@ -922,7 +923,7 @@ export default function Profile() {
                 fontWeight: 500,
               }}
             >
-              Định danh vận động viên &amp; Hệ thống hồ sơ thể thao SportNexus
+              Thông tin cá nhân, trình độ theo môn và cài đặt tài khoản
             </p>
           </div>
         </div>
@@ -943,6 +944,7 @@ export default function Profile() {
               border: 'none',
               padding: '9px 18px',
               borderRadius: '12px',
+              whiteSpace: 'nowrap',
               fontSize: '13.5px',
               fontWeight: 700,
               cursor: 'pointer',
@@ -958,7 +960,7 @@ export default function Profile() {
               e.currentTarget.style.boxShadow = '0 4px 12px rgba(21, 128, 61, 0.25)'
             }}
           >
-            <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
+            <span className="material-symbols-outlined" style={{ fontSize: '18px' }} aria-hidden="true">
               edit_square
             </span>
             <span>Chỉnh sửa hồ sơ</span>
@@ -1021,8 +1023,18 @@ export default function Profile() {
                     style={{ display: 'none' }}
                   />
                   <div
+                    role="button"
+                    tabIndex={0}
+                    aria-label="Đổi ảnh đại diện"
+                    className="profile-avatar-btn"
                     onClick={() => avatarInputRef.current?.click()}
-                    title="Nhấn để tải lên ảnh đại diện mới (POST /api/auth/me/avatar)"
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault()
+                        avatarInputRef.current?.click()
+                      }
+                    }}
+                    title="Nhấn để đổi ảnh đại diện"
                     style={{
                       width: '88px',
                       height: '88px',
@@ -1091,7 +1103,7 @@ export default function Profile() {
                         if (!avatarUploading) e.currentTarget.style.background = 'rgba(0,0,0,0)'
                       }}
                     >
-                      <span className="material-symbols-outlined" style={{ fontSize: '20px', opacity: avatarUploading ? 1 : 0.85 }}>
+                      <span className="material-symbols-outlined profile-avatar-cam" style={{ fontSize: '24px', opacity: avatarUploading ? 1 : 0 }}>
                         {avatarUploading ? 'progress_activity' : 'photo_camera'}
                       </span>
                     </div>
@@ -1144,9 +1156,9 @@ export default function Profile() {
                 >
                   <span style={{ color: '#EAB308' }}>★</span>
                   {profile.totalReviews > 0 && profile.reputationScore != null ? (
-                    <span>Người chơi uy tín {profile.reputationScore} ★ ({profile.totalReviews})</span>
+                    <span>Người chơi uy tín {profile.reputationScore} ★ ({profile.totalReviews} lượt)</span>
                   ) : (
-                    <span>Người chơi uy tín • Chưa có đánh giá</span>
+                    <span>Chưa có đánh giá Fair Play</span>
                   )}
                 </div>
               </div>
@@ -1186,12 +1198,14 @@ export default function Profile() {
                     marginBottom: '16px',
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <span className="material-symbols-outlined" style={{ fontSize: '16px', color: '#6B7280' }}>
-                      location_on
-                    </span>
-                    <span>{profile.location}</span>
-                  </div>
+                  {profile.location && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <span className="material-symbols-outlined" style={{ fontSize: '16px', color: '#6B7280' }} aria-hidden="true">
+                        location_on
+                      </span>
+                      <span>{profile.location}</span>
+                    </div>
+                  )}
                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                     <span className="material-symbols-outlined" style={{ fontSize: '16px', color: '#6B7280' }}>
                       calendar_month
@@ -1656,17 +1670,16 @@ export default function Profile() {
                     background: '#DCFCE7',
                     border: '1px solid #86EFAC',
                     borderRadius: '20px',
-                    padding: '6px 12px',
-                    fontSize: '11px',
-                    fontWeight: 800,
+                    padding: '8px 14px',
+                    fontSize: '13px',
+                    fontWeight: 700,
                     color: '#15803D',
-                    letterSpacing: '0.5px',
-                    textTransform: 'uppercase',
+                    whiteSpace: 'nowrap',
                     cursor: 'pointer',
                     transition: 'all 0.2s',
                   }}
                 >
-                  ĐÁNH GIÁ KỸ NĂNG (ELO)
+                  Elo theo môn
                 </button>
                 <button
                   type="button"
@@ -1757,7 +1770,7 @@ export default function Profile() {
                   const eloScore = elo?.rating ?? assessed?.assignedRating ?? null
                   const displayLevel = assessed?.skillLevel
                     ? skillLabel(assessed.skillLevel)
-                    : (elo?.rank || (hasElo ? `Elo ${eloScore}` : 'Chưa khảo sát'))
+                    : (elo?.rank || (hasElo ? (eloScore != null ? `Elo ${eloScore}` : 'Đã khảo sát') : 'Chưa khảo sát'))
                   const ratedMatchesCount = Number(elo?.ratedMatches) || 0
 
                   return (
@@ -1767,22 +1780,14 @@ export default function Profile() {
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
+                        flexWrap: 'wrap',
+                        gap: '12px',
                         padding: '16px 20px',
                         borderRadius: '18px',
                         background: '#FFFFFF',
                         border: '1px solid rgba(45, 95, 63, 0.12)',
                         boxShadow: '0 2px 8px rgba(0,0,0,0.02)',
                         transition: 'all 0.2s',
-                      }}
-                      onMouseEnter={(e) => {
-                        e.currentTarget.style.borderColor = '#15803D'
-                        e.currentTarget.style.transform = 'translateY(-1px)'
-                        e.currentTarget.style.boxShadow = '0 6px 16px rgba(21, 128, 61, 0.08)'
-                      }}
-                      onMouseLeave={(e) => {
-                        e.currentTarget.style.borderColor = 'rgba(45, 95, 63, 0.12)'
-                        e.currentTarget.style.transform = 'none'
-                        e.currentTarget.style.boxShadow = '0 2px 8px rgba(0,0,0,0.02)'
                       }}
                     >
                       {/* Left: Sport Icon + Name & Level */}
@@ -1828,7 +1833,7 @@ export default function Profile() {
                                   fontWeight: 800,
                                 }}
                               >
-                                Elo {eloScore}{elo?.rank ? ` · ${elo.rank}` : ''}
+                                {eloScore != null ? `Elo ${eloScore}` : 'Đã có Elo'}{elo?.rank ? ` · ${elo.rank}` : ''}
                               </span>
                             ) : (
                               <span
@@ -1861,7 +1866,7 @@ export default function Profile() {
                       </div>
 
                       {/* Right: Action buttons (Khảo sát Elo & Xóa môn — cho phép xóa cả môn cuối cùng) */}
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginLeft: 'auto' }}>
                         <button
                           type="button"
                           onClick={() => navigate(`/assessment?sportId=${encodeURIComponent(sport.sportCategoryId)}`)}
@@ -1874,6 +1879,7 @@ export default function Profile() {
                             padding: '8px 16px',
                             fontSize: '13px',
                             fontWeight: 700,
+                            whiteSpace: 'nowrap',
                             cursor: 'pointer',
                             transition: 'all 0.2s',
                           }}
@@ -2618,7 +2624,7 @@ export default function Profile() {
                       Chưa có đánh giá cơ sở sân nào
                     </h4>
                     <p style={{ margin: 0, fontSize: '12.5px', color: '#6B7280', maxWidth: '360px', marginLeft: 'auto', marginRight: 'auto' }}>
-                      Sau khi hoàn thành buổi chơi tại sân, bạn có thể gửi đánh giá chất lượng mặt sân, ánh sáng và tiện ích tại mục Đánh Giá Trận Đấu.
+                      Sau khi hoàn thành buổi chơi tại sân, bạn có thể gửi đánh giá chất lượng mặt sân, ánh sáng và tiện ích tại mục Đánh giá sau trận.
                     </p>
                   </div>
                 ) : (
@@ -2810,7 +2816,7 @@ export default function Profile() {
                     <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
                       info
                     </span>
-                    Chi Tiết Đánh Giá: {selectedFacilityReviewDetail.facilityName || 'Cơ sở'}
+                    Đánh giá: {selectedFacilityReviewDetail.facilityName || 'Cơ sở'}
                   </h4>
                   <button
                     type="button"
@@ -3437,7 +3443,7 @@ export default function Profile() {
                   boxShadow: supportTab === 'create_report' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
                 }}
               >
-                Gửi Khiếu Nại Mới
+                Gửi khiếu nại mới
               </button>
 
               <button
@@ -3469,7 +3475,7 @@ export default function Profile() {
                 <div style={{ padding: '14px', background: '#F0FDF4', borderRadius: '14px', border: '1px solid #DCFCE7' }}>
                   <div style={{ fontWeight: 800, color: '#15803D', marginBottom: '4px', display: 'flex', alignItems: 'center', gap: '6px' }}>
                     <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>call</span>
-                    Hotline Hỗ Trợ Kỹ Thuật &amp; Sự Cố Sân
+                    Hotline hỗ trợ
                   </div>
                   <div style={{ fontSize: '16px', fontWeight: 800, color: '#111827', margin: '4px 0' }}>0981 838 889</div>
                   <div style={{ fontSize: '12px', color: '#6B7280' }}>
@@ -3490,10 +3496,10 @@ export default function Profile() {
                 <div style={{ padding: '14px', background: '#FAF5FF', borderRadius: '14px', border: '1px solid #F3E8FF' }}>
                   <div style={{ fontWeight: 800, color: '#7E22CE', marginBottom: '4px', display: 'flex', alignItems: 'center', gap: '6px' }}>
                     <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>mail</span>
-                    Email Tiếp Nhận Khiếu Nại &amp; Hợp Tác
+                    Email khiếu nại và hợp tác
                   </div>
                   <div style={{ fontSize: '13px', color: '#1F2937', fontWeight: 600 }}>support@sportnexus.vn</div>
-                  <div style={{ fontSize: '12px', color: '#6B7280' }}>Phản hồi văn bản chính thức từ Ban Quản Trị trong vòng 4 – 8 giờ làm việc.</div>
+                  <div style={{ fontSize: '12px', color: '#6B7280' }}>Phản hồi văn bản chính thức từ ban quản trị trong vòng 4 – 8 giờ làm việc.</div>
                 </div>
               </div>
             )}
@@ -3684,7 +3690,7 @@ export default function Profile() {
                         <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>
                           send
                         </span>
-                        Gửi Khiếu Nại
+                        Gửi khiếu nại
                       </>
                     )}
                   </button>
@@ -4546,8 +4552,22 @@ export default function Profile() {
       <style>{`
         @media (max-width: 1024px) {
           .profile-responsive-grid {
-            grid-template-columns: 1fr !important;
+            grid-template-columns: minmax(0, 1fr) !important;
           }
+        }
+        @media (max-width: 640px) {
+          .profile-header {
+            flex-wrap: wrap;
+            gap: 12px;
+          }
+        }
+        .profile-avatar-btn:hover .profile-avatar-cam,
+        .profile-avatar-btn:focus-visible .profile-avatar-cam {
+          opacity: 1 !important;
+        }
+        .profile-avatar-btn:focus-visible {
+          outline: 2px solid #15803D;
+          outline-offset: 2px;
         }
         @keyframes slideDown {
           from {
