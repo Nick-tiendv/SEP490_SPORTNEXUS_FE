@@ -1,5 +1,5 @@
 // Kết nối SignalR dùng chung toàn app: hub /hubs/notifications (JWT qua accessTokenFactory → ?access_token=).
-// Hiện dùng cho ca trống realtime: WatchFacility / UnwatchFacility + sự kiện courtSlotsChanged
+// Dùng cho: thông báo mới tức thì (onHubEvent "notificationReceived", NotificationBell) và ca trống realtime: WatchFacility / UnwatchFacility + sự kiện courtSlotsChanged
 // { facilityId, courtIds, dates (YYYY-MM-DD giờ VN) } khi ca của cơ sở được đặt, trả lại, bảo trì, thêm / xóa.
 import * as signalR from '@microsoft/signalr'
 import apiClient from './apiClient.js'
@@ -37,6 +37,25 @@ async function started() {
   if (!starting) starting = conn.start().finally(() => { starting = null })
   await starting
   return conn
+}
+
+// Nghe 1 sự kiện của hub (vd "notificationReceived": BE đẩy ngay khi có thông báo mới cho mình, gồm cả
+// "đã check-in"). onReconnected: gọi sau khi kết nối lại để tải bù những gì lỡ trong lúc mất kết nối.
+// Trả hàm hủy. Chưa đăng nhập thì không kết nối.
+export function onHubEvent(eventName, listener, { onReconnected } = {}) {
+  if (!accessToken()) return () => {}
+  let active = true
+  const conn = hub()
+  const handler = (...args) => { if (active) listener(...args) }
+  const reconnect = () => { if (active) onReconnected?.() }
+  conn.on(eventName, handler)
+  if (onReconnected) reconnectListeners.add(reconnect)
+  started().catch((error) => console.warn('[realtimeHub] Không kết nối được SignalR:', error?.message || error))
+  return () => {
+    active = false
+    conn.off(eventName, handler)
+    reconnectListeners.delete(reconnect)
+  }
 }
 
 // Theo dõi ca của 1 cơ sở. onChange(event) khi có courtSlotsChanged của cơ sở này; onReconnected() sau khi kết nối lại.

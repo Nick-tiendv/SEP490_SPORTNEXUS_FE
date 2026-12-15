@@ -15,6 +15,7 @@ import {
 import { registerDeviceToken, unregisterDeviceToken } from '../../api/player/notificationApi.js'
 import { NOTIFICATIONS_SYNCED_EVENT, OPEN_NOTIFICATIONS_EVENT } from '../../components/mascot/mascotEvents.js'
 import { LIVE_REFRESH_EVENT } from '../../hooks/useLiveRefresh.js'
+import { onHubEvent } from '../../api/realtimeHub.js'
 
 // Icon / màu theo loại thông báo
 const TYPE_STYLES = {
@@ -200,7 +201,11 @@ export default function NotificationBell({ linkable = true }) {
     check()
     const checkTimer = setInterval(check, 15000)
     document.addEventListener('visibilitychange', check)
+    // Realtime: BE đẩy "notificationReceived" ngay khi có thông báo mới (vd chủ sân vừa quét check-in)
+    // → tải lại ngay, các màn đang mở (vé QR…) tự cập nhật. Kiểm tra 15 giây ở trên là dự phòng khi mất kết nối.
+    const offHub = onHubEvent('notificationReceived', load, { onReconnected: load })
     return () => {
+      offHub()
       cancelled = true
       clearInterval(timer)
       clearInterval(checkTimer)
@@ -733,7 +738,7 @@ export default function NotificationBell({ linkable = true }) {
                 </div>
                 <div>
                   <h3 style={{ margin: 0, fontSize: '17px', fontWeight: 800, color: '#1C3524' }}>
-                    Cài Đặt Kênh Nhận Thông Báo
+                    Cài đặt thông báo
                   </h3>
                   <p style={{ margin: '2px 0 0', fontSize: '11.5px', color: '#6B7280' }}>
                     Chọn các sự kiện bạn muốn nhận thông báo và quản lý thông báo đẩy trình duyệt
@@ -881,7 +886,7 @@ export default function NotificationBell({ linkable = true }) {
                       gap: '6px',
                     }}
                   >
-                    {savingSettings ? 'Đang lưu...' : 'Lưu Thay Đổi'}
+                    {savingSettings ? 'Đang lưu...' : 'Lưu thay đổi'}
                   </button>
                 </div>
               </div>
