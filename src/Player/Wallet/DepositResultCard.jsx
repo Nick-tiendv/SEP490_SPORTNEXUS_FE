@@ -52,7 +52,7 @@ export default function DepositResultCard({
   return (
     <div className="w-full min-h-screen text-[#1E293B] pb-16 pt-6">
       <div className="max-w-[720px] mx-auto px-4">
-        <nav aria-label="breadcrumb" className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-gray-500 mb-6">
+        <nav aria-label="breadcrumb" className="flex items-center gap-2 text-xs font-bold text-gray-500 mb-6">
           <Link to="/wallet" className="hover:text-emerald-700 transition">Ví Escrow</Link>
           <span>/</span>
           <span className="text-emerald-800">{breadcrumb}</span>
@@ -86,7 +86,7 @@ export default function DepositResultCard({
                   <div className="flex items-center justify-between text-xs sm:text-sm">
                     <dt className="text-gray-500 font-medium">Trạng thái</dt>
                     <dd>
-                      <span className={`font-bold px-2.5 py-0.5 rounded-full text-[11px] uppercase tracking-wider border ${t.pill}`}>
+                      <span className={`font-bold px-2.5 py-0.5 rounded-full text-[11px] border ${t.pill}`}>
                         {statusLabel}
                       </span>
                     </dd>

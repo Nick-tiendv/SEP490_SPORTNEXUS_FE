@@ -619,10 +619,6 @@ export default function WalletEscrow() {
               <span className="snx-page-eyebrow">
                 Cổng thanh toán PayOS
               </span>
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-extrabold bg-[#DCFCE7] text-[#15803D] border border-[#86EFAC]/60">
-                <span className="material-symbols-outlined text-[15px]">verified</span>
-                VietQR • Napas 24/7
-              </span>
             </div>
             <h1 className="snx-page-title">Ví Escrow &amp; Nạp tiền</h1>
           </div>
@@ -764,27 +760,23 @@ export default function WalletEscrow() {
         {/* ---------- Tổng quan ví: GET /api/v1/wallet ---------- */}
         <section aria-label="Tổng quan ví" className="mb-8">
           <div className="rounded-3xl p-6 sm:p-7 text-white shadow-xl bg-gradient-to-br from-[#14532D] via-[#15803D] to-[#0D9488] relative overflow-hidden flex flex-col sm:flex-row sm:items-center sm:justify-between gap-6">
-            <div className="absolute -right-8 -top-8 w-44 h-44 rounded-full bg-white/10 pointer-events-none" />
-            <div className="absolute -right-2 bottom-0 w-28 h-28 rounded-full bg-white/5 pointer-events-none" />
 
             {/* Left: Số dư & thông tin */}
             <div className="relative z-10 space-y-2">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <span className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-emerald-100">
-                  <span className="material-symbols-outlined text-[18px]">account_balance_wallet</span>
-                  Số dư khả dụng
-                </span>
-                {Number(wallet?.frozenBalance) > 0 && (
-                  <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-amber-500/30 text-amber-100 border border-amber-300/30 flex items-center gap-1">
-                    <span className="material-symbols-outlined text-[13px]">lock</span>
-                    Tạm giữ: {formatVND(wallet?.frozenBalance)} Điểm
-                  </span>
-                )}
-              </div>
+              <span className="flex items-center gap-1.5 text-sm font-bold text-emerald-50">
+                <span className="material-symbols-outlined text-[18px]">account_balance_wallet</span>
+                Số dư khả dụng
+              </span>
 
               <p className="mt-1 text-3xl sm:text-4xl font-black tracking-tight">
                 {walletLoading && !wallet ? '—' : `${formatVND(wallet?.availableBalance ?? currentAvailableBalance)} Điểm`}
               </p>
+              {Number(wallet?.frozenBalance) > 0 && (
+                <p className="flex items-center gap-1.5 text-sm font-medium text-emerald-50">
+                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">lock</span>
+                  Đang tạm giữ cho đơn đặt sân: <strong className="font-extrabold text-white">{formatVND(wallet?.frozenBalance)} Điểm</strong>
+                </p>
+              )}
             </div>
 
             {/* Right: Nút Yêu Cầu Rút Tiền (chỉ chủ sân được rút) */}
@@ -797,7 +789,7 @@ export default function WalletEscrow() {
                 className="py-3 px-6 rounded-2xl bg-white text-[#15803D] hover:bg-emerald-50 active:scale-[0.98] text-sm font-black flex items-center justify-center gap-2.5 transition shadow-lg cursor-pointer"
               >
                 <span className="material-symbols-outlined text-[20px]">account_balance</span>
-                <span>Yêu Cầu Rút Tiền</span>
+                <span>Rút tiền</span>
               </button>
               <div className="text-[11px] text-emerald-100/85 text-center sm:text-right flex items-center justify-center sm:justify-end gap-1 font-medium">
                 <span className="material-symbols-outlined text-[14px]">shield</span>
@@ -915,7 +907,7 @@ export default function WalletEscrow() {
                               : 'bg-slate-200 text-slate-600 border-slate-300'
                           }`}
                         >
-                          <span className="text-[10px] font-extrabold uppercase tracking-wider opacity-85">Giảm giá</span>
+                          <span className="text-[10px] font-extrabold opacity-85">Giảm giá</span>
                           <strong className="text-2xl sm:text-[26px] font-black leading-tight mt-1">{discountHeadline}</strong>
                           {v.discountPercent != null && v.maxDiscountAmount != null && (
                             <span className="text-[10px] mt-1 opacity-90 font-semibold">
@@ -1001,7 +993,7 @@ export default function WalletEscrow() {
           <div className="lg:col-span-7 space-y-6">
             {/* Số tiền */}
             <section className="bg-white rounded-2xl border border-[#E5E7EB] shadow-sm p-6">
-              <label htmlFor="deposit-amount-input" className="text-xs font-extrabold uppercase tracking-wider text-[#1F2937] block mb-4">
+              <label htmlFor="deposit-amount-input" className="text-xs font-extrabold text-[#1F2937] block mb-4">
                 Số tiền muốn nạp (VNĐ)
               </label>
               <div
@@ -1080,7 +1072,7 @@ export default function WalletEscrow() {
               </div>
 
               <div className="mt-5">
-                <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#6B7280] block mb-2.5">Chọn nhanh:</span>
+                <span className="text-sm font-bold text-[#374151] block mb-2.5">Chọn nhanh</span>
                 <div className="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
                   {QUICK_AMOUNTS.map((val) => {
                     const selected = amount === val
@@ -1109,7 +1101,7 @@ export default function WalletEscrow() {
 
             {/* Cách thanh toán */}
             <section className="bg-white rounded-2xl border border-[#E5E7EB] shadow-sm p-6">
-              <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#1F2937] mb-4">Cách thanh toán qua PayOS</h2>
+              <h2 className="text-xs font-extrabold text-[#1F2937] mb-4">Cách thanh toán qua PayOS</h2>
               <div className="space-y-3" role="radiogroup" aria-label="Cách thanh toán">
                 {[
                   {
@@ -1160,16 +1152,6 @@ export default function WalletEscrow() {
 
           {/* Tóm tắt */}
           <aside className="lg:col-span-5 space-y-4 lg:sticky lg:top-24">
-            <div className="bg-[#DCFCE7] border border-[#86EFAC] rounded-2xl p-4 px-5 flex items-center gap-3.5">
-              <div className="w-8 h-8 rounded-full bg-[#15803D] flex items-center justify-center shrink-0">
-                <span className="material-symbols-outlined text-white text-[18px]">check</span>
-              </div>
-              <div>
-                <h4 className="text-sm font-bold text-[#14532D]">Phí giao dịch: Miễn phí</h4>
-                <p className="text-xs text-[#166534] mt-0.5 font-medium">Tiền vào ví ngay khi ngân hàng xác nhận</p>
-              </div>
-            </div>
-
             <div className="bg-white rounded-2xl border border-[#E5E7EB] shadow-sm p-6">
               <div className="flex items-center justify-between pb-5 border-b border-[#F1F5F9]">
                 <h3 className="text-base font-extrabold text-[#111827]">Chi tiết nạp ví</h3>
@@ -1188,8 +1170,9 @@ export default function WalletEscrow() {
                 </div>
                 <div className="flex items-center justify-between">
                   <dt className="text-[#6B7280] font-medium">Phí dịch vụ</dt>
-                  <dd className="font-bold text-[#10B981]">Miễn phí</dd>
+                  <dd className="font-bold text-[#15803D]">Miễn phí</dd>
                 </div>
+                <p className="text-xs text-[#6B7280] -mt-1.5">Tiền vào ví ngay khi ngân hàng xác nhận.</p>
                 {wallet && (
                   <div className="flex items-center justify-between">
                     <dt className="text-[#6B7280] font-medium">Khả dụng sau khi nạp</dt>
@@ -1200,7 +1183,7 @@ export default function WalletEscrow() {
                 )}
               </dl>
               <div className="pt-4 border-t border-[#F1F5F9] flex items-end justify-between mb-6">
-                <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#6B7280]">Tổng thanh toán</span>
+                <span className="text-sm font-bold text-[#374151]">Tổng thanh toán</span>
                 <span className={`text-2xl font-extrabold tracking-tight ${amount > DEPOSIT_MAX ? 'text-rose-600' : 'text-[#111827]'}`}>
                   {formatVND(amount)} đ
                 </span>
@@ -1247,7 +1230,7 @@ export default function WalletEscrow() {
                 onClick={() => (returnTarget ? goBackToBooking() : navigate(-1))}
                 className="w-full mt-3 py-3 px-4 rounded-xl text-sm font-bold text-[#374151] bg-white border border-[#E2E8F0] hover:bg-[#F8FAFC] transition-colors"
               >
-                Quay lại
+                {returnTarget ? (returnTarget.label || 'Quay lại đặt sân') : 'Quay lại trang trước'}
               </button>
             </div>
           </aside>
@@ -1257,7 +1240,14 @@ export default function WalletEscrow() {
         <section aria-labelledby="tx-history-title" className="mt-10 bg-white rounded-2xl border border-[#E5E7EB] shadow-sm overflow-hidden">
           <div className="p-6 pb-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-[#F1F5F9] bg-[#FAFAFA]">
             {/* Tab switchers */}
-            <div className="flex flex-wrap items-center gap-2 bg-[#F1F5F9] p-1.5 rounded-xl border border-[#E2E8F0]">
+            {!PLAYER_CAN_WITHDRAW ? (
+              <h2 id="tx-history-title" className="text-lg font-extrabold text-[#111827] flex items-center gap-2">
+                <span className="material-symbols-outlined text-[#15803D] text-[22px]" aria-hidden="true">receipt_long</span>
+                Lịch sử giao dịch
+                <span className="text-sm font-bold text-[#6B7280]">({txData.totalCount})</span>
+              </h2>
+            ) : (
+            <div id="tx-history-title" className="flex flex-wrap items-center gap-2 bg-[#F1F5F9] p-1.5 rounded-xl border border-[#E2E8F0]">
               <button
                 type="button"
                 onClick={() => setHistoryTab('transactions')}
@@ -1289,6 +1279,7 @@ export default function WalletEscrow() {
                 )}
               </button>}
             </div>
+            )}
 
             {historyTab === 'transactions' ? (
               <div className="flex flex-wrap items-end gap-3">
@@ -1391,23 +1382,22 @@ export default function WalletEscrow() {
                     const desc = tx.description || tx.note || tx.content
                     const ref = tx.orderCode || tx.referenceCode || tx.referenceId || tx.bookingId
                     return (
-                      <div
+                      <button
+                        type="button"
                         key={tx.id || tx.transactionId || `${type}-${when}-${idx}`}
                         onClick={() => handleViewTxDetail(tx)}
-                        className="px-6 py-4 flex items-center gap-4 hover:bg-[#F0FDF4] transition cursor-pointer group"
+                        className="w-full text-left px-4 sm:px-6 py-4 flex items-center gap-3 sm:gap-4 hover:bg-[#F0FDF4] focus-visible:outline-none focus-visible:bg-[#F0FDF4] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#15803D] transition-colors cursor-pointer group"
                         title="Nhấn để xem chi tiết giao dịch"
                       >
                         <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${meta.bg}`}>
                           <span className={`material-symbols-outlined text-[20px] ${meta.color}`}>{meta.icon}</span>
                         </div>
                         <div className="flex-1 min-w-0">
-                          <p className="text-sm font-bold text-[#111827] truncate group-hover:text-[#15803D] transition-colors">
-                            {meta.label}
-                            {desc ? <span className="font-medium text-[#6B7280]"> • {desc}</span> : null}
-                          </p>
-                          <p className="text-xs text-[#94A3B8] mt-0.5">
-                            {formatDateTime(when)}
-                            {ref ? <span className="font-mono"> • #{String(ref).slice(0, 18)}</span> : null}
+                          <p className="text-sm font-bold text-[#111827] group-hover:text-[#15803D] transition-colors">{meta.label}</p>
+                          {desc ? <p className="text-sm text-[#4B5563] line-clamp-2">{desc}</p> : null}
+                          <p className="text-xs text-[#6B7280] mt-0.5 flex flex-wrap gap-x-2">
+                            <span>{formatDateTime(when)}</span>
+                            {ref ? <span className="font-mono whitespace-nowrap">#{String(ref).slice(0, 18)}</span> : null}
                           </p>
                         </div>
                         <div className="text-right shrink-0">
@@ -1415,9 +1405,9 @@ export default function WalletEscrow() {
                             {meta.sign}
                             {formatVND(amt)} Điểm
                           </p>
-                          {tx.balanceAfter != null && <p className="text-[11px] text-[#94A3B8]">Số dư: {formatVND(tx.balanceAfter)} Điểm</p>}
+                          {tx.balanceAfter != null && <p className="text-xs text-[#6B7280]">Số dư: {formatVND(tx.balanceAfter)} Điểm</p>}
                         </div>
-                      </div>
+                      </button>
                     )
                   })
                 )}
@@ -1532,7 +1522,7 @@ export default function WalletEscrow() {
                             <span className="text-gray-300">•</span>
                             <span className="font-mono font-bold text-gray-900">{item.bank?.accountNumber}</span>
                             <span className="text-gray-300">•</span>
-                            <span className="uppercase text-gray-700">{item.bank?.accountHolder}</span>
+                            <span className="text-gray-700">{item.bank?.accountHolder}</span>
                           </p>
 
                           <p className="text-[11px] text-[#94A3B8]">
@@ -1751,7 +1741,7 @@ export default function WalletEscrow() {
                 <span className="material-symbols-outlined text-[36px]">shield</span>
               </div>
 
-              <h3 className="text-xl font-black text-gray-900">Chưa Đủ Điều Kiện Rút Tiền</h3>
+              <h3 className="text-xl font-black text-gray-900">Chưa đủ điều kiện rút tiền</h3>
               <p className="text-xs text-gray-500 mt-1.5 leading-relaxed px-2">
                 {withdrawBlocked
                   ? withdrawConfig?.blockedReason || 'Bạn chưa đủ điều kiện rút tiền.'
@@ -1827,7 +1817,7 @@ export default function WalletEscrow() {
                 <span className="material-symbols-outlined text-[26px]">account_balance</span>
               </div>
               <div>
-                <h3 className="text-lg font-black text-[#111827]">Tạo Yêu Cầu Rút Tiền</h3>
+                <h3 className="text-lg font-black text-[#111827]">Rút tiền về ngân hàng</h3>
                 <p className="text-xs text-[#64748B] mt-0.5">Role Player • Admin SportNexus sẽ duyệt yêu cầu</p>
               </div>
             </div>
@@ -1895,7 +1885,7 @@ export default function WalletEscrow() {
                     value={withdrawHolder}
                     onChange={(e) => setWithdrawHolder(e.target.value.toUpperCase())}
                     placeholder="VD: NGUYEN VAN A"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm font-bold text-gray-900 uppercase outline-none focus:border-[#15803D] focus:ring-2 focus:ring-[#15803D]/20"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm font-bold text-gray-900 outline-none focus:border-[#15803D] focus:ring-2 focus:ring-[#15803D]/20"
                     required
                   />
                 </div>
@@ -2025,7 +2015,7 @@ export default function WalletEscrow() {
                   ) : (
                     <>
                       <span className="material-symbols-outlined text-[18px]">send</span>
-                      <span>Gửi Yêu Cầu Cho Admin Duyệt</span>
+                      <span>Gửi yêu cầu rút tiền</span>
                     </>
                   )}
                 </button>
@@ -2047,7 +2037,7 @@ export default function WalletEscrow() {
               <span className="material-symbols-outlined text-[36px]">check_circle</span>
             </div>
 
-            <h3 className="text-xl font-black text-gray-900">Đã Gửi Yêu Cầu Rút Tiền!</h3>
+            <h3 className="text-xl font-black text-gray-900">Đã gửi yêu cầu rút tiền</h3>
             <p className="text-xs text-gray-500 mt-1">
               Admin SportNexus đã nhận được yêu cầu của bạn và sẽ tiến hành đối soát, giải ngân trong 24 giờ làm việc.
             </p>
@@ -2080,7 +2070,7 @@ export default function WalletEscrow() {
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-gray-500">Chủ tài khoản:</span>
-                <span className="font-bold text-gray-800 uppercase">{withdrawReceipt.bank?.accountHolder}</span>
+                <span className="font-bold text-gray-800">{withdrawReceipt.bank?.accountHolder}</span>
               </div>
             </div>
 
@@ -2130,7 +2120,7 @@ export default function WalletEscrow() {
                 <span className="material-symbols-outlined text-[24px]">receipt_long</span>
               </div>
               <div>
-                <h3 className="text-base font-extrabold text-gray-900">Chi Tiết Giao Dịch</h3>
+                <h3 className="text-base font-extrabold text-gray-900">Chi tiết giao dịch</h3>
                 <p className="text-xs text-gray-500 font-mono">
                   GET /api/v1/wallet/transactions/{selectedTxDetail.id || selectedTxDetail.transactionId || ''}
                 </p>
@@ -2184,7 +2174,7 @@ export default function WalletEscrow() {
                   {selectedTxDetail.status && (
                     <div className="flex justify-between">
                       <span className="text-gray-500">Trạng thái:</span>
-                      <span className="font-bold uppercase text-emerald-700">{selectedTxDetail.status}</span>
+                      <span className="font-bold text-emerald-700">{selectedTxDetail.status}</span>
                     </div>
                   )}
                   {selectedTxDetail.orderCode && (
