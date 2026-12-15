@@ -62,8 +62,12 @@ export function AppTopbar({ onMenu, rootLabel, rootTo, title, children, actions 
         <span className="material-symbols-outlined">menu</span>
       </button>
       <nav className="snx-crumb" aria-label="Vị trí hiện tại">
-        <Link className="snx-crumb-root" to={rootTo}>{rootLabel}</Link>
-        <span className="snx-crumb-sep" aria-hidden="true">›</span>
+        {rootLabel && (
+          <>
+            <Link className="snx-crumb-root" to={rootTo}>{rootLabel}</Link>
+            <span className="snx-crumb-sep" aria-hidden="true">›</span>
+          </>
+        )}
         <strong className="snx-crumb-current" aria-current="page">{title}</strong>
         {children}
       </nav>

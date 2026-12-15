@@ -17,8 +17,8 @@ const SPORT_DECOR = {
     name: 'Cầu Lông',
     shortName: 'Cầu lông',
     emoji: '🏸',
-    color: '#15803D',
-    bgColor: '#DCFCE7',
+    color: '#BE185D',
+    bgColor: '#FCE7F3',
     keywords: ['cau long', 'cầu lông', 'badminton', 'yonex', 'lining', 'victor', 'cau'],
   },
   pickleball: {
@@ -26,8 +26,8 @@ const SPORT_DECOR = {
     name: 'Pickleball',
     shortName: 'Pickleball',
     emoji: '🏓',
-    color: '#0284C7',
-    bgColor: '#E0F2FE',
+    color: '#0F766E',
+    bgColor: '#CCFBF1',
     keywords: ['pickleball', 'pickle', 'pck', 'joola', 'selkirk', 'dink', 'kitchen', 'dupr'],
   },
   football: {
@@ -36,7 +36,7 @@ const SPORT_DECOR = {
     shortName: 'Bóng đá',
     emoji: '⚽',
     color: '#2563EB',
-    bgColor: '#EFF6FF',
+    bgColor: '#DBEAFE',
     keywords: ['bong da', 'bóng đá', 'football', 'soccer', 'san 5', 'san 7', 'futsal'],
   },
   basketball: {
@@ -44,8 +44,8 @@ const SPORT_DECOR = {
     name: 'Bóng Rổ',
     shortName: 'Bóng rổ',
     emoji: '🏀',
-    color: '#EA580C',
-    bgColor: '#FFF7ED',
+    color: '#C2410C',
+    bgColor: '#FFEDD5',
     keywords: ['bong ro', 'bóng rổ', 'basketball', '3x3', '5v5', 'fiba', 'nba'],
   },
   tennis: {
@@ -53,8 +53,8 @@ const SPORT_DECOR = {
     name: 'Tennis',
     shortName: 'Tennis',
     emoji: '🎾',
-    color: '#65A30D',
-    bgColor: '#F7FEE7',
+    color: '#A16207',
+    bgColor: '#FEF9C3',
     keywords: ['tennis', 'quan vot', 'quần vợt', 'wilson', 'babolat', 'atp'],
   },
   volleyball: {
@@ -62,8 +62,8 @@ const SPORT_DECOR = {
     name: 'Bóng Chuyền',
     shortName: 'Bóng chuyền',
     emoji: '🏐',
-    color: '#D97706',
-    bgColor: '#FEF3C7',
+    color: '#B91C1C',
+    bgColor: '#FEE2E2',
     keywords: ['bong chuyen', 'bóng chuyền', 'volleyball'],
   },
   table_tennis: {

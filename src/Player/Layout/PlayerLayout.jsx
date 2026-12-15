@@ -7,6 +7,7 @@ import { AppFooter } from '../../components/layout/AppShell.jsx'
 import { SportProvider } from '../Context/SportContext.jsx'
 import AIChatModal from '../Booking/AIChat/AIChatModal.jsx'
 import FloatingMascot from '../../components/mascot/FloatingMascot.jsx'
+import '../../styles/player-theme.css'
 
 function PlayerLayout() {
   const [aiOpen, setAiOpen] = useState(false)
@@ -25,7 +26,7 @@ function PlayerLayout() {
 
   return (
     <SportProvider>
-      <div style={{ minHeight: '100vh' }} className="sport-animated-bg">
+      <div style={{ minHeight: '100vh' }} className="sport-animated-bg snx-player">
       <TopSideBar open={menuOpen} onClose={closeMenu} />
 
       <div className="snx-workspace">

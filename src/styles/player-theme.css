@@ -1,0 +1,89 @@
+/* =====================================================================
+   SportNexus — Giao diện riêng cho role Player (theo trang chủ Dashboard)
+   Chỉ áp trong .snx-player (PlayerLayout) để không ảnh hưởng Chủ sân / Admin.
+   Nền xanh lá nhạt, thẻ trắng phẳng, nút xanh đặc, nhãn môn theo màu từng môn.
+   ===================================================================== */
+
+.snx-player {
+  --snx-player-bg: #e7f3eb;
+  --snx-player-line: #e2ece5;
+  --snx-player-line-2: #cfe0d5;
+  background: var(--snx-player-bg);
+}
+/* Bỏ ảnh nền thể thao: nền phẳng để thẻ trắng nổi lên */
+.snx-player.sport-animated-bg::before { display: none; }
+
+/* ---------- Tiêu đề trang: chữ trên nền, không khung, không dòng chữ nhỏ phía trên ---------- */
+.snx-player .snx-page-header {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: none;
+}
+.snx-player .snx-page-header::before { display: none; }
+.snx-player .snx-page-eyebrow { display: none; }
+.snx-player .snx-page-eyebrow-row:not(:has(> :not(.snx-page-eyebrow))) { display: none; }
+.snx-player .snx-page-title { font-size: 28px; letter-spacing: 0; color: var(--snx-text); }
+.snx-player .snx-page-subtitle { color: var(--snx-text-secondary); }
+
+/* ---------- Thẻ, khung trống, ô số liệu: trắng phẳng, viền mảnh ---------- */
+.snx-player :is(.snx-card, .snx-stat, .glass-card, .glass-panel) {
+  border: 1px solid var(--snx-player-line) !important;
+  background: #fff !important;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: none;
+}
+.snx-player .snx-empty { border-color: var(--snx-player-line-2); background: #fff; color: var(--snx-text-secondary); }
+
+/* ---------- Nút & tab: xanh đặc, không gradient / bóng ---------- */
+.snx-player .snx-btn--primary { background: var(--snx-green-600); box-shadow: none; }
+.snx-player .snx-btn--primary:hover:not(:disabled) { background: #166534; filter: none; }
+.snx-player .snx-btn--secondary { border-color: var(--snx-player-line-2); color: var(--snx-text); }
+.snx-player .snx-tab.active { background: var(--snx-green-600); box-shadow: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .snx-player .snx-btn:active:not(:disabled) { transform: scale(.97); }
+}
+
+/* ---------- Màu môn (biến --sport / --sport-bg do sportStyle() gắn) ---------- */
+/* Nhãn môn: nền nhạt, chữ màu đậm của môn */
+.snx-sport-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--sport-bg, var(--snx-green-100));
+  color: var(--sport, var(--snx-green-800));
+  font: 700 12px var(--snx-font-sans);
+  white-space: nowrap;
+}
+/* Chip lọc môn: chưa chọn = nền nhạt chữ màu môn, đang chọn = tô đậm màu môn */
+.snx-sport-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex-shrink: 0;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--sport-bg, var(--snx-player-line-2));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--sport-bg, #fff) 55%, #fff);
+  color: var(--sport, var(--snx-text));
+  font: 600 13px var(--snx-font-sans);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 160ms cubic-bezier(.23, 1, .32, 1);
+}
+.snx-sport-pill[aria-pressed='true'] .snx-muted { color: inherit; opacity: .85; }
+.snx-sport-pill:hover { border-color: var(--sport, var(--snx-green-600)); }
+.snx-sport-pill[aria-pressed='true'] { background: var(--sport, var(--snx-green-600)); border-color: var(--sport, var(--snx-green-600)); color: #fff; }
+.snx-sport-pill:focus-visible { outline: 3px solid rgba(34, 160, 90, .45); outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) {
+  .snx-sport-pill:active { transform: scale(.97); }
+}
+/* Chấm màu môn (chỗ quá hẹp cho nhãn chữ) */
+.snx-sport-dot { display: inline-block; width: 10px; height: 10px; border-radius: 999px; background: var(--sport, var(--snx-green-600)); flex-shrink: 0; }
