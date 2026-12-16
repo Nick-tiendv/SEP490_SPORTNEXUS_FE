@@ -101,33 +101,32 @@ function CourtCard({ c }) {
   )
 }
 
-function TournamentCard({ t, showReason }) {
-  const navigate = useNavigate()
+// Giải gợi ý: một dòng trong danh sách (không đóng khung), ngăn bằng đường kẻ mảnh
+function TournamentRow({ t, showReason }) {
   const left = t.registrationDeadline ? daysLeft(t.registrationDeadline) : null
   const urgent = left != null && left >= 0 && left <= 3
+  const tier = TIER[t.tier] || t.tier
   return (
-    <article className="hm-card hm-card--sport" style={sportStyle(sportKeyOf(t.sportName))}>
-      <SportBand sportName={t.sportName}>
-        {(TIER[t.tier] || t.tier) && <span className="hm-badge">{TIER[t.tier] || t.tier}</span>}
-      </SportBand>
-      <div className="hm-card-body">
-        <strong className="hm-card-title">{t.name}</strong>
+    <li className="hm-list-row" style={sportStyle(sportKeyOf(t.sportName))}>
+      <div className="hm-list-main">
+        <span className="hm-list-kicker">{[t.sportName || 'Môn khác', tier].filter(Boolean).join(' · ')}</span>
+        <Link className="hm-list-title" to={`/tournament?tournamentId=${encodeURIComponent(t.tournamentId)}`}>{t.name}</Link>
         <span className="hm-card-meta">
           {[t.facilityName, t.startDate && `Khởi tranh ${new Date(t.startDate).toLocaleDateString('vi-VN')}`].filter(Boolean).join(' · ')}
         </span>
         {showReason && t.reason && <span className="hm-card-why">{t.reason}</span>}
-        <div className="hm-card-foot">
-          {urgent ? (
-            <span className="hm-badge hm-badge--warn">{left === 0 ? 'Hạn đăng ký hôm nay' : `Còn ${left} ngày đăng ký`}</span>
-          ) : (
-            <span className="hm-card-meta">
-              {t.registrationDeadline ? `Hạn đăng ký ${new Date(t.registrationDeadline).toLocaleDateString('vi-VN')}` : ''}
-            </span>
-          )}
-          <button type="button" className="hm-btn hm-btn--sm" onClick={() => navigate(`/tournament?tournamentId=${encodeURIComponent(t.tournamentId)}`)}>Xem giải</button>
-        </div>
       </div>
-    </article>
+      <div className="hm-list-side">
+        {urgent ? (
+          <span className="hm-badge hm-badge--warn">{left === 0 ? 'Hạn đăng ký hôm nay' : `Còn ${left} ngày đăng ký`}</span>
+        ) : (
+          t.registrationDeadline && (
+            <span className="hm-card-meta">Hạn đăng ký {new Date(t.registrationDeadline).toLocaleDateString('vi-VN')}</span>
+          )
+        )}
+        <span className="hm-list-arrow material-symbols-outlined" aria-hidden="true">chevron_right</span>
+      </div>
+    </li>
   )
 }
 
@@ -211,12 +210,16 @@ export default function HomeRecommendations({ level }) {
         )
       )}
 
-      {hasSettled && active && (
+      {hasSettled && active && active.key !== 'tournaments' && (
         <div className="hm-cards" aria-label={active.label}>
           {active.key === 'lfg' && active.items.map((item) => <LfgCard key={item.card?.id} item={item} />)}
           {active.key === 'courts' && active.items.map((c) => <CourtCard key={c.courtSlotId} c={c} />)}
-          {active.key === 'tournaments' && active.items.map((t) => <TournamentCard key={t.tournamentId} t={t} showReason={!sharedReason} />)}
         </div>
+      )}
+      {hasSettled && active?.key === 'tournaments' && (
+        <ul className="hm-list" aria-label={active.label}>
+          {active.items.map((t) => <TournamentRow key={t.tournamentId} t={t} showReason={!sharedReason} />)}
+        </ul>
       )}
 
       {settled && tabs.length > 0 && failed.length > 0 && (

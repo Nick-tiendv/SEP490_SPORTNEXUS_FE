@@ -1,5 +1,5 @@
 // Dashboard.jsx — SportNexus Player Dashboard
-// Thứ tự: việc tiếp theo của bạn → lối tắt → gợi ý (tab) → tìm sân → kèo đang thiếu người (style trong home.css)
+// Thứ tự: hero (ảnh theo môn, lời chào, trận sắp tới, lối tắt có ảnh, lọc môn) → gợi ý (tab) → tìm sân → kèo đang thiếu người (style trong home.css)
 
 import { useState, useEffect } from 'react'
 import { toast } from 'sonner'
@@ -19,6 +19,35 @@ import { facilityDiscountPercent } from '../Booking/Recurring/recurringBooking.j
 import { eloText, usePlayerStanding } from '../../hooks/usePlayerStanding.js'
 import { vnClock, vnDayLabel } from '../Booking/AIChat/aiRealBooking.js'
 import './home.css'
+import heroBadminton from '../../assets/home/hero-badminton.jpg'
+import heroPickleball from '../../assets/home/hero-pickleball.jpg'
+import heroFootball from '../../assets/home/hero-football.jpg'
+import heroBasketball from '../../assets/home/hero-basketball.jpg'
+import heroTennis from '../../assets/home/hero-tennis.jpg'
+import heroVolleyball from '../../assets/home/hero-volleyball.jpg'
+import cardCourt from '../../assets/home/card-court.jpg'
+import cardLfg from '../../assets/home/card-lfg.jpg'
+import cardTournament from '../../assets/home/card-tournament.jpg'
+import cardQr from '../../assets/home/card-qr.jpg'
+
+// Ảnh nền hero theo môn (ảnh Unsplash, giấy phép miễn phí). Môn chưa có ảnh riêng / chọn nhiều môn → ảnh chung.
+const HERO_IMG = {
+  all: '/sports-bg.jpg',
+  badminton: heroBadminton,
+  pickleball: heroPickleball,
+  football: heroFootball,
+  basketball: heroBasketball,
+  tennis: heroTennis,
+  volleyball: heroVolleyball,
+}
+
+// Lối tắt trên hero (thẻ có ảnh)
+const QUICK_LINKS = [
+  { to: '/court-finder', title: 'Đặt sân', desc: 'Chọn sân, chọn giờ, thanh toán bằng ví.', icon: 'calendar_month', img: cardCourt },
+  { to: '/community', title: 'Tìm kèo', desc: 'Vào kèo đang thiếu người hoặc tự mở kèo.', icon: 'group', img: cardLfg },
+  { to: '/tournament', title: 'Giải đấu', desc: 'Đăng ký giải phong trào hợp trình độ.', icon: 'emoji_events', img: cardTournament },
+  { to: '/qr-pass', title: 'Vé QR của tôi', desc: 'Xuất trình vé khi đến sân.', icon: 'qr_code_2', img: cardQr },
+]
 
 // Component minh họa sơ đồ sân chính xác 100% theo tỷ lệ kỹ thuật và quy chuẩn quốc tế
 export function SportCourtDiagram({ sport, width = 58, height = 32, style = {}, showDimensions = false }) {
@@ -661,7 +690,7 @@ export function SportCourtDiagram({ sport, width = 58, height = 32, style = {}, 
 // Ảnh minh họa theo môn (chỉ để trang trí khi cơ sở / đơn chưa có ảnh). Tên, emoji, màu môn lấy từ danh mục môn của BE.
 const SPORT_IMG = {
   badminton: 'https://images.unsplash.com/photo-1626224583764-f87db24ac4ea?w=320&h=320&fit=crop',
-  pickleball: 'https://images.unsplash.com/photo-1554284126-aa88f22d8b74?w=320&h=320&fit=crop',
+  pickleball: 'https://images.unsplash.com/photo-1693142518820-78d7a05f1546?w=320&h=320&fit=crop',
   football: 'https://images.unsplash.com/photo-1574629810360-7efbbe195018?w=320&h=320&fit=crop',
   basketball: 'https://images.unsplash.com/photo-1546519638-68e109498ffc?w=320&h=320&fit=crop',
   tennis: 'https://images.unsplash.com/photo-1595435934249-5df7ed86e1c0?w=320&h=320&fit=crop',
@@ -906,16 +935,84 @@ function Dashboard() {
   // Trận gần nhất lên khối "Trận sắp tới", các trận sau xem ở trang Vé QR
   const nextMatch = filteredUpcomingMatches[0]
   const visibleCourts = showAllCourts ? filteredCourts : filteredCourts.slice(0, COURTS_PREVIEW)
+  // Hero: đúng 1 môn đang chọn thì dùng ảnh môn đó, còn lại dùng ảnh chung
+  const singleSport = !isAllActive && selectedSports.length === 1 ? selectedSports[0] : null
+  const heroKey = singleSport && HERO_IMG[singleSport] ? singleSport : 'all'
+  const heroLabel = isAllActive
+    ? 'Tất cả môn'
+    : singleSport
+      ? SPORTS_LIST.find((s) => s.key === singleSport)?.label || ''
+      : `${selectedSports.length} môn`
   const facilityLink = (c) => ({ pathname: '/court', search: `?facilityId=${encodeURIComponent(c.id)}` })
 
   return (
     <div className="snx-page hm-page">
-      <div className="hm-wrap">
-        {/* Lời chào + lọc môn */}
-        <header className="hm-hello">
-          <h1>Chào {currentUser.name || 'bạn'}, hôm nay chơi gì?</h1>
+      {/* Hero tràn mép (ngoài khung hm-wrap): ảnh nền theo môn đang chọn, lời chào, trận sắp tới, lối tắt có ảnh, lọc môn */}
+      <section className="hm-hero" aria-label="Lời chào">
+        {/* key theo môn để ảnh mới hiện dần lên mỗi lần đổi môn */}
+        <img key={heroKey} className="hm-hero-photo" src={HERO_IMG[heroKey] || HERO_IMG.all} alt="" />
+        <div className="hm-hero-inner">
+          <div className="hm-hero-copy">
+            <span className="hm-hero-eyebrow">Trang chủ · {heroLabel}</span>
+            <h1>
+              Chào {currentUser.name || 'bạn'},<br />
+              <em>hôm nay chơi gì?</em>
+            </h1>
+            <p className="hm-hero-sub">
+              {nextMatch ? (
+                `Bạn có ${filteredUpcomingMatches.length} trận sắp tới. Nhớ mở vé QR khi đến sân.`
+              ) : (
+                <>Một chạm đặt sân, một chạm vào kèo. Phần còn lại là mồ hôi.<br />Đừng để cây vợt bám bụi. Ra sân thôi!</>
+              )}
+            </p>
+          </div>
+
+          {/* Trận sắp tới gần nhất (chỉ hiện khi có trận) */}
+          {nextMatch && (
+            <div className="hm-hero-next" aria-label="Trận sắp tới của bạn">
+              <span className="hm-hero-next-label">Trận sắp tới{nextMatch.sportName ? ` · ${nextMatch.sportName}` : ''}</span>
+              <strong className="hm-hero-next-time">
+                {nextMatch.startTime ? `${vnClock(nextMatch.startTime)} · ${vnDayLabel(nextMatch.startTime)}` : nextMatch.time}
+              </strong>
+              <span className="hm-hero-next-place">{nextMatch.title}</span>
+              {(nextMatch.address || nextMatch.deposit) && (
+                <span className="hm-hero-next-meta">{[nextMatch.address, nextMatch.deposit].filter(Boolean).join(' · ')}</span>
+              )}
+              <div className="hm-hero-next-actions">
+                <button
+                  type="button"
+                  className="hm-btn hm-btn--sm hm-btn--light"
+                  onClick={() => navigate(`/qr-pass?type=booking&bookingId=${encodeURIComponent(nextMatch.bookingId)}`)}
+                >
+                  <span className="material-symbols-outlined" aria-hidden="true">qr_code_2</span>
+                  Mở mã QR check-in
+                </button>
+                {filteredUpcomingMatches.length > 1 && (
+                  <Link className="hm-hero-next-more" to="/qr-pass">Xem cả {filteredUpcomingMatches.length} trận</Link>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Lối tắt dạng thẻ có ảnh */}
+          <nav className="hm-quick" aria-label="Lối tắt">
+            {QUICK_LINKS.map((q) => (
+              <Link key={q.to} className="hm-quick-card" to={q.to}>
+                <img className="hm-quick-photo" src={q.img} alt="" loading="lazy" />
+                <span className="hm-quick-body">
+                  <span className="hm-quick-head">
+                    <span className="hm-quick-icon material-symbols-outlined" aria-hidden="true">{q.icon}</span>
+                    <span className="hm-quick-title">{q.title}</span>
+                    <span className="hm-quick-arrow material-symbols-outlined" aria-hidden="true">arrow_outward</span>
+                  </span>
+                  <span className="hm-quick-desc">{q.desc}</span>
+                </span>
+              </Link>
+            ))}
+          </nav>
+
           {/* Bộ lọc môn dùng chung (Trang chủ, Đặt sân, Ghép trận): bấm môn để thêm / bỏ, luôn giữ ít nhất 1 môn */}
-          <div className="hm-chips" role="group" aria-label="Lọc theo môn">
+          <div className="hm-chips hm-hero-chips" role="group" aria-label="Lọc theo môn">
             <button type="button" className="hm-chip" onClick={selectAllSports} aria-pressed={isAllActive}>Tất cả</button>
             {SPORTS_LIST.map((s) => {
               const active = isSportActive(s.key)
@@ -923,8 +1020,7 @@ function Dashboard() {
                 <button
                   key={s.key}
                   type="button"
-                  className="hm-chip hm-chip--sport"
-                  style={sportStyle(s.key)}
+                  className="hm-chip"
                   onClick={() => toggleSport(s.key)}
                   aria-pressed={!isAllActive && active}
                   title={isAllActive ? `Chỉ hiển thị ${s.label}` : active ? `Bỏ ${s.label}` : `Thêm ${s.label}`}
@@ -934,64 +1030,19 @@ function Dashboard() {
               )
             })}
           </div>
-        </header>
+        </div>
+      </section>
+
+      <div className="hm-wrap">
+        {/* Lỗi tải lịch sắp tới: báo ngay dưới hero */}
+        {upcomingStatus && (
+          <ZoneError onRetry={() => { setUpcomingStatus(null); setUpcomingReload((n) => n + 1) }}>Không tải được lịch sắp tới: {upcomingStatus}</ZoneError>
+        )}
 
         {/* Đơn chia tiền đang chờ góp (mình tạo hoặc được mời) — chỉ hiện khi có */}
         <div className="hm-split">
           <SplitBookings />
         </div>
-
-        {/* Trận sắp tới gần nhất (chỉ hiện khi có trận) */}
-        {upcomingStatus === null ? (
-          <div className="hm-skeleton" style={{ height: 96 }} aria-busy="true" aria-label="Đang tải trận sắp tới" />
-        ) : upcomingStatus ? (
-          <ZoneError onRetry={() => { setUpcomingStatus(null); setUpcomingReload((n) => n + 1) }}>Không tải được lịch sắp tới: {upcomingStatus}</ZoneError>
-        ) : nextMatch ? (
-          <section className="hm-next" aria-label="Trận sắp tới của bạn">
-            <img className="hm-next-photo" src={nextMatch.img} alt="" />
-            <div className="hm-next-body">
-              <div className="hm-next-head">
-                <h2 className="hm-next-time">
-                  {nextMatch.startTime ? `${vnClock(nextMatch.startTime)} · ${vnDayLabel(nextMatch.startTime)}` : nextMatch.time}
-                </h2>
-                <span className="hm-tag" style={sportStyle(nextMatch.sport)}>
-                  Trận sắp tới{nextMatch.sportName ? ` · ${nextMatch.sportName}` : ''}
-                </span>
-              </div>
-              <span className="hm-next-place">{nextMatch.title}</span>
-              <span className="hm-next-meta">{[nextMatch.address, nextMatch.deposit].filter(Boolean).join(' · ')}</span>
-              <div className="hm-next-actions">
-                <button
-                  type="button"
-                  className="hm-btn hm-btn--primary"
-                  onClick={() => navigate(`/qr-pass?type=booking&bookingId=${encodeURIComponent(nextMatch.bookingId)}`)}
-                >
-                  <span className="material-symbols-outlined" aria-hidden="true">qr_code_2</span>
-                  Mở mã QR check-in
-                </button>
-                <Link className="hm-btn hm-btn--ghost" to="/qr-pass">
-                  {filteredUpcomingMatches.length > 1 ? `Xem cả ${filteredUpcomingMatches.length} trận` : 'Vé check-in của tôi'}
-                </Link>
-              </div>
-            </div>
-          </section>
-        ) : null}
-
-        {/* Lối tắt; chưa có trận thì thêm một dòng trạng thái ngắn */}
-        <nav className="hm-start" aria-label="Lối tắt">
-          {upcomingStatus === '' && !nextMatch && (
-            <p className="hm-start-note">
-              {upcomingMatchesData.length > 0 ? 'Không có trận sắp tới cho môn đang chọn.' : 'Bạn chưa có trận nào sắp tới.'}{' '}
-              Đặt một ca hoặc vào một kèo đang thiếu người để bắt đầu.
-            </p>
-          )}
-          <div className="hm-shortcuts">
-            <Link className="hm-shortcut" to="/court-finder">Đặt sân</Link>
-            <Link className="hm-shortcut" to="/community">Tìm kèo</Link>
-            <Link className="hm-shortcut" to="/tournament">Giải đấu</Link>
-            <Link className="hm-shortcut" to="/qr-pass">Vé QR của tôi</Link>
-          </div>
-        </nav>
 
         {/* Gợi ý theo khảo sát người chơi: kèo phù hợp, sân trống trong giờ rảnh, giải hợp Elo */}
         {/* Elo nằm cạnh gợi ý vì trình độ quyết định gợi ý nào hợp */}
