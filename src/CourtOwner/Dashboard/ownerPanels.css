@@ -84,7 +84,7 @@
   grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr);
   gap: 24px;
   margin-bottom: 32px;
-  align-items: stretch;
+  align-items: start;
 }
 @media (max-width: 1100px) { .owner-section-grid { grid-template-columns: minmax(0, 1fr); } }
 
@@ -136,7 +136,7 @@
   text-decoration: none;
   transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease;
 }
-.owner-item:hover {
+a.owner-item:hover {
   transform: translateY(-2px);
   border-color: var(--t-border-hover, var(--t-border));
   box-shadow: 0 14px 26px -16px var(--t-shadow, rgba(15, 23, 42, .4)), inset 0 1px 0 rgba(255, 255, 255, .96);
@@ -181,8 +181,8 @@
 .owner-item__track span { display: block; height: 100%; border-radius: inherit; background: var(--t-bar); transition: width .4s ease; }
 
 /* Việc cần xử lý: thanh màu trên đầu thẻ (như admin-attention-card) */
-.owner-todo { display: flex; align-items: center; gap: 12px; padding-top: 15px; }
-.owner-todo::before { content: ''; position: absolute; inset: 0 0 auto; height: 4px; background: var(--t-bar); }
+.owner-todo { display: flex; align-items: center; gap: 12px; }
+a.owner-todo:focus-visible, .owner-guest__action:focus-visible, .owner-panel-link:focus-visible, .owner-panel-footer:focus-visible { outline: 2px solid #15803d; outline-offset: 2px; }
 .owner-todo__body { flex: 1; min-width: 0; }
 .owner-todo__title { font-size: 13.5px; font-weight: 700; color: #0f172a; }
 .owner-todo__desc { margin-top: 2px; font-size: 12px; font-weight: 500; color: #475569; }
@@ -234,7 +234,9 @@
   font-weight: 700;
   text-decoration: none;
 }
-.owner-guest__done { display: inline-block; margin-top: 6px; padding: 3px 8px; border-radius: 999px; background: var(--t-pill); color: var(--t-accent); font-size: 11px; font-weight: 700; }
+.owner-guest__done { display: inline-flex; align-items: center; gap: 2px; margin-top: 6px; padding: 3px 8px; border-radius: 999px; background: var(--t-pill); color: var(--t-accent); font-size: 11px; font-weight: 700; }
+
+.owner-guest__done .material-symbols-outlined { font-size: 14px; }
 
 /* Hiệu quả từng sân */
 .owner-court__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -252,7 +254,8 @@
 .owner-court-table { width: 100%; border-collapse: collapse; font-size: 13px; text-align: left; }
 .owner-court-table th, .owner-court-table td { padding: 11px 14px; border-bottom: 1px solid #f1f5f9; }
 .owner-court-table th:not(:first-child), .owner-court-table td:not(:first-child) { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.owner-court-table thead th { background: #f8fafc; color: #475569; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; }
+.owner-court-table thead th { background: #f8fafc; color: #475569; font-size: 12.5px; font-weight: 700; }
+.owner-court-table th:first-child, .owner-court-table td:first-child { white-space: nowrap; }
 .owner-court-table tbody tr:hover { background: #f8fafc; }
 .owner-court-table tfoot th { background: #f0fdf4; color: #14532d; border-bottom: 0; font-weight: 800; }
 
@@ -275,5 +278,5 @@
 
 @media (prefers-reduced-motion: reduce) {
   .owner-item, .owner-item__track span { transition: none; }
-  .owner-item:hover { transform: none; }
+  a.owner-item:hover { transform: none; }
 }

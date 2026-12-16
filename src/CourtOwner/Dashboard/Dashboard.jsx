@@ -195,6 +195,8 @@ const daysAgoVN = (days) => new Intl.DateTimeFormat('en-CA', { timeZone: VN_TIME
 const toClockVN = (value) =>
   value ? new Intl.DateTimeFormat('en-GB', { timeZone: VN_TIME_ZONE, hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(value)) : '—'
 const PERIOD_OPTIONS = [7, 30, 90]
+// YYYY-MM-DD → dd/mm/yyyy
+const toViDate = (value) => (value ? value.split('-').reverse().join('/') : '—')
 const TODAY_LIST_LIMIT = 6
 // Màu xoay vòng cho thẻ từng sân (như danh sách "Môn thể thao phổ biến" của Admin)
 const COURT_TONES = ['emerald', 'blue', 'amber', 'violet', 'rose', 'teal']
@@ -254,8 +256,7 @@ export default function Dashboard() {
       title: `${upcomingToday.length} đơn chờ check-in hôm nay`, desc: 'Quét QR hoặc check-in thủ công khi khách tới',
     },
     data?.openReports > 0 && {
-      // Chưa có trang khiếu nại cho chủ sân nên mục này chỉ hiển thị, không có link.
-      key: 'reports', link: null, icon: 'report', tone: 'rose',
+      key: 'reports', link: '/owner/reports', icon: 'report', tone: 'rose', action: 'Phản hồi',
       title: `${data.openReports} khiếu nại đang mở`, desc: 'Người chơi đang chờ chủ sân phản hồi',
     },
     rejectedFacilities.length > 0 && {
@@ -281,14 +282,11 @@ export default function Dashboard() {
       {/* Top Welcome / Overview Header Banner Hub */}
       <div className="snx-page-header">
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
-            <span className="snx-page-eyebrow">
-              Vận hành
-            </span>
-            <span style={{ fontSize: '13px', color: '#1E293B', fontWeight: 700 }}>
-              {profile?.fullName ? `Xin chào, ${profile.fullName}` : ''}
-            </span>
-          </div>
+          {profile?.fullName && (
+            <p style={{ margin: '0 0 6px', fontSize: '13px', color: '#1E293B', fontWeight: 700 }}>
+              Xin chào, {profile.fullName}
+            </p>
+          )}
           <h1 className="snx-page-title">
             Tổng quan
           </h1>
@@ -309,10 +307,9 @@ export default function Dashboard() {
               <button key={days} type="button" aria-pressed={periodDays === days} onClick={() => setPeriodDays(days)}>{days} ngày</button>
             ))}
           </div>
-          <span className="owner-status-pill" title="Trạng thái hệ thống">
-            <span className="material-symbols-outlined">verified</span>
+          <span className="owner-status-pill">
+            <span className="material-symbols-outlined" aria-hidden="true">verified</span>
             {facility ? `${facility.activeCourtCount}/${facility.courtCount}` : '0/0'} sân sẵn sàng
-            {data?.openReports ? ` • ${data.openReports} khiếu nại mở` : ''}
           </span>
         </div>
       </div>
@@ -333,7 +330,9 @@ export default function Dashboard() {
         <OwnerKpiCard tone="blue" label={`Tỷ lệ lấp đầy (${periodDays} ngày)`} icon="pie_chart" value={statValue(data?.occupancyRate, formatPercent)} unit={data ? `(${data.bookedSlots}/${data.sellableSlots} ca)` : undefined}>
           {(() => {
             const peak = (data?.bookingsByHour || []).reduce((best, item) => (!best || item.bookings > best.bookings ? item : best), null)
-            return peak?.bookings ? `🔥 Khung giờ đông nhất: ${String(peak.hour).padStart(2, '0')}:00 (${peak.bookings} đơn)` : 'Ca đã có người đặt / ca mở bán'
+            return peak?.bookings
+              ? <><span className="material-symbols-outlined" aria-hidden="true">schedule</span>Khung giờ đông nhất: {String(peak.hour).padStart(2, '0')}:00 ({peak.bookings} đơn)</>
+              : 'Ca đã có người đặt / ca mở bán'
           })()}
         </OwnerKpiCard>
 
@@ -420,8 +419,8 @@ export default function Dashboard() {
               <p>{todayList ? `${upcomingToday.length} đơn chờ check-in • ${todayList.length - upcomingToday.length} đã check-in` : 'Đang tải...'}</p>
             </div>
             <Link to="/owner/check-qr" className="owner-panel-link">
-              Quét QR Terminal
-              <span className="material-symbols-outlined">arrow_forward</span>
+              Quét QR check-in
+              <span className="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
             </Link>
           </div>
 
@@ -446,8 +445,8 @@ export default function Dashboard() {
                   <div className="owner-guest__side">
                     <div className="owner-guest__amount">{formatVND(item.totalAmount)}</div>
                     {checkedIn
-                      ? <span className="owner-guest__done">✓ Đã check-in</span>
-                      : <Link to="/owner/check-qr" className="owner-guest__action">Quét QR Ngay</Link>}
+                      ? <span className="owner-guest__done"><span className="material-symbols-outlined" aria-hidden="true">check</span>Đã check-in</span>
+                      : <Link to="/owner/check-qr" className="owner-guest__action">Quét QR</Link>}
                   </div>
                 </div>
               )
@@ -494,7 +493,7 @@ export default function Dashboard() {
 
           <Link to="/owner/schedule" className="owner-panel-footer">
             <span className="material-symbols-outlined">calendar_month</span>
-            Xem chi tiết lưới lịch {facility?.courtCount ?? 0} Sân
+            Xem lưới lịch {facility?.courtCount ?? 0} sân
           </Link>
         </section>
       </div>
@@ -559,7 +558,7 @@ function CourtRevenueTablePanel({ facilityId, periodDays, dashboardCourts, dashb
         <div>
           <h3>Thống kê doanh thu từng sân con</h3>
           <p>
-            Chi tiết số đơn, tỷ lệ lấp đầy và doanh thu từng sân từ {activeFrom || '—'} đến {activeTo || '—'}
+            Chi tiết số đơn, tỷ lệ lấp đầy và doanh thu từng sân từ {toViDate(activeFrom)} đến {toViDate(activeTo)}
           </p>
         </div>
         <div className="owner-court-table-filters">
