@@ -19,6 +19,7 @@ import { RECURRING_CANCEL_LOCKED_TEXT, isRecurringCancelLocked } from '../Bookin
 import FacilityShop from '../Shop/FacilityShop.jsx'
 import TournamentMatchQrList from './TournamentMatchQrList.jsx'
 import TicketInfoPanel from './TicketInfoPanel.jsx'
+import { overtimeLine } from '../../utils/bookingOvertime.js'
 
 const clockVN = (value) => (value ? new Date(value).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '—')
 
@@ -44,13 +45,15 @@ function checkInWindowOf(ticket, nowMs) {
 const dateVN = (value) => (value ? new Date(value).toLocaleDateString('vi-VN') : '—')
 
 // Dữ liệu vé từ BE (booking detail / LFG qr-ticket / tournament qr-ticket) -> dạng giao diện đang dùng
-const toTicket = ({ id, queryId, qrCode, facilityId, facilityName, facilityAddress, facilityImageUrl, courtName, sportName, startTime, endTime, checkInOpensAt, status, amount, sportType, timeRangeLabel, groupedBookingIds, isNoShow, anyCheckedIn, isRecurring, voucherDiscountAmount, voucherReturned, matches }) => ({
+const toTicket = ({ id, queryId, qrCode, facilityId, facilityName, facilityAddress, facilityImageUrl, courtName, sportName, startTime, endTime, checkInOpensAt, status, amount, sportType, timeRangeLabel, groupedBookingIds, isNoShow, anyCheckedIn, isRecurring, voucherDiscountAmount, voucherReturned, overtimeText, matches }) => ({
   id,
   // Vé giải: mã QR từng trận (TM-...)
   matches: Array.isArray(matches) ? matches : [],
   // Voucher của đơn: số tiền đã giảm, và đã được trả lại ví chưa (đơn hủy có hoàn)
   voucherDiscountAmount: Number(voucherDiscountAmount) || 0,
   voucherReturned: Boolean(voucherReturned),
+  // Giờ ra thực tế + phụ phí chơi lố (thu tại quầy), null khi chưa ghi nhận
+  overtimeText: overtimeText || null,
   isRecurring: Boolean(isRecurring),
   queryId: queryId || id,
   qrCode: qrCode || '',
@@ -238,6 +241,7 @@ function CheckInQR() {
               isRecurring: detail?.isRecurring,
               voucherDiscountAmount: detail?.voucherDiscountAmount,
               voucherReturned: detail?.voucherReturned,
+              overtimeText: overtimeLine(detail),
             })
           }
         } else if (ticketType === 'lfg') {
@@ -1641,6 +1645,12 @@ function CheckInQR() {
                     <span style={{ color: '#B45309', fontWeight: 700 }}>
                       −{ticketData.voucherDiscountAmount.toLocaleString('vi-VN')} Điểm{ticketData.voucherReturned ? ' (voucher đã được trả lại ví)' : ''}
                     </span>
+                  </div>
+                )}
+
+                {ticketType === 'booking' && ticketData?.overtimeText && (
+                  <div style={{ fontSize: '12.5px', padding: '8px 10px', borderRadius: '8px', background: '#FFFBEB', border: '1px solid #FDE68A', color: '#92400E', fontWeight: 600 }}>
+                    {ticketData.overtimeText}
                   </div>
                 )}
 

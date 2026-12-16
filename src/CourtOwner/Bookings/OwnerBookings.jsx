@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { confirmDialog } from '../../components/common/confirm.js'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { PageHeader } from '../../components/layout/AppShell.jsx'
 import { useApi } from '../../hooks/useApi.js'
 import { useLiveRefresh } from '../../hooks/useLiveRefresh.js'
-import { checkInBooking, endOwnerBookingSession, getFacilityBookings, getOwnerBooking, getOwnerBookingsPage } from '../../api/owner'
+import { checkInBooking, endOwnerBookingSession, getFacilityBookings, getOwnerBooking, getOwnerBookingsPage, recordBookingOvertime } from '../../api/owner'
+import { fromVnLocalInput, overtimeLine, toVnLocalInput } from '../../utils/bookingOvertime.js'
 import { useOwnerContext } from '../Layout/ownerContext.js'
 import NoFacilityState from '../NoFacilityState.jsx'
 import OwnerCancelBookingModal from './OwnerCancelBookingModal.jsx'
@@ -57,6 +58,31 @@ function BookingDetailModal({ bookingId, onClose, onRequestCancel }) {
   const arrived = (b?.participants || []).filter((p) => p.isCheckedIn).length + acceptedLfg.filter((p) => p.isCheckedIn).length
   const expected = (b?.participants || []).length + (Number(b?.lfg?.acceptedCount) || acceptedLfg.length)
   const refunded = b && String(b.bookingStatus).toUpperCase() !== 'CANCELLED' && Number(b.refundedAmount) > 0
+  const overtime = overtimeLine(b)
+  const [overtimeOpen, setOvertimeOpen] = useState(false)
+  const [overtimeAt, setOvertimeAt] = useState('')
+  const [savingOvertime, setSavingOvertime] = useState(false)
+
+  // Khách không quét check-out: chủ sân ghi nhận giờ ra, chỉ chọn từ sau giờ hết ca tới hiện tại.
+  // POST /checkin/bookings/{id}/overtime { actualEndAt: ISO +07:00 }
+  const openOvertime = () => {
+    setOvertimeAt(toVnLocalInput(new Date()))
+    setOvertimeOpen(true)
+  }
+  const saveOvertime = async () => {
+    if (!overtimeAt) return
+    setSavingOvertime(true)
+    try {
+      const { message } = await recordBookingOvertime(bookingId, fromVnLocalInput(overtimeAt))
+      toast.success(message || 'Đã ghi nhận giờ ra.')
+      setOvertimeOpen(false)
+      detail.refresh()
+    } catch (error) {
+      toast.error(error.message)
+    } finally {
+      setSavingOvertime(false)
+    }
+  }
 
   // POST /bookings/owner/{id}/check-in: cả nhóm vé đơn (không gồm người chơi kèo), hoặc 1 người chơi kèo (participantUserId).
   const checkIn = async (participantUserId = null) => {
@@ -105,6 +131,31 @@ function BookingDetailModal({ bookingId, onClose, onRequestCancel }) {
               </div>
             )}
             {b.sessionEndedAt && <div className="snx-alert snx-alert--info">Ca đã kết thúc lúc {formatTime(b.sessionEndedAt)}.</div>}
+            {overtime && (
+              <div className={`snx-alert ${Number(b.overtimeFee) > 0 ? 'snx-alert--warning' : 'snx-alert--info'}`}>
+                {overtime}{Number(b.overtimeFee) > 0 && ' · thu tại quầy'}
+              </div>
+            )}
+            {b.canRecordOvertime && overtimeOpen && (
+              <div className="snx-card" style={{ padding: 12 }}>
+                <label className="snx-field" htmlFor="overtime-at" style={{ marginBottom: 6 }}>Giờ khách rời sân</label>
+                <div className="snx-row" style={{ gap: 8, flexWrap: 'wrap' }}>
+                  <input
+                    id="overtime-at"
+                    type="datetime-local"
+                    className="snx-input"
+                    style={{ width: 'auto' }}
+                    value={overtimeAt}
+                    min={toVnLocalInput(b.endTime)}
+                    max={toVnLocalInput(new Date())}
+                    onChange={(e) => setOvertimeAt(e.target.value)}
+                  />
+                  <button type="button" className="snx-btn snx-btn--primary snx-btn--sm" disabled={!overtimeAt || savingOvertime} onClick={saveOvertime}>{savingOvertime ? 'Đang lưu…' : 'Lưu giờ ra'}</button>
+                  <button type="button" className="snx-btn snx-btn--secondary snx-btn--sm" disabled={savingOvertime} onClick={() => setOvertimeOpen(false)}>Hủy</button>
+                </div>
+                <div className="snx-muted" style={{ marginTop: 6 }}>Chọn từ sau giờ hết ca ({formatTime(b.endTime)}) tới hiện tại. Phụ phí (nếu có) thu tại quầy.</div>
+              </div>
+            )}
             {!canCheckIn && !b.sessionEndedAt && b.checkInOpensAt && new Date(b.checkInOpensAt) > new Date() && String(b.bookingStatus).toUpperCase() !== 'CANCELLED' && (
               <div className="snx-alert snx-alert--info">Mở check-in lúc {formatDateTime(b.checkInOpensAt)}.</div>
             )}
@@ -191,6 +242,7 @@ function BookingDetailModal({ bookingId, onClose, onRequestCancel }) {
               Hủy đơn
             </button>
           )}
+          {b?.canRecordOvertime && !overtimeOpen && <button type="button" className="snx-btn snx-btn--secondary" onClick={openOvertime}>Ghi nhận giờ ra</button>}
           {canEndEarly && <button type="button" className="snx-btn snx-btn--danger" disabled={ending} onClick={endEarly}>{ending ? 'Đang kết thúc…' : 'Kết thúc ca sớm'}</button>}
           <button type="button" className="snx-btn snx-btn--primary" onClick={onClose}>Đóng</button>
         </div>
@@ -328,7 +380,24 @@ function DayView({ facilityId, reloadKey, onOpen }) {
 export default function OwnerBookings() {
   const { facilityId, facility, refreshWallet } = useOwnerContext()
   const [view, setView] = useState('list')
-  const [openId, setOpenId] = useState(null)
+  // ?bookingId=… (mở từ thông báo "Ca sân đã tự check-out"...) → mở sẵn chi tiết đơn
+  const [searchParams, setSearchParams] = useSearchParams()
+  const urlBookingId = searchParams.get('bookingId')
+  const [openId, setOpenIdState] = useState(urlBookingId)
+  // Đang ở trang này mà bấm thông báo khác: URL đổi nhưng trang không tải lại → mở đơn mới (đặt lại state khi render)
+  const [lastUrlBookingId, setLastUrlBookingId] = useState(urlBookingId)
+  if (urlBookingId !== lastUrlBookingId) {
+    setLastUrlBookingId(urlBookingId)
+    if (urlBookingId) setOpenIdState(urlBookingId)
+  }
+  const setOpenId = (id) => {
+    setOpenIdState(id)
+    if (!id && searchParams.has('bookingId')) {
+      const next = new URLSearchParams(searchParams)
+      next.delete('bookingId')
+      setSearchParams(next, { replace: true })
+    }
+  }
   const [cancelTarget, setCancelTarget] = useState(null)
   const [reloadKey, setReloadKey] = useState(0)
   // Có đơn mới / bị hủy, quay lại tab → tự tải lại danh sách (bảng giữ dữ liệu cũ trong lúc tải)
@@ -366,7 +435,7 @@ export default function OwnerBookings() {
       ) : (
         <DayView facilityId={facilityId} reloadKey={reloadKey} onOpen={setOpenId} />
       )}
-      {openId && <BookingDetailModal bookingId={openId} onClose={() => setOpenId(null)} onRequestCancel={handleRequestCancel} />}
+      {openId && <BookingDetailModal key={openId} bookingId={openId} onClose={() => setOpenId(null)} onRequestCancel={handleRequestCancel} />}
       {cancelTarget && (
         <OwnerCancelBookingModal
           booking={cancelTarget}

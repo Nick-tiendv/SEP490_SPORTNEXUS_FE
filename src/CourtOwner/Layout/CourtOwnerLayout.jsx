@@ -178,7 +178,7 @@ export default function CourtOwnerLayout() {
                 <span className="material-symbols-outlined">lock_clock</span>
                 <span><span className="snx-pill-label">Đang tạm giữ</span><span className="snx-pill-value">{formatVND(wallet?.frozenBalance)}</span></span>
               </span>
-              <NotificationBell linkable={false} />
+              <NotificationBell linkable={false} ownerBookingLinks />
               <UserMenu name={displayName} subtitle={profile?.fairPlayScore != null ? `Chủ cơ sở · Fair Play ${profile.fairPlayScore}` : 'Chủ cơ sở'} avatarUrl={profile?.avatarUrl} profileTo="/owner/profile" onLogout={handleLogout} />
             </>
           )}

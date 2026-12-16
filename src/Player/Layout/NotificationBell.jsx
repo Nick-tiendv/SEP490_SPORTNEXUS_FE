@@ -113,7 +113,12 @@ const FILTER_TABS = [
 ]
 
 // linkable = false: chỉ đánh dấu đã đọc, không chuyển trang (dùng cho Chủ sân vì link trong thông báo là trang Player)
-export default function NotificationBell({ linkable = true }) {
+// ownerBookingLinks: Chủ sân bấm thông báo đơn (referenceType BOOKING, vd "Ca sân đã tự check-out") thì mở chi tiết đơn ở trang Chủ sân
+export default function NotificationBell({ linkable = true, ownerBookingLinks = false }) {
+  const targetOf = (item) => {
+    if (ownerBookingLinks && item.referenceType === 'BOOKING' && item.referenceId) return `/owner/bookings?bookingId=${encodeURIComponent(item.referenceId)}`
+    return linkable ? item.link : ''
+  }
   const navigate = useNavigate()
   const [isOpen, setIsOpen] = useState(false)
   const [activeTab, setActiveTab] = useState('all')
@@ -357,9 +362,10 @@ export default function NotificationBell({ linkable = true }) {
 
   const handleNavigateLink = (e, item) => {
     e.stopPropagation()
-    if (linkable && item.link) {
+    const target = targetOf(item)
+    if (target) {
       setIsOpen(false)
-      navigate(item.link)
+      navigate(target)
     }
   }
 
@@ -667,9 +673,9 @@ export default function NotificationBell({ linkable = true }) {
                         <span className="material-symbols-outlined text-[12px]">schedule</span>
                         {item.time}
                       </span>
-                      {expandedId === item.id && item.linkText && (
+                      {expandedId === item.id && item.linkText && (!ownerBookingLinks || targetOf(item)) && (
                         <span onClick={(e) => handleNavigateLink(e, item)} className="text-[#15803D] font-bold hover:underline flex items-center gap-0.5">
-                          {item.linkText}
+                          {ownerBookingLinks ? 'Mở chi tiết đơn' : item.linkText}
                           <span className="material-symbols-outlined text-[13px]">chevron_right</span>
                         </span>
                       )}

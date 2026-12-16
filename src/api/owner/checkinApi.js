@@ -16,6 +16,16 @@ export async function previewQrCode({ facilityId, qrCode }) {
   return { data: unwrap(body), message: body?.message || '' }
 }
 
+// Check-out bằng QR khi khách rời sân (cùng mã vé đã check-in): POST /api/v1/checkin/check-out { facilityId, qrCode }.
+// message mô tả kết quả (giờ ra, số phút lố, phút miễn phí, phụ phí). data: { bookingId, actualEndAt, overtimeMinutes,
+// billableMinutes, overtimeFee, overtimeSource }. Phụ phí thu tại quầy, không trừ ví. Vé giải đấu → 400.
+export const checkOutQrCode = ({ facilityId, qrCode }) => postWithMessage('/api/v1/checkin/check-out', { facilityId, qrCode })
+
+// Khách không quét check-out: chủ sân ghi nhận giờ ra thực tế (ISO có múi giờ, vd 2026-12-15T21:25:00+07:00).
+// POST /api/v1/checkin/bookings/{bookingId}/overtime { actualEndAt }. Ca đã quét QR check-out thì BE từ chối.
+export const recordBookingOvertime = (bookingId, actualEndAt) =>
+  postWithMessage(`/api/v1/checkin/bookings/${path(bookingId)}/overtime`, { actualEndAt })
+
 // Check-in thủ công. Không truyền participantUserId thì check-in cả nhóm (không gồm người chơi kèo LFG).
 // participantUserId = userId người chơi kèo LFG → điểm danh tay vé kèo. Trả { data, message }.
 export const checkInBooking = (bookingId, { participantUserId = null, checkInAllParticipants = true } = {}) =>

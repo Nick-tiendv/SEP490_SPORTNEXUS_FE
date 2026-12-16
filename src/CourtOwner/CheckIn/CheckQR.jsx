@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import jsQR from 'jsqr'
-import { checkInBooking, getOwnerBookings, previewQrCode, scanQrCode } from '../../api/owner'
+import { checkInBooking, checkOutQrCode, getOwnerBookings, previewQrCode, scanQrCode } from '../../api/owner'
 import { pick } from '../../api/owner/request.js'
 import { useOwnerContext } from '../Layout/ownerContext.js'
 import NoFacilityState from '../NoFacilityState.jsx'
@@ -31,6 +31,8 @@ const toBooking = (raw) => ({
 })
 
 const TICKET_TYPE_LABEL = { BOOKING: 'Vé đặt sân', LFG: 'Vé kèo ghép', TOURNAMENT: 'Vé giải đấu' }
+// Phụ phí chơi lố thu bằng tiền tại quầy (không phải Điểm trong ví)
+const formatCash = (num) => `${new Intl.NumberFormat('vi-VN').format(Number(num) || 0)}đ`
 const initialsOf = (name) => (name || '?').trim().split(/\s+/).map((w) => w[0]).slice(-2).join('').toUpperCase()
 
 // Kết quả bước "Kiểm tra" (/checkin/preview): ảnh, họ tên, loại vé, thông tin vé; chưa check-in được thì hiện lý do
@@ -92,6 +94,10 @@ export default function CheckQR() {
   const [cameraOn, setCameraOn] = useState(false)
   const [cameraError, setCameraError] = useState('')
 
+  // Chế độ quét: IN = check-in (kiểm tra rồi check-in), OUT = check-out khi khách rời sân (quét là check-out luôn).
+  // modeRef để vòng quét camera (đã chạy từ trước) đọc đúng chế độ hiện tại.
+  const [mode, setMode] = useState('IN')
+  const modeRef = useRef('IN')
   const [manualCode, setManualCode] = useState('')
   const [pendingCode, setPendingCode] = useState(null)
   // Bước 1 "Kiểm tra": thông tin chủ vé từ /checkin/preview ({ code, data, message } hoặc { code, error })
@@ -157,7 +163,7 @@ export default function CheckQR() {
       const qr = jsQR(image.data, image.width, image.height, { inversionAttempts: 'dontInvert' })
       if (qr?.data) {
         stopCamera()
-        runPreview(qr.data.trim())
+        handleCode(qr.data.trim())
         return
       }
     }
@@ -214,7 +220,45 @@ export default function CheckQR() {
     e.preventDefault()
     const code = manualCode.trim()
     if (!code) return
-    runPreview(code)
+    handleCode(code)
+  }
+
+  const handleCode = (code) => (modeRef.current === 'OUT' ? runCheckOut(code) : runPreview(code))
+
+  // ---------- Check-out ----------
+  // POST /checkin/check-out với cùng mã vé: ghi giờ ra thực tế, tính phụ phí chơi lố (thu tại quầy, không trừ ví).
+  const runCheckOut = async (code) => {
+    if (!facilityId || busy) return
+    setPendingCode(null)
+    setPreview(null)
+    setResult(null)
+    setBusy(true)
+    try {
+      const { data, message } = await checkOutQrCode({ facilityId, qrCode: code })
+      const entry = { ok: true, kind: 'OUT', code, message: message || 'Check-out thành công!', data, time: nowClock() }
+      setResult(entry)
+      setSessionLogs((prev) => [entry, ...prev].slice(0, 20))
+      showToast(entry.message)
+      reloadToday()
+    } catch (error) {
+      const entry = { ok: false, kind: 'OUT', code, message: error.message, data: null, time: nowClock() }
+      setResult(entry)
+      setSessionLogs((prev) => [entry, ...prev].slice(0, 20))
+      showToast(error.message, 'error')
+    } finally {
+      setBusy(false)
+      setManualCode('')
+    }
+  }
+
+  const switchMode = (next) => {
+    if (next === mode) return
+    modeRef.current = next
+    setMode(next)
+    setPendingCode(null)
+    setPreview(null)
+    setResult(null)
+    setManualCode('')
   }
 
   const handleConfirmCheckIn = async () => {
@@ -279,7 +323,7 @@ export default function CheckQR() {
   const listItems = listTab === 'waiting' ? todayData?.waiting || [] : todayData?.checkedIn || []
 
   // Thông tin hiển thị từ data trả về khi quét (BE chưa mô tả schema, thử vài tên field).
-  const resultDetails = result?.ok && result.data && typeof result.data === 'object'
+  const resultDetails = result?.ok && result.kind !== 'OUT' && result.data && typeof result.data === 'object'
     ? [
         ['Loại vé', TICKET_TYPE_LABEL[String(pick(result.data, 'ticketType') || '').toUpperCase()] || pick(result.data, 'ticketType')],
         ['Khách hàng', pick(result.data, 'customerName', 'hostName', 'fullName', 'playerName', 'userName')],
@@ -290,7 +334,7 @@ export default function CheckQR() {
     : []
 
   // Ảnh + tên người sở hữu vé (BE trả userId, fullName, avatarUrl) để đối chiếu đúng người
-  const scannedPerson = result?.ok && result.data && typeof result.data === 'object' && (result.data.fullName || result.data.avatarUrl)
+  const scannedPerson = result?.ok && result.kind !== 'OUT' && result.data && typeof result.data === 'object' && (result.data.fullName || result.data.avatarUrl)
     ? { name: result.data.fullName || '', avatarUrl: result.data.avatarUrl || '' }
     : null
 
@@ -307,11 +351,18 @@ export default function CheckQR() {
             <span style={{ fontSize: '13px', color: '#1E293B', fontWeight: 600 }}>{facility?.name || ''}</span>
           </div>
           <h1 className="snx-page-title">
-            Quét QR check-in
+            Quét QR check-in / check-out
           </h1>
           <p className="snx-page-subtitle">
-            Quét hoặc nhập mã vé, bấm "Kiểm tra" để xem người chơi rồi mới bấm "Check-in". Tiền giữ của đơn được chuyển cho chủ sân sau giờ chơi.
+            {mode === 'OUT'
+              ? 'Khách rời sân: quét lại mã vé đã dùng khi check-in. Hệ thống ghi giờ ra và tính phụ phí nếu chơi lố giờ (thu tại quầy). Vé giải đấu không check-out ở đây.'
+              : 'Quét hoặc nhập mã vé, bấm "Kiểm tra" để xem người chơi rồi mới bấm "Check-in". Tiền giữ của đơn được chuyển cho chủ sân sau giờ chơi.'}
           </p>
+          <div className="snx-tabs" role="tablist" aria-label="Chế độ quét" style={{ marginTop: 10 }}>
+            {[['IN', 'Check-in'], ['OUT', 'Check-out']].map(([key, label]) => (
+              <button key={key} type="button" role="tab" aria-selected={mode === key} className={`snx-tab ${mode === key ? 'active' : ''}`} onClick={() => switchMode(key)}>{label}</button>
+            ))}
+          </div>
         </div>
 
         {/* Available Balance Box */}
@@ -482,10 +533,10 @@ export default function CheckQR() {
               />
               <button
                 type="submit"
-                disabled={!facilityId}
-                style={{ background: '#3B82F6', color: '#FFFFFF', border: 'none', borderRadius: '10px', padding: '0 16px', fontWeight: 700, fontSize: '13px', cursor: 'pointer' }}
+                disabled={!facilityId || busy}
+                style={{ background: mode === 'OUT' ? '#F59E0B' : '#3B82F6', color: '#FFFFFF', border: 'none', borderRadius: '10px', padding: '0 16px', fontWeight: 700, fontSize: '13px', cursor: 'pointer' }}
               >
-                Kiểm tra
+                {mode === 'OUT' ? (busy ? 'Đang check-out…' : 'Check-out') : 'Kiểm tra'}
               </button>
             </div>
           </form>
@@ -537,9 +588,33 @@ export default function CheckQR() {
                 {result.ok ? 'verified' : 'cancel'}
               </span>
               <h3 style={{ fontSize: '20px', fontWeight: 600, color: result.ok ? '#047857' : '#B91C1C', margin: '8px 0 6px' }}>
-                {result.ok ? 'Check-in thành công' : 'Check-in thất bại'}
+                {result.kind === 'OUT'
+                  ? (result.ok ? 'Check-out thành công' : 'Check-out thất bại')
+                  : (result.ok ? 'Check-in thành công' : 'Check-in thất bại')}
               </h3>
               <p style={{ fontSize: '14px', color: '#1E293B', fontWeight: 600, margin: '0 0 16px 0' }}>{result.message}</p>
+              {result.ok && result.kind === 'OUT' && Number(result.data?.overtimeFee) > 0 && (
+                <div style={{ background: '#FFFBEB', border: '2px solid #F59E0B', borderRadius: '14px', padding: '14px 16px', marginBottom: '16px' }}>
+                  <div style={{ fontSize: '13px', color: '#92400E', fontWeight: 700 }}>Thu tại quầy</div>
+                  <div style={{ fontSize: '28px', color: '#B45309', fontWeight: 800 }}>{formatCash(result.data.overtimeFee)}</div>
+                  <div style={{ fontSize: '12px', color: '#92400E' }}>Phụ phí chơi lố giờ, không trừ ví khách.</div>
+                </div>
+              )}
+              {result.ok && result.kind === 'OUT' && result.data && (
+                <div style={{ background: '#F8FAFC', borderRadius: '12px', padding: '14px 16px', border: '1px solid #CBD5E1', marginBottom: '16px', textAlign: 'left' }}>
+                  {[
+                    ['Giờ ra thực tế', result.data.actualEndAt ? toClockVN(result.data.actualEndAt) : null],
+                    ['Số phút lố', result.data.overtimeMinutes != null ? `${result.data.overtimeMinutes} phút` : null],
+                    ['Số phút tính phí', result.data.billableMinutes != null ? `${result.data.billableMinutes} phút` : null],
+                    ['Phụ phí', result.data.overtimeFee != null ? formatCash(result.data.overtimeFee) : null],
+                  ].filter(([, value]) => value).map(([label, value]) => (
+                    <div key={label} style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', fontSize: '13px', marginBottom: '6px' }}>
+                      <span style={{ color: '#475569', fontWeight: 700 }}>{label}:</span>
+                      <strong style={{ color: '#0F172A' }}>{value}</strong>
+                    </div>
+                  ))}
+                </div>
+              )}
               {scannedPerson && (
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px', marginBottom: '16px' }}>
                   {scannedPerson.avatarUrl
@@ -687,7 +762,7 @@ export default function CheckQR() {
               >
                 <span className="material-symbols-outlined" style={{ color: log.ok ? '#16A34A' : '#DC2626', fontSize: '20px' }}>{log.ok ? 'check_circle' : 'error'}</span>
                 <span style={{ fontSize: '12.5px', fontWeight: 700, color: '#475569', minWidth: '64px' }}>{log.time}</span>
-                <span style={{ fontSize: '13px', fontWeight: 700, color: '#0F172A', flex: 1 }}>{log.message}</span>
+                <span style={{ fontSize: '13px', fontWeight: 700, color: '#0F172A', flex: 1 }}>{log.kind === 'OUT' ? 'Check-out: ' : ''}{log.message}</span>
                 <span style={{ fontSize: '12px', fontFamily: 'monospace', color: '#64748B', maxWidth: '200px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{log.code}</span>
               </div>
             ))}
