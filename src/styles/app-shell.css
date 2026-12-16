@@ -50,7 +50,7 @@
   border-right: 1px solid var(--snx-border-green);
   box-shadow: 10px 0 40px -20px rgba(12, 40, 24, .35);
   user-select: none;
-  transition: transform .25s ease;
+  transition: transform .25s ease, width .2s ease;
 }
 .snx-sidebar-top {
   display: flex;
@@ -150,10 +150,36 @@
 .snx-nav-item.active .material-symbols-outlined { color: #fff; }
 .snx-nav-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+/* Chân sidebar: nút thu gọn / mở rộng (chỉ hiện khi layout truyền onToggleCollapse, chỉ trên màn hình rộng) */
+.snx-sidebar-foot { flex-shrink: 0; display: flex; padding: 10px 12px 14px; border-top: 1px solid var(--snx-border-green); }
+.snx-sidebar-toggle {
+  display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: var(--snx-radius-md);
+  background: transparent; color: #6b7a75; cursor: pointer; transition: background-color .15s ease, color .15s ease;
+}
+.snx-sidebar-toggle:hover { background: rgba(255, 255, 255, .8); color: var(--snx-green-700); }
+.snx-sidebar-toggle .material-symbols-outlined { font-size: 22px; }
+/* Đang thu gọn: lật mũi tên sang phải (mở ra) */
+.snx-sidebar-toggle.is-collapsed .material-symbols-outlined { transform: scaleX(-1); }
+@media (min-width: 1024px) {
+  /* Thu gọn: layout gắn class này lên khung ngoài; sidebar, vùng nội dung và mascot cùng đọc --snx-sidebar-w */
+  .snx-sidebar-collapsed { --snx-sidebar-w: 76px; }
+  .snx-sidebar-collapsed .snx-sidebar-top { justify-content: center; padding: 0; }
+  .snx-sidebar-collapsed .snx-brand-copy,
+  .snx-sidebar-collapsed .snx-nav-label { display: none; }
+  .snx-sidebar-collapsed .snx-sidebar-body { overflow-x: hidden; }
+  .snx-sidebar-collapsed .snx-sidebar-foot { justify-content: center; padding-inline: 0; }
+  /* Tiêu đề nhóm thành một vạch ngăn mảnh */
+  .snx-sidebar-collapsed .snx-nav-title { height: 1px; margin: 4px 14px 8px; padding: 0; overflow: hidden; color: transparent; background: var(--snx-border-green); }
+  .snx-sidebar-collapsed .snx-nav-item { justify-content: center; padding: 8px 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .snx-sidebar, .snx-workspace { transition: none; }
+}
+
 .snx-overlay { position: fixed; inset: 0; z-index: 45; border: 0; background: rgba(15, 23, 42, .4); backdrop-filter: blur(2px); }
 
 /* ---------- Vùng nội dung & thanh trên ---------- */
-.snx-workspace { min-height: 100vh; padding-left: var(--snx-sidebar-w); box-sizing: border-box; display: flex; flex-direction: column; }
+.snx-workspace { min-height: 100vh; padding-left: var(--snx-sidebar-w); box-sizing: border-box; display: flex; flex-direction: column; transition: padding-left .2s ease; }
 .snx-topbar {
   position: sticky;
   top: 0;
@@ -378,6 +404,7 @@
   .snx-sidebar.is-open { transform: translateX(0); }
   .snx-sidebar-close { display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 8px; background: transparent; color: var(--snx-text-muted); cursor: pointer; }
   .snx-workspace { padding-left: 0; }
+  .snx-sidebar-foot { display: none; }
   .snx-topbar { padding: 0 12px; gap: 8px; }
   .snx-menu-button { display: grid; }
   .snx-page { padding: 16px 12px 32px; }

@@ -19,9 +19,16 @@ const myItems = [
   { label: 'Hồ sơ cá nhân', path: '/profile', icon: 'badge' },
 ]
 
-function TopSideBar({ open, onClose }) {
+function TopSideBar({ open, onClose, collapsed, onToggleCollapse }) {
   return (
-    <AppSidebar homeTo="/dashboard" roleLabel="Người chơi" open={open} onClose={onClose}>
+    <AppSidebar
+      homeTo="/dashboard"
+      roleLabel="Người chơi"
+      open={open}
+      onClose={onClose}
+      collapsed={collapsed}
+      onToggleCollapse={onToggleCollapse}
+    >
       <SidebarNav title="Khám phá" items={exploreItems} />
       <SidebarNav title="Của tôi" items={myItems} />
     </AppSidebar>

@@ -6,7 +6,9 @@ import '../../styles/ui-kit.css'
 // Khung giao diện dùng chung cho Player, Chủ sân (Admin dùng cùng kích thước qua admin-layout.css).
 // AppSidebar · SidebarNav · AppTopbar · UserMenu · AppFooter · PageHeader
 
-export function AppSidebar({ homeTo, roleLabel, open, onClose, children }) {
+// collapsed / onToggleCollapse (tùy chọn): có onToggleCollapse thì hiện nút thu gọn ở đáy sidebar (chỉ trên màn hình rộng).
+// Khi thu gọn, layout gắn class .snx-sidebar-collapsed lên khung ngoài để đổi --snx-sidebar-w.
+export function AppSidebar({ homeTo, roleLabel, open, onClose, collapsed = false, onToggleCollapse, children }) {
   const { pathname } = useLocation()
   // Đóng sidebar trên điện thoại mỗi khi chuyển trang
   useEffect(() => { onClose?.() }, [pathname]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -28,6 +30,21 @@ export function AppSidebar({ homeTo, roleLabel, open, onClose, children }) {
           </button>
         </div>
         <div className="snx-sidebar-body">{children}</div>
+        {onToggleCollapse && (
+          <div className="snx-sidebar-foot">
+            {/* Chỉ biểu tượng; tên nút nằm ở aria-label / title */}
+            <button
+              type="button"
+              className={`snx-sidebar-toggle${collapsed ? ' is-collapsed' : ''}`}
+              aria-expanded={!collapsed}
+              aria-label={collapsed ? 'Mở rộng menu' : 'Thu gọn menu'}
+              title={collapsed ? 'Mở rộng menu' : 'Thu gọn menu'}
+              onClick={onToggleCollapse}
+            >
+              <span className="material-symbols-outlined" aria-hidden="true">menu_open</span>
+            </button>
+          </div>
+        )}
       </aside>
     </>
   )
