@@ -1,74 +1,130 @@
-import { useEffect, useState } from 'react'
-import { CalendarDays, Gauge, LoaderCircle, RefreshCw, Save, TriangleAlert, PlayCircle } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { LoaderCircle, RefreshCw, RotateCcw, Save, SlidersHorizontal, TriangleAlert, PlayCircle } from 'lucide-react'
 import { toast } from 'sonner'
+import { confirmDialog } from '../../components/common/confirm.js'
 import { DemoDialog } from '../Users/UserDialogs.jsx'
-import { getCommissionSetting, runSettlements, updateCommissionSetting } from '../../api/admin/walletApi.js'
-import { getFairPlaySettings, updateCheckInOpenBefore, updateFairPlaySettings } from '../../api/admin/fairPlayApi.js'
+import { runSettlements } from '../../api/admin/walletApi.js'
+import { getSystemSettings, updateSystemSettings } from '../../api/admin/systemSettingApi.js'
 import '../Users/users.css'
 import './settings.css'
 
 const noop = () => {}
 const dateTime = value => (value ? new Date(value).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' }) : '')
+const num = value => Number(value).toLocaleString('vi-VN', { maximumFractionDigits: 2 })
+const withUnit = (value, unit) => `${num(value)}${unit ? ` ${unit}` : ''}`
+const toDraft = groups => Object.fromEntries(groups.flatMap(g => g.items || []).map(item => [item.key, String(item.value ?? '')]))
 
-// Một ô cài đặt dạng số, lưu riêng qua API của nó.
-function NumberSetting({ id, label, help, unit, min, max, step = 1, loader, saver, pick, successMessage, meta }) {
-  const [state, setState] = useState({ loading: true, saved: null, value: '', error: '', meta: null })
+// Lỗi của một ô theo min / max / isInteger của BE (null = hợp lệ)
+function fieldError(item, text) {
+  if (String(text).trim() === '') return 'Vui lòng nhập giá trị.'
+  const value = Number(text)
+  if (!Number.isFinite(value)) return 'Giá trị không hợp lệ.'
+  if (item.isInteger && !Number.isInteger(value)) return 'Chỉ nhập số nguyên.'
+  if (value < item.min || value > item.max) return `Giá trị phải từ ${num(item.min)} đến ${withUnit(item.max, item.unit)}.`
+  return null
+}
+
+// Một ô cấu hình: label, ô số + unit, "Mặc định: …" + nút khôi phục, "Sửa lần cuối"
+function SettingField({ item, text, onChange, disabled }) {
+  const id = `ss-${item.key}`
+  const error = fieldError(item, text)
+  const changed = !error && Number(text) !== Number(item.value)
+  const isDefault = Number(text) === Number(item.defaultValue)
+  return <div className="ss-field">
+    <label className="ss-field-label" htmlFor={id}>{item.label}{changed && <span className="ss-status unsaved" style={{ marginLeft: 8, padding: '1px 6px', fontSize: 11 }}>Đã sửa</span>}</label>
+    <div className="ss-input-wrap">
+      <input id={id} type="number" inputMode={item.isInteger ? 'numeric' : 'decimal'} min={item.min} max={item.max} step={item.isInteger ? 1 : 'any'}
+        value={text} disabled={disabled} aria-invalid={Boolean(error)} aria-describedby={`${id}-help`}
+        onKeyDown={event => { if (item.isInteger && (event.key === '.' || event.key === ',')) event.preventDefault() }}
+        onChange={event => onChange(item.key, event.target.value)} />
+      {item.unit && <span>{item.unit}</span>}
+    </div>
+    <small id={`${id}-help`} style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+      <span>Mặc định: {withUnit(item.defaultValue, item.unit)} · từ {num(item.min)} đến {withUnit(item.max, item.unit)}</span>
+      {!isDefault && <button type="button" className="ss-button" style={{ padding: '2px 8px', fontSize: 12 }} disabled={disabled} onClick={() => onChange(item.key, String(item.defaultValue))}><RotateCcw size={12} />Khôi phục mặc định</button>}
+    </small>
+    {item.updatedAt && <small>Sửa lần cuối: {dateTime(item.updatedAt)}</small>}
+    {error && <p className="ss-field-error" role="alert">{error}</p>}
+  </div>
+}
+
+// GET / PUT /api/v1/admin/system-settings: mỗi nhóm là một tab; một nút "Lưu" gửi mọi key đã đổi trong một lần.
+export default function SystemSettings() {
+  const [groups, setGroups] = useState([])
+  const [draft, setDraft] = useState({})
+  const [activeGroup, setActiveGroup] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
   const [saving, setSaving] = useState(false)
-  const [error, setError] = useState('')
-  useEffect(() => {
-    let cancelled = false
-    loader()
-      .then(data => !cancelled && setState({ loading: false, saved: pick(data), value: String(pick(data) ?? ''), error: '', meta: data }))
-      .catch(err => !cancelled && setState(previous => ({ ...previous, loading: false, error: err.message })))
-    return () => { cancelled = true }
-  }, [loader, pick])
-  const value = Number(state.value)
-  const dirty = state.value !== '' && value !== state.saved
+  const [saveError, setSaveError] = useState('')
+  const [settling, setSettling] = useState(false)
+
+  const fetchSettings = () => getSystemSettings()
+    .then(data => { setGroups(data); setDraft(toDraft(data)); setLoadError('') })
+    .catch(err => setLoadError(err.message))
+    .finally(() => setLoading(false))
+  const load = () => {
+    setLoading(true)
+    return fetchSettings()
+  }
+  // Tải một lần khi mở trang
+  useEffect(() => { fetchSettings() }, [])
+
+  const items = useMemo(() => groups.flatMap(g => g.items || []), [groups])
+  const changed = items.filter(item => draft[item.key] !== undefined && !fieldError(item, draft[item.key]) && Number(draft[item.key]) !== Number(item.value))
+  const invalid = items.filter(item => draft[item.key] !== undefined && fieldError(item, draft[item.key]))
+  const current = groups.find(g => g.group === activeGroup) || groups[0]
+
+  const setValue = (key, value) => { setDraft(previous => ({ ...previous, [key]: value })); setSaveError('') }
+
   const save = async () => {
-    if (!Number.isFinite(value) || value < min || value > max) return setError(`Giá trị phải từ ${min} đến ${max}.`)
-    setSaving(true); setError('')
+    if (!changed.length || invalid.length || saving) return
+    const list = changed.map(item => `${item.label}: ${withUnit(item.value, item.unit)} → ${withUnit(draft[item.key], item.unit)}`).join('; ')
+    if (!(await confirmDialog(`Lưu ${changed.length} thay đổi? ${list}. Giá trị mới áp dụng ngay cho mọi thao tác sau đó.`, { title: 'Lưu cấu hình hệ thống', confirmLabel: 'Lưu', danger: false }))) return
+    setSaving(true)
+    setSaveError('')
     try {
-      await saver(value)
-      setState(previous => ({ ...previous, saved: value }))
-      toast.success(successMessage(value))
+      const { data, message } = await updateSystemSettings(Object.fromEntries(changed.map(item => [item.key, Number(draft[item.key])])))
+      if (Array.isArray(data) && data.length) { setGroups(data); setDraft(toDraft(data)) } else await load()
+      toast.success(message || 'Đã lưu cấu hình.')
     } catch (err) {
-      setError(err.message)
+      // 400 (các key không hợp nhau...): giữ nguyên dữ liệu đang nhập, hiện message của BE
+      setSaveError(err.message)
+      toast.error(err.message)
     } finally {
       setSaving(false)
     }
   }
-  return <div className="ss-field">
-    <label className="ss-field-label" htmlFor={id}>{label}</label>
-    <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}><div className="ss-input-wrap" style={{ flex: 1 }}><input id={id} type="number" min={min} max={max} step={step} value={state.value} disabled={state.loading || saving} aria-invalid={Boolean(error)} onChange={event => { setState(previous => ({ ...previous, value: event.target.value })); setError('') }} /><span>{unit}</span></div>
-      <button type="button" className="ss-button primary" disabled={!dirty || saving || state.loading} onClick={save}>{saving ? <LoaderCircle size={14} className="ss-spinner" /> : <Save size={14} />}Lưu</button></div>
-    <small>{state.loading ? 'Đang tải giá trị hiện tại…' : `${help}${state.saved != null ? ` Giá trị đang áp dụng: ${state.saved}${unit}.` : ''}${meta?.(state.meta) || ''}`}</small>
-    {(error || state.error) && <p className="ss-field-error" role="alert">{error || `Không tải được cài đặt: ${state.error}`}</p>}
-  </div>
-}
 
-const pickFee = data => data.bookingFeePercent
-const pickMinClaim = data => data.minClaimScore
-const pickCheckInOpen = data => data.checkInOpenBeforeMinutes
-
-// Chỉ các cài đặt có API thật: phí đặt sân (wallets/settings/commission), ngưỡng Fair Play và giờ mở check-in (fair-play/settings), chạy đối soát (wallets/settlements/run).
-export default function SystemSettings() {
-  const [settling, setSettling] = useState(false)
   return <div className="ss-page">
-    <header className="ss-page-heading admin-page-header"><div><div className="ss-title-row"><h1>Cài đặt hệ thống</h1></div><p>Các cấu hình vận hành áp dụng trực tiếp cho toàn nền tảng SportNexus.</p></div></header>
-    <div className="ss-settings-form">
-      <section className="ss-section" aria-labelledby="ss-heading-booking"><header><div><h2 id="ss-heading-booking"><span className="ss-section-icon"><CalendarDays size={18} /></span>01. Đặt sân & Thanh toán</h2><p>Phần trăm nền tảng thu trên mỗi đơn đặt sân.</p></div></header>
+    <header className="ss-page-heading admin-page-header"><div><div className="ss-title-row"><h1>Cài đặt hệ thống</h1></div><p>Quy tắc thời gian và tiền áp dụng cho toàn nền tảng. Giá trị mới áp dụng ngay cho mọi thao tác sau khi lưu.</p></div>
+      <div className="ss-heading-actions"><button type="button" className="ss-button" onClick={async () => { if (changed.length && !(await confirmDialog('Bỏ các thay đổi chưa lưu và tải lại cấu hình?', { title: 'Tải lại' }))) return; setSaveError(''); load() }} disabled={loading || saving}><RefreshCw size={14} className={loading ? 'ss-spinner' : ''} />Tải lại</button></div></header>
+    {loadError && <p className="ss-field-error" role="alert" style={{ marginBottom: 14 }}>Không tải được cấu hình: {loadError}</p>}
+    {loading && !groups.length && <p style={{ display: 'flex', alignItems: 'center', gap: 8 }}><LoaderCircle size={16} className="ss-spinner" />Đang tải cấu hình…</p>}
+    {groups.length > 0 && <>
+      <nav className="ss-navigation" role="tablist" aria-label="Nhóm cấu hình">
+        {groups.map(g => {
+          const count = (g.items || []).filter(item => changed.includes(item)).length
+          const bad = (g.items || []).some(item => invalid.includes(item))
+          return <button key={g.group} type="button" role="tab" aria-selected={current?.group === g.group} className={current?.group === g.group ? 'active' : ''} onClick={() => setActiveGroup(g.group)}>
+            <span>{g.groupLabel || g.group}<small>{bad ? 'Có ô chưa hợp lệ' : count ? `${count} thay đổi` : `${(g.items || []).length} cấu hình`}</small></span>
+          </button>
+        })}
+      </nav>
+      {current && <section className="ss-section" aria-labelledby="ss-heading-group">
+        <header><div><h2 id="ss-heading-group"><span className="ss-section-icon"><SlidersHorizontal size={18} /></span>{current.groupLabel || current.group}</h2></div></header>
         <div className="ss-section-body"><div className="ss-fields">
-          <NumberSetting id="ss-booking-fee" label="Phí đặt sân (hoa hồng nền tảng)" unit="%" min={0} max={100} step={0.5} loader={getCommissionSetting} saver={updateCommissionSetting} pick={pickFee}
-            help="Áp dụng cho các đơn đặt sân mới; phần còn lại chuyển cho chủ sân." meta={data => (data?.updatedAt ? ` Cập nhật lần cuối ${dateTime(data.updatedAt)}.` : '')} successMessage={value => `Đã cập nhật phí đặt sân thành ${value}%.`} />
-        </div></div></section>
-      <section className="ss-section" aria-labelledby="ss-heading-fairplay"><header><div><h2 id="ss-heading-fairplay"><span className="ss-section-icon"><Gauge size={18} /></span>02. Fair Play</h2><p>Ngưỡng điểm uy tín để người chơi được nhận slot ghép trận và giờ mở check-in.</p></div></header>
-        <div className="ss-section-body"><div className="ss-fields">
-          <NumberSetting id="ss-min-claim" label="Điểm Fair Play tối thiểu để nhận slot" unit=" điểm" min={0} max={100} loader={getFairPlaySettings} saver={updateFairPlaySettings} pick={pickMinClaim}
-            help="Người chơi có điểm thấp hơn sẽ tự động bị chặn nhận slot." successMessage={value => `Đã đặt ngưỡng nhận slot là ${value} điểm.`} />
-          <NumberSetting id="ss-checkin-open" label="Mở check-in trước giờ chơi" unit=" phút" min={0} max={180} step={5} loader={getFairPlaySettings} saver={updateCheckInOpenBefore} pick={pickCheckInOpen}
-            help="Chủ sân quét QR được từ trước giờ chơi bấy nhiêu phút tới khi hết ca (0 = chỉ từ đúng giờ chơi)." successMessage={value => `Đã đặt mở check-in trước giờ chơi ${value} phút.`} />
-        </div></div></section>
-      <section className="ss-section ss-danger-section" aria-labelledby="ss-heading-danger"><header><div><h2 id="ss-heading-danger"><span className="ss-section-icon"><TriangleAlert size={18} /></span>03. Thao tác nhạy cảm</h2><p>Các thao tác ảnh hưởng đến dòng tiền, cần xác nhận trước khi chạy.</p></div></header>
+          {(current.items || []).map(item => <SettingField key={item.key} item={item} text={draft[item.key] ?? ''} onChange={setValue} disabled={saving} />)}
+        </div></div>
+      </section>}
+      {saveError && <p className="ss-field-error" role="alert" style={{ marginTop: 14 }}>{saveError}</p>}
+      <div className="ss-save-bar">
+        <div>{invalid.length ? `${invalid.length} ô chưa hợp lệ, sửa lại trước khi lưu.` : changed.length ? `${changed.length} thay đổi chưa lưu.` : 'Không có thay đổi.'}</div>
+        <div><button type="button" className="ss-button primary" disabled={!changed.length || invalid.length > 0 || saving} onClick={save}>{saving ? <LoaderCircle size={14} className="ss-spinner" /> : <Save size={14} />}Lưu</button></div>
+      </div>
+    </>}
+    <div className="ss-settings-form" style={{ marginTop: 20 }}>
+      <section className="ss-section ss-danger-section" aria-labelledby="ss-heading-danger"><header><div><h2 id="ss-heading-danger"><span className="ss-section-icon"><TriangleAlert size={18} /></span>Thao tác nhạy cảm</h2><p>Các thao tác ảnh hưởng đến dòng tiền, cần xác nhận trước khi chạy.</p></div></header>
         <div className="ss-section-body"><div className="ss-danger-action"><div><h3>Chạy đối soát thủ công</h3><p>Giải ngân các khoản tiền đặt sân / giải đấu đã đến hạn cho chủ sân.</p><small>Hệ thống thường tự chạy định kỳ; chỉ chạy thủ công khi cần đối soát ngay.</small></div><button type="button" className="ss-button" onClick={() => setSettling(true)}><PlayCircle size={14} />Chạy đối soát</button></div></div></section>
     </div>
     {settling && <SettlementDialog onClose={() => setSettling(false)} />}

@@ -6,14 +6,15 @@ import { MemoryRouter } from 'react-router-dom'
 import { createServer } from 'vite'
 import { confirmDialog, confirmSnapshot, subscribeConfirm } from '../src/components/common/confirm.js'
 
-// Trang Cài đặt hệ thống (Admin) giờ đọc / ghi cấu hình thật qua API (hoa hồng nền tảng, Fair Play, đối soát).
-test('trang Cài đặt hệ thống render đủ các nhóm cấu hình', async () => {
+// Trang Cấu hình hệ thống (Admin): đọc / ghi mọi quy tắc qua GET / PUT /api/v1/admin/system-settings (theo nhóm), giữ khối chạy đối soát.
+test('trang Cài đặt hệ thống render khung tải cấu hình và khối đối soát', async () => {
   const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } })
   try {
     const { default: SystemSettings } = await server.ssrLoadModule('/src/Admin/Settings/SystemSettings.jsx')
     const markup = renderToString(createElement(MemoryRouter, null, createElement(SystemSettings)))
     assert.ok(markup.includes('Cài đặt hệ thống'))
-    for (const id of ['ss-heading-booking', 'ss-heading-fairplay', 'ss-heading-danger']) assert.ok(markup.includes(`id="${id}"`), id)
+    assert.ok(markup.includes('Đang tải cấu hình'))
+    assert.ok(markup.includes('id="ss-heading-danger"'))
     assert.ok(markup.includes('Chạy đối soát'))
   } finally { await server.close() }
 })
