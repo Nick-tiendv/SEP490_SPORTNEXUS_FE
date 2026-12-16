@@ -291,7 +291,7 @@ export default function SkillAssessment() {
         </>
       )}
       {sportId && <AssessmentHistory key={`${sportId}|${current?.id || ''}`} sportId={sportId} />}
-      <EloLeaderboard key={sportId || 'all'} initialSportId={sportId} />
+      <EloLeaderboard key={sportId || 'all'} initialSportId={sportId} showMine />
     </div>
   )
 }

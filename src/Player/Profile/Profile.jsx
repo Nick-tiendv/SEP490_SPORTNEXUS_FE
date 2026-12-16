@@ -20,7 +20,7 @@ import {
   deleteMyAccount,
 } from '../../api/player/profileApi.js'
 import { getMyFairPlay } from '../../api/player/lfgApi.js'
-import { getMyRatings, getMyAssessments } from '../../api/player/ratingApi.js'
+import { getMyRatings, getMyAssessments, myPositionText } from '../../api/player/ratingApi.js'
 import { initialsOf } from '../../hooks/useCurrentUser.js'
 import { getMyBookings } from '../../api/player/bookingApi.js'
 import SplitBookings from '../Booking/SplitBookings.jsx'
@@ -1861,6 +1861,14 @@ export default function Profile() {
                             <span style={{ background: '#F3F4F6', color: '#374151', padding: '1px 8px', borderRadius: '8px', fontSize: '12px', fontWeight: 600 }}>
                               {ratedMatchesCount} trận tính Elo
                             </span>
+                            {elo && (
+                              <>
+                                <span style={{ color: '#D1D5DB' }}>•</span>
+                                <span style={{ color: elo.position == null ? '#6B7280' : '#1F2937', fontWeight: elo.position == null ? 400 : 600 }}>
+                                  {elo.position == null ? myPositionText(elo) : `Bạn: ${myPositionText(elo)}`}
+                                </span>
+                              </>
+                            )}
                           </div>
                         </div>
                       </div>

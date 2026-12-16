@@ -47,11 +47,16 @@ export const EVIDENCE_STATUS = {
 }
 
 // ---------- Elo ----------
-// RatingResponse: ownerType (USER | TEAM), ownerId, ownerName, sportCategoryId, sportName, ratingType (PERSONAL | TEAM), rating, rank, ratedMatches, isProvisional
+// RatingResponse: ownerType (USER | TEAM), ownerId, ownerName, sportCategoryId, sportName, ratingType (PERSONAL | TEAM), rating, rank, ratedMatches, isProvisional,
+// position (cùng Elo và cùng số trận thì cùng hạng; null = chưa lên bảng), totalRanked (chỉ có ở /ratings/me)
 export async function getMyRatings() {
   const data = await get('/api/v1/ratings/me')
   return Array.isArray(data) ? data : data?.items || [...(data?.personal || []), ...(data?.teams || [])]
 }
+// Thứ hạng của tôi trong một môn, vd "hạng 37 / 512 · Elo 1350"
+export const myPositionText = r => (r?.position == null
+  ? 'Chưa có hạng, hãy đấu trận giải đầu tiên'
+  : `hạng ${r.position}${r.totalRanked ? ` / ${r.totalRanked}` : ''} · Elo ${r.rating}`)
 // ratingType chỉ nhận PERSONAL | TEAM (SINGLES / DOUBLES đã bỏ → 400)
 export const getLeaderboard = ({ sportCategoryId, ratingType = 'PERSONAL', page = 1, pageSize = 20 }) =>
   getList('/api/v1/ratings/leaderboard', { sportCategoryId, ratingType, page, pageSize })
