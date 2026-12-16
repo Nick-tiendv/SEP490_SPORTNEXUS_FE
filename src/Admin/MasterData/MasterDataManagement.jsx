@@ -1,16 +1,17 @@
-import { useEffect, useState } from 'react'
-import { ArchiveRestore, Layers, Merge, Pencil, Plus, RefreshCw, Search, Trash2, Volleyball } from 'lucide-react'
+import { Fragment, useEffect, useState } from 'react'
+import { ArchiveRestore, ChevronDown, ChevronRight, Layers, Merge, Pencil, Plus, RefreshCw, Search, Trash2, Volleyball } from 'lucide-react'
 import { toast } from 'sonner'
 import { confirmDialog } from '../../components/common/confirm.js'
 import StatCard from '../components/StatCard.jsx'
 import { listMasterData, mergeCourtSlotsToSportLength, restoreMasterData } from '../../api/admin/masterDataApi.js'
 import { filterMasterData, formatNumber, kinds, masterDataStats } from './masterDataHelpers.js'
 import { AmenityIcon, DeleteMasterDataDialog, MasterDataForm } from './MasterDataDialogs.jsx'
+import SportFormatsPanel from './SportFormats.jsx'
 import '../Users/users.css'
 import './masterData.css'
 
 const columns = {
-  sports: ['Môn thể thao', 'Mô tả luật chơi', 'Sân con', 'Giải đấu', 'Trạng thái', ''],
+  sports: ['Môn thể thao', 'Mô tả luật chơi', 'Sân con', 'Giải đấu', 'Thể thức', 'Trạng thái', ''],
   amenities: ['Tiện ích', 'Mã icon', 'Cơ sở đang gắn', 'Trạng thái', ''],
 }
 
@@ -22,6 +23,7 @@ export default function MasterDataManagement() {
   const [dialog, setDialog] = useState(null) // { type: 'form' | 'delete', item }
   const [restoringId, setRestoringId] = useState(null)
   const [merging, setMerging] = useState(false)
+  const [formatsOpenId, setFormatsOpenId] = useState(null) // môn đang mở danh sách thể thức
 
   // GET /api/v1/admin/master-data/{sports|amenities}?includeDeleted=true — tải cả mục đã xóa để đếm và khôi phục.
   const [data, setData] = useState({ key: -1, sports: [], amenities: [], errors: {} })
@@ -105,12 +107,16 @@ export default function MasterDataManagement() {
       </div>
       <div className="admin-table-wrap"><table className="admin-table">
         <thead><tr>{columns[kind].map(title => <th key={title || 'actions'} className={/Sân con|Giải đấu|Cơ sở/.test(title) ? 'is-num' : undefined}>{title}</th>)}</tr></thead>
-        <tbody>{rows.map(item => <tr key={item.id} className={item.isDeleted ? 'md-deleted' : undefined}>
+        <tbody>{rows.map(item => <Fragment key={item.id}><tr className={item.isDeleted ? 'md-deleted' : undefined}>
           {kind === 'sports' ? <>
             <td><strong>{item.name}</strong></td>
             <td><span className="md-excerpt" title={item.description}>{item.description || <em className="md-muted">Chưa có mô tả</em>}</span></td>
             <td className="is-num">{formatNumber(item.courtCount)}</td>
             <td className="is-num">{formatNumber(item.tournamentCount)}</td>
+            <td>{item.isDeleted ? <em className="md-muted">—</em> : <button type="button" className="users-button" aria-expanded={formatsOpenId === item.id} onClick={() => setFormatsOpenId(formatsOpenId === item.id ? null : item.id)}>
+              {formatsOpenId === item.id ? <ChevronDown size={13} /> : <ChevronRight size={13} />}{formatNumber(item.formats.length)} thể thức
+              {item.formats.some(f => f.configError) && <span className="admin-badge admin-badge--danger" style={{ marginLeft: 6 }}>Cần sửa</span>}
+            </button>}</td>
           </> : <>
             <td><span className="md-amenity"><span className="md-icon-preview"><AmenityIcon code={item.iconCode} /></span><strong>{item.name}</strong></span></td>
             <td>{item.iconCode ? <code>{item.iconCode}</code> : <em className="md-muted">—</em>}</td>
@@ -118,7 +124,9 @@ export default function MasterDataManagement() {
           </>}
           <td>{statusBadge(item)}</td>
           <td>{actions(item)}</td>
-        </tr>)}</tbody>
+        </tr>
+        {kind === 'sports' && !item.isDeleted && formatsOpenId === item.id && <tr><td colSpan={columns.sports.length}><SportFormatsPanel sport={item} onChanged={refresh} /></td></tr>}
+        </Fragment>)}</tbody>
       </table></div>
       {loading && !items.length && <p className="md-empty">Đang tải danh mục… Lần tải đầu có thể mất 30–60 giây khi máy chủ khởi động.</p>}
       {!loading && error && <p className="md-empty users-form-error">Không tải được danh sách {noun}: {error}</p>}

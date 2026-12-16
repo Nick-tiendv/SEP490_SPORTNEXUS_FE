@@ -59,6 +59,9 @@ export function toTournament(raw) {
     // Ảnh bìa giải (Ban tổ chức tải lên ở "Sửa thông tin giải")
     imageUrl: pick(raw, 'imageUrl', 'coverImageUrl', 'bannerUrl') || '',
     sport: pick(raw, 'categoryName', 'sportName', 'category.name', 'sport.name') || '',
+    // Thể thức thi đấu (bản chụp luật lúc tạo giải, null = giải cũ) và giới hạn nhập điểm theo thể thức
+    sportFormat: raw?.sportFormat || null,
+    scoring: raw?.scoring || null,
     facility: pick(raw, 'facilityName', 'facility.name') || '',
     address: pick(raw, 'facilityAddress', 'facility.address') || '',
     // "Giới thiệu giải" trong form tạo giải (trường rules)

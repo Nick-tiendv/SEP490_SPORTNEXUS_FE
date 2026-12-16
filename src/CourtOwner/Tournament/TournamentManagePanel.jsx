@@ -262,8 +262,9 @@ function CourtScheduleView({ blocks, scheduled, matches }) {
 }
 
 // Tự xếp lịch: bỏ trống số phút = mỗi trận một ca; bỏ trống "xếp từ" = từ ca sớm nhất đã giữ.
-function AutoScheduleModal({ busy, onClose, onSubmit }) {
-  const [form, setForm] = useState({ matchMinutes: '', startFrom: '' })
+// suggestedMinutes: thời lượng trận ước tính theo thể thức của giải (estimatedMatchMinutes), điền sẵn làm gợi ý
+function AutoScheduleModal({ busy, suggestedMinutes, onClose, onSubmit }) {
+  const [form, setForm] = useState({ matchMinutes: suggestedMinutes ? String(Math.min(MATCH_MINUTES_MAX, Math.max(MATCH_MINUTES_MIN, suggestedMinutes))) : '', startFrom: '' })
   const submit = (event) => {
     event.preventDefault()
     const minutes = form.matchMinutes === '' ? null : Number(form.matchMinutes)
@@ -289,7 +290,7 @@ function AutoScheduleModal({ busy, onClose, onSubmit }) {
           <label className="snx-field">
             <span className="snx-label">Số phút mỗi trận (không bắt buộc)</span>
             <input className="snx-input" type="number" min={MATCH_MINUTES_MIN} max={MATCH_MINUTES_MAX} placeholder="Bỏ trống: mỗi trận một ca" value={form.matchMinutes} onChange={(e) => setForm({ ...form, matchMinutes: e.target.value })} />
-            <span className="snx-muted" style={{ fontSize: 12.5 }}>Các trận xếp nối nhau trên từng sân theo số phút này, vẫn giữ thời gian nghỉ giữa 2 trận của cùng đấu thủ.</span>
+            <span className="snx-muted" style={{ fontSize: 12.5 }}>Các trận xếp nối nhau trên từng sân theo số phút này, vẫn giữ thời gian nghỉ giữa 2 trận của cùng đấu thủ.{suggestedMinutes ? ` Gợi ý theo thể thức của giải: ≈ ${suggestedMinutes} phút / trận.` : ''}</span>
           </label>
           <label className="snx-field">
             <span className="snx-label">Xếp từ giờ (không bắt buộc)</span>
@@ -699,7 +700,7 @@ function RegistrationDecision({ tournamentId, onDone, paysRent = false }) {
 
 // Quản lý thêm cho giải đang chọn: sửa thông tin, giữ / trả sân, xếp sân, nhân sự, trọng tài, bảng xếp hạng.
 // courtOnly: chủ sân xem giải người khác tổ chức tại sân mình, chỉ giữ / trả sân.
-export default function TournamentManagePanel({ tournament, child, rounds, facilityId, onChanged, mode = 'owner', courtOnly = false }) {
+export default function TournamentManagePanel({ tournament, child, rounds, facilityId, onChanged, mode = 'owner', courtOnly = false, suggestedMatchMinutes = null }) {
   // Người chơi làm BTC không giữ / trả sân được (court-blocks chỉ dành cho chủ sân / Admin)
   const canBlockCourts = mode !== 'player'
   const [editing, setEditing] = useState(false)
@@ -848,7 +849,7 @@ export default function TournamentManagePanel({ tournament, child, rounds, facil
       {!courtOnly && <StaffSection tournamentId={tournament.id} staff={staff.data || []} onChanged={staff.refresh} closed={closed} />}
 
       {editing && <EditInfoModal tournament={tournament} isPlayer={mode === 'player'} onClose={() => setEditing(false)} onSaved={onChanged} />}
-      {autoOpen && <AutoScheduleModal busy={scheduling} onClose={() => setAutoOpen(false)} onSubmit={autoSchedule} />}
+      {autoOpen && <AutoScheduleModal busy={scheduling} suggestedMinutes={suggestedMatchMinutes} onClose={() => setAutoOpen(false)} onSubmit={autoSchedule} />}
       {assigning && (
         <AssignCourtModal
           match={assigning}

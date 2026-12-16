@@ -33,9 +33,10 @@ import { useOwnerContext } from '../Layout/ownerContext.js'
 import { useCurrentUser } from '../../hooks/useCurrentUser.js'
 import NoFacilityState from '../NoFacilityState.jsx'
 import TournamentManagePanel from './TournamentManagePanel.jsx'
+import SportFormatInfo from '../../components/common/SportFormatInfo.jsx'
 import FacilityPicker from './FacilityPicker.jsx'
 import BracketBoard from '../../components/tournament/BracketBoard.jsx'
-import { FORMAT_LABEL, SESSIONS, TEST_RULES, canOrganizerCancel, checkInGate, organizerBlockReason, dateLimits, dateTimeForApi, deadlineForApi, defaultDeadline, estimateMatches, formatError, formatWarning, minScheduleDate, normalizeFormat, isTeamRegistration, registrationLabel, registrationOptions, suggestFormat, validateSchedule, validateTestTimes, validateTournamentDates } from './tournamentRules.js'
+import { FORMAT_LABEL, SESSIONS, TEST_RULES, canOrganizerCancel, checkInGate, organizerBlockReason, dateLimits, dateTimeForApi, deadlineForApi, defaultDeadline, estimateMatches, formatError, formatWarning, minScheduleDate, normalizeFormat, isTeamRegistration, registrationLabel, registrationOptions, scoreLayout, suggestFormat, validateSchedule, validateTestTimes, validateTournamentDates } from './tournamentRules.js'
 import ScheduleCourtField from './ScheduleCourtField.jsx'
 import TournamentQrCheckIn from '../../components/common/TournamentQrCheckIn.jsx'
 import { formatDateTime, formatTime } from '../shared.js'
@@ -112,7 +113,7 @@ const MIN_PARTICIPANTS = 4
 const emptyForm = (categoryId = '') => ({
   name: '', facilityId: '', categoryId, startDate: '', endDate: '', registrationDeadline: '', startTime: '', deadlineTime: '', rules: '',
   tier: 'AMATEUR', purpose: 'EXCHANGE', minRating: '', maxRating: '', minRatedMatches: '',
-  registration: '', maxParticipants: 8, format: '', entryFee: '', prizes: [{ position: 'Vô địch', rewardAmount: '' }],
+  registration: '', sportFormatId: '', maxParticipants: 8, format: '', entryFee: '', prizes: [{ position: 'Vô địch', rewardAmount: '' }],
   // Hồ sơ gửi Admin duyệt theo ô: { RULES | STAFF_LIST | PLAN | CONTRACT: { url, fileName, size } }
   documents: {}, schedule: [],
   // Nhân sự gửi kèm khi tạo: [{ id, role, phone, fullName, accountId }]. Trọng tài / điểm danh: tìm tài khoản theo số điện thoại
@@ -327,21 +328,30 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
   const gateOf = (match) => (match && String(match.status).toUpperCase() !== 'FINISHED' ? checkInGate([match.a, match.b], participants) : null)
   const scoreGate = gateOf(scoreMatch)
   const scoreGateMode = scoreGate?.mode || 'OK'
-  // Tổng tỉ số các hiệp đang nhập (để biết trận hòa → luân lưu / hòa vòng bảng)
-  const scoreTotals = scoreSets.reduce((sum, set) => ({ a: sum.a + (Number(set.a) || 0), b: sum.b + (Number(set.b) || 0) }), { a: 0, b: 0 })
-  const scoreFilled = scoreSets.some((set) => set.a !== '' || set.b !== '')
   const footballMatch = isFootball(tournament?.categoryName)
   const groupStageMatch = scoreMatch?.stage === 'GROUP' || (rounds.length > 0 && rounds.every((round) => round.stage === 'GROUP'))
+  // Giải có thể thức (detail.scoring): số ván / hiệp cố định, khóa ván thừa, hiệp phụ và luân lưu theo thể thức; không có thì nhập tự do như cũ
+  const scoreFormat = scoreLayout(detail?.scoring, scoreSets, { isGroupStage: groupStageMatch })
+  const scoreRows = scoreFormat ? scoreFormat.rows : scoreSets
+  const scoreMaxPoints = scoreFormat?.maxPoints || null
+  const setScoreCell = (index, side, raw) => {
+    const digits = raw.replace(/\D/g, '')
+    const value = scoreMaxPoints && digits !== '' && Number(digits) > scoreMaxPoints ? String(scoreMaxPoints) : digits
+    setScoreSets(scoreRows.map((item, i) => (i === index ? { ...item, [side]: value } : item)))
+  }
+  // Tổng tỉ số các hiệp đang nhập (để biết trận hòa → luân lưu / hòa vòng bảng)
+  const scoreTotals = scoreRows.reduce((sum, set) => ({ a: sum.a + (Number(set.a) || 0), b: sum.b + (Number(set.b) || 0) }), { a: 0, b: 0 })
+  const scoreFilled = scoreRows.some((set) => set.a !== '' || set.b !== '')
   const scoreLevel = scoreResultType === 'NORMAL' && scoreFilled && scoreTotals.a === scoreTotals.b
-  const needsTiebreak = scoreLevel && footballMatch && !groupStageMatch
-  const isDrawResult = scoreLevel && footballMatch && groupStageMatch
+  const needsTiebreak = scoreFormat ? scoreResultType === 'NORMAL' && scoreFormat.showShootout : scoreLevel && footballMatch && !groupStageMatch
+  const isDrawResult = scoreFormat ? scoreResultType === 'NORMAL' && scoreFormat.isDraw : scoreLevel && footballMatch && groupStageMatch
   const handleSaveScore = (event) => {
     event.preventDefault()
     if (scoreGateMode === 'BLOCKED' || (scoreGateMode === 'WALKOVER_ONLY' && (scoreResultType !== 'WALKOVER' || scoreWinnerId !== scoreGate.present[0].id))) {
       showToast(scoreGate.message, 'error')
       return
     }
-    const sets = scoreSets
+    const sets = (scoreFormat ? scoreFormat.submitRows : scoreSets)
       .filter((set) => set.a !== '' || set.b !== '')
       .map((set, index) => ({ setNumber: index + 1, scoreP1: Number(set.a) || 0, scoreP2: Number(set.b) || 0 }))
     const payload = { sets: [], scoreP1: null, scoreP2: null, winnerId: null, tiebreakP1: null, tiebreakP2: null, resultType: scoreResultType }
@@ -403,8 +413,24 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
   // Danh sách môn về sau khi form đã mở: chọn sẵn môn mặc định.
   const selectedSportId = form.categoryId || defaultSportId()
   // Hình thức đăng ký theo môn: môn vợt đơn / đôi, bóng đá đội 5 / 7 / 11, bóng rổ 3x3 / 5x5. Đổi môn thì về lựa chọn đầu.
-  const registrationChoices = registrationOptions(sports.find((sport) => String(sport.id) === String(selectedSportId))?.scoringRule)
-  const registration = registrationChoices.find((option) => option.value === form.registration) || registrationChoices[0]
+  const selectedSport = sports.find((sport) => String(sport.id) === String(selectedSportId))
+  const registrationChoices = registrationOptions(selectedSport?.scoringRule)
+  const chosenRegistration = registrationChoices.find((option) => option.value === form.registration) || registrationChoices[0]
+  // Thể thức trận của môn (GET /master-data/sports trả formats[]: chỉ thể thức đang dùng và hợp lệ, mặc định đứng đầu).
+  // Môn vợt: giải đơn chỉ hiện thể thức 1 người / bên (hoặc không quy định), giải đôi chỉ hiện 2 người / bên (hoặc không quy định).
+  const isRacketSport = ['BADMINTON', 'TENNIS', 'PICKLEBALL'].includes(String(selectedSport?.scoringRule || '').toUpperCase())
+  const sportFormats = (selectedSport?.formats || []).filter((f) => {
+    if (!isRacketSport || f.playersPerSide == null) return true
+    return Number(f.playersPerSide) === (chosenRegistration.categoryType === 0 ? 1 : 2)
+  })
+  // Chọn sẵn thể thức đầu tiên; formats rỗng thì ẩn ô chọn, giải dùng luật mặc định của môn
+  const sportFormat = sportFormats.find((f) => String(f.id) === String(form.sportFormatId)) || sportFormats[0] || null
+  // Môn đồng đội: thể thức có số người mỗi bên thì minTeamSize = playersPerSide và khóa ô hình thức đăng ký (nhập lệch BE trả 400)
+  const lockedTeamSize = selectedSport?.isTeamSport && sportFormat?.playersPerSide ? Number(sportFormat.playersPerSide) : null
+  const registration = lockedTeamSize
+    ? registrationChoices.find((option) => option.teamSize === lockedTeamSize)
+      || { value: `1-${lockedTeamSize}`, categoryType: 1, teamSize: lockedTeamSize, label: `Đội ${lockedTeamSize} người`, hint: `Đăng ký theo đội, mỗi đội tối thiểu ${lockedTeamSize} thành viên (tính cả đội trưởng)` }
+    : chosenRegistration
   const setField = (key, value) => setForm((prev) => ({ ...prev, [key]: value }))
   const updatePrize = (prizeIndex, changes) => setField('prizes', form.prizes.map((prize, i) => (i === prizeIndex ? { ...prize, ...changes } : prize)))
   // Thể thức: BTC chưa chọn thì theo gợi ý từ số người tối đa.
@@ -546,6 +572,8 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
       // Thể thức thi đấu ở cấp giải (giải 1 tầng)
       categoryType: registration.categoryType,
       ...(registration.teamSize ? { minTeamSize: registration.teamSize } : {}),
+      // Thể thức trận (luật tính điểm, hiệp phụ, điểm danh...) của môn; không gửi thì giải dùng luật mặc định của môn
+      ...(sportFormat ? { sportFormatId: sportFormat.id } : {}),
       maxParticipants: Number(form.maxParticipants),
       minParticipants: MIN_PARTICIPANTS,
       entryFee: parseAmount(form.entryFee),
@@ -799,6 +827,7 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
                 {tournamentDocuments(detail).map((doc) => <a key={doc.url} href={doc.url} target="_blank" rel="noreferrer" style={{ color: '#1D4ED8' }}>📄 {doc.label}{doc.fileName ? `: ${doc.fileName}` : ''}</a>)}
               </div>
             )}
+            <SportFormatInfo sportFormat={detail?.sportFormat} style={{ marginTop: 12 }} />
             {/* Lịch sân BTC yêu cầu: chủ sân dựa vào đây để giữ khung giờ sân cho giải */}
             {detail?.requestedSchedule?.length > 0 && (
               <div style={{ marginTop: '10px', fontSize: '12.5px', color: '#334155', fontWeight: 600 }}>
@@ -990,6 +1019,7 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
             facilityId={isPlayer ? tournament.facilityId : facilityId}
             mode={mode}
             courtOnly={!canManage}
+            suggestedMatchMinutes={detail?.sportFormat?.estimatedMatchMinutes}
             onChanged={() => { setListToken((value) => value + 1); setChildToken((value) => value + 1) }}
           />
           </div>
@@ -1034,29 +1064,38 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
               <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{scoreMatch.b.name}</span>
               <span />
             </div>
-            {scoreResultType !== 'WALKOVER' && scoreSets.map((set, index) => (
-              <div key={index} style={{ display: 'grid', gridTemplateColumns: '70px 1fr 1fr 32px', gap: '8px', alignItems: 'center', marginBottom: '8px' }}>
-                <span style={{ fontSize: '13px', fontWeight: 700, color: '#475569' }}>Hiệp {index + 1}</span>
-                {['a', 'b'].map((side) => (
-                  <input
-                    key={side}
-                    inputMode="numeric"
-                    maxLength={3}
-                    value={set[side]}
-                    onChange={(event) => setScoreSets((prev) => prev.map((item, i) => (i === index ? { ...item, [side]: event.target.value.replace(/\D/g, '') } : item)))}
-                    style={{ ...inputStyle, textAlign: 'center', fontWeight: 600, fontSize: '15px' }}
-                  />
-                ))}
-                {scoreSets.length > 1 ? (
-                  <button type="button" onClick={() => setScoreSets((prev) => prev.filter((_, i) => i !== index))} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#94A3B8', display: 'flex' }}>
-                    <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>close</span>
-                  </button>
-                ) : <span />}
-              </div>
-            ))}
-            {scoreResultType !== 'WALKOVER' && scoreSets.length < 5 && (
-              <button type="button" onClick={() => setScoreSets((prev) => [...prev, { a: '', b: '' }])} style={{ ...smallButton('#FFFFFF', '#334155', '1px dashed #CBD5E1'), marginBottom: '18px' }}>
-                + Thêm hiệp
+            {scoreResultType !== 'WALKOVER' && scoreRows.map((set, index) => {
+              const item = scoreFormat?.items[index]
+              const locked = item?.locked === true
+              return (
+                <div key={index} style={{ display: 'grid', gridTemplateColumns: '70px 1fr 1fr 32px', gap: '8px', alignItems: 'center', marginBottom: '8px', opacity: locked ? 0.5 : 1 }}>
+                  <span style={{ fontSize: '13px', fontWeight: 700, color: '#475569' }}>{item?.label || `Hiệp ${index + 1}`}</span>
+                  {['a', 'b'].map((side) => (
+                    <input
+                      key={side}
+                      inputMode="numeric"
+                      maxLength={3}
+                      disabled={locked}
+                      aria-label={`${item?.label || `Hiệp ${index + 1}`} ${side === 'a' ? scoreMatch.a.name : scoreMatch.b.name}`}
+                      value={set[side]}
+                      onChange={(event) => setScoreCell(index, side, event.target.value)}
+                      style={{ ...inputStyle, textAlign: 'center', fontWeight: 600, fontSize: '15px' }}
+                    />
+                  ))}
+                  {(scoreFormat ? item?.removable : scoreSets.length > 1) ? (
+                    <button type="button" aria-label="Xóa" onClick={() => setScoreSets(scoreRows.filter((_, i) => i !== index))} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#94A3B8', display: 'flex' }}>
+                      <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>close</span>
+                    </button>
+                  ) : <span />}
+                </div>
+              )
+            })}
+            {scoreResultType !== 'WALKOVER' && scoreFormat?.items.some((i) => i.locked) && (
+              <div style={{ marginBottom: '12px', fontSize: '12.5px', color: '#475569', fontWeight: 600 }}>Đã có bên thắng đủ số ván, các ván còn lại không cần nhập.</div>
+            )}
+            {scoreResultType !== 'WALKOVER' && (scoreFormat ? scoreFormat.canAddExtra : scoreSets.length < 5) && (
+              <button type="button" onClick={() => setScoreSets([...scoreRows, { a: '', b: '' }])} style={{ ...smallButton('#FFFFFF', '#334155', '1px dashed #CBD5E1'), marginBottom: '18px' }}>
+                {scoreFormat ? '+ Thêm hiệp phụ' : '+ Thêm hiệp'}
               </button>
             )}
             {needsTiebreak && (
@@ -1214,10 +1253,18 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '12px', marginBottom: '4px' }}>
               <div>
                 <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#0F172A', marginBottom: '6px' }}>Hình thức đăng ký</label>
-                <select value={registration.value} onChange={(event) => setField('registration', event.target.value)} style={inputStyle}>
-                  {registrationChoices.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                <select value={registration.value} disabled={!!lockedTeamSize} title={lockedTeamSize ? 'Số người mỗi đội theo thể thức trận đã chọn' : undefined} onChange={(event) => setField('registration', event.target.value)} style={inputStyle}>
+                  {(registrationChoices.includes(registration) ? registrationChoices : [registration]).map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                 </select>
               </div>
+              {sportFormats.length > 0 && (
+                <div>
+                  <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#0F172A', marginBottom: '6px' }}>Thể thức trận (luật tính điểm)</label>
+                  <select value={sportFormat?.id || ''} onChange={(event) => setField('sportFormatId', event.target.value)} style={inputStyle}>
+                    {sportFormats.map((f) => <option key={f.id} value={f.id}>{f.name}{f.isDefault ? ' (mặc định)' : ''}</option>)}
+                  </select>
+                </div>
+              )}
               <div>
                 <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#0F172A', marginBottom: '6px' }}>Số {registration.categoryType === 1 ? 'đội' : 'người'} tham gia tối đa</label>
                 <input required type="number" min={MIN_PARTICIPANTS} max={128} value={form.maxParticipants} onChange={(event) => setField('maxParticipants', event.target.value)} style={inputStyle} />
@@ -1230,6 +1277,13 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
               </div>
             </div>
             <div style={{ fontSize: '11.5px', color: '#64748B', fontWeight: 600, marginBottom: '12px' }}>
+              {sportFormat && (
+                <div style={{ color: '#0F172A', marginBottom: '4px' }}>
+                  {sportFormat.summary}
+                  {sportFormat.estimatedMatchMinutes ? <span style={{ color: '#475569' }}> · Thời lượng trận ≈ {sportFormat.estimatedMatchMinutes} phút</span> : null}
+                  {lockedTeamSize ? <span style={{ color: '#475569' }}> · Mỗi đội tối thiểu {lockedTeamSize} người theo thể thức</span> : null}
+                </div>
+              )}
               {registration.hint}. Cần tối thiểu {MIN_PARTICIPANTS}; hết hạn đăng ký mà chưa đủ, hệ thống hỏi Ban tổ chức có tiếp tục không.
               {Number(form.maxParticipants) >= 2 && <div style={{ color: '#1D4ED8', marginTop: '2px' }}>{FORMAT_LABEL[createFormat]} với tối đa {form.maxParticipants}: khoảng {estimateMatches(createFormat, form.maxParticipants)} trận.</div>}
               {formatError(createFormat, form.maxParticipants)

@@ -27,6 +27,7 @@ import { TournamentWorkspace } from '../../CourtOwner/Tournament/CreateTournamen
 import { FORMAT_LABEL, normalizeFormat } from '../../CourtOwner/Tournament/tournamentRules.js'
 import { categoryToSportKey } from '../../api/player/facilityApi.js'
 import { sportStyle } from '../Context/sportStyle.js'
+import SportFormatInfo from '../../components/common/SportFormatInfo.jsx'
 
 // Trận hòa (chỉ vòng bảng / vòng tròn bóng đá): resultType = DRAW, winnerId / winnerName = null
 const isDraw = (match) => String(match?.resultType || '').toUpperCase() === 'DRAW'
@@ -166,6 +167,8 @@ function TournamentDetailModal({ id, onClose, onRegister }) {
                 </div>
               ))}
             </dl>
+
+            <SportFormatInfo sportFormat={t.sportFormat} />
 
             <section>
               <h3 className="snx-card-title" style={{ fontSize: 15, marginBottom: 6 }}>Giải thưởng <span className="snx-muted" style={{ fontSize: 12.5, fontWeight: 500 }}>(Ban tổ chức tự trao ngoài hệ thống)</span></h3>

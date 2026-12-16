@@ -9,7 +9,8 @@ const RESOURCES = {
   sports: {
     url: '/api/v1/admin/master-data/sports',
     // AdminSportCategoryResponse
-    map: raw => ({ id: String(raw?.id ?? ''), name: raw?.name || '', description: raw?.rulesDescription || '', isDeleted: Boolean(raw?.isDeleted), courtCount: count(raw?.courtCount), tournamentCount: count(raw?.tournamentCount) }),
+    // scoringMode: SETS | TOTAL_SCORE; formats: mọi thể thức của môn, kể cả đang ẩn (isActive false) và đang lỗi (configError)
+    map: raw => ({ id: String(raw?.id ?? ''), name: raw?.name || '', description: raw?.rulesDescription || '', isDeleted: Boolean(raw?.isDeleted), courtCount: count(raw?.courtCount), tournamentCount: count(raw?.tournamentCount), scoringMode: String(raw?.scoringMode || 'SETS').toUpperCase(), formats: Array.isArray(raw?.formats) ? raw.formats : [] }),
     // SportCategoryRequest: name (≤ 100), rulesDescription (≤ 5000)
     body: ({ name, description }) => ({ name: name.trim(), rulesDescription: description.trim() || null }),
   },
@@ -47,4 +48,18 @@ export async function restoreMasterData(kind, id) {
 // Gộp các ca trống sắp tới ngắn hơn thời lượng chuẩn của môn (POST /api/v1/admin/master-data/court-slots/merge-to-sport-length).
 export async function mergeCourtSlotsToSportLength() {
   return withMessage((await apiClient.post('/api/v1/admin/master-data/court-slots/merge-to-sport-length')).data)
+}
+
+// ---------- Thể thức thi đấu của môn: /api/v1/admin/master-data/sports/{sportId}/formats ----------
+// Body SportFormatRequest (PUT phải gửi đủ mọi trường). Giải đã tạo giữ luật lúc tạo.
+const formatsUrl = sportId => `/api/v1/admin/master-data/sports/${path(sportId)}/formats`
+export async function createSportFormat(sportId, body) {
+  return withMessage((await apiClient.post(formatsUrl(sportId), body)).data)
+}
+export async function updateSportFormat(sportId, formatId, body) {
+  return withMessage((await apiClient.put(`${formatsUrl(sportId)}/${path(formatId)}`, body)).data)
+}
+// Xóa mềm; không xóa được thể thức mặc định khi môn còn thể thức khác
+export async function deleteSportFormat(sportId, formatId) {
+  return withMessage((await apiClient.delete(`${formatsUrl(sportId)}/${path(formatId)}`)).data)
 }
