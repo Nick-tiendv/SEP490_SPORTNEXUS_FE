@@ -741,3 +741,54 @@
 
 .sn-admin .admin-page-header__title { font-size: 28px; font-weight: 800; }
 @media (max-width: 640px) { .sn-admin .admin-page-header__title { font-size: 22px; } }
+
+/* =====================================================================
+   Thu gọn sidebar (màn hình rộng hơn 1024px): cùng cột biểu tượng như máy tính bảng
+   ===================================================================== */
+.sn-admin .admin-sidebar-collapse { display: none; }
+@media (min-width: 1025px) {
+  .sn-admin .admin-sidebar { transition: width var(--dur-base) var(--ease-standard); }
+  .sn-admin .admin-sidebar-collapse {
+    display: flex;
+    flex-shrink: 0;
+    padding: var(--sp-2) var(--sp-3) 0;
+    border-top: 1px solid rgba(45, 95, 63, .12);
+  }
+  .sn-admin .admin-collapse-toggle { width: 40px; height: 40px; border-radius: 8px; color: var(--admin-text-secondary); }
+  .sn-admin .admin-collapse-toggle:hover:not(:disabled) { color: var(--sn-green-700, #15803d); }
+
+  .sn-admin.is-collapsed .admin-sidebar { width: var(--sidebar-w-rail); }
+  .sn-admin.is-collapsed .admin-workspace { margin-left: var(--sidebar-w-rail); }
+  .sn-admin.is-collapsed .admin-sidebar::before { display: none; }
+  .sn-admin.is-collapsed .admin-sidebar-top { justify-content: center; padding: 0; }
+  .sn-admin.is-collapsed .admin-brand-copy,
+  .sn-admin.is-collapsed .admin-nav-label,
+  .sn-admin.is-collapsed .admin-coming-soon,
+  .sn-admin.is-collapsed .admin-profile-copy { display: none; }
+  .sn-admin.is-collapsed .admin-navigation { gap: var(--sp-2); padding-inline: var(--sp-3); }
+  .sn-admin.is-collapsed .admin-navigation-title {
+    height: 1px;
+    margin: var(--sp-1) var(--sp-2) var(--sp-2);
+    padding: 0;
+    overflow: hidden;
+    background: var(--admin-divider);
+    color: transparent;
+  }
+  .sn-admin.is-collapsed .admin-nav-group:first-child .admin-navigation-title { display: none; }
+  .sn-admin.is-collapsed .admin-nav-item { justify-content: center; padding: 0; min-height: 44px; }
+  .sn-admin.is-collapsed .admin-nav-count {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    font-size: 13px;
+  }
+  .sn-admin.is-collapsed .admin-sidebar-collapse { justify-content: center; padding-inline: 0; }
+  .sn-admin.is-collapsed .admin-sidebar-profile { flex-direction: column; gap: var(--sp-2); margin: var(--sp-2); padding: var(--sp-2); }
+}
+@media (min-width: 1025px) and (prefers-reduced-motion: reduce) {
+  .sn-admin .admin-sidebar,
+  .sn-admin .admin-workspace { transition: none; }
+}
