@@ -24,7 +24,7 @@ function toChild(raw) {
     name: pick(raw, 'name', 'categoryName') || '—',
     categoryType: pick(raw, 'categoryType', 'type'),
     capacity: num(pick(raw, 'maxParticipants', 'capacity')),
-    registered: num(pick(raw, 'currentParticipants', 'participantCount', 'registeredCount', 'totalParticipants')),
+    registered: num(pick(raw, 'registeredCount', 'currentParticipants', 'participantCount', 'totalParticipants')),
     entryFee: num(pick(raw, 'entryFee', 'fee')),
     prizes,
     status: String(pick(raw, 'status') ?? ''),
@@ -162,6 +162,8 @@ export function toMatch(raw) {
     winnerName: realName(raw?.winner) || pick(raw, 'winnerName', 'winner.name') || '',
     resultType: String(pick(raw, 'resultType') ?? '').toUpperCase(),
     isDraw: String(pick(raw, 'resultType') ?? '').toUpperCase() === 'DRAW',
+    // Tỉ số do trọng tài nhập: khóa, BTC / trọng tài không sửa được (chỉ sửa qua khiếu nại kết quả)
+    scoredByReferee: raw?.scoredByReferee === true,
     stage: String(pick(raw, 'stage') ?? '').toUpperCase(),
     groupName: pick(raw, 'groupName') || '',
     tiebreakA: num(pick(raw, 'tiebreakP1')),

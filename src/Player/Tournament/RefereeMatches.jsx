@@ -10,6 +10,8 @@ const ROLE_LABEL = { REFEREE: 'Trọng tài', SCORER: 'Trọng tài', CHECKIN: '
 const roleOf = (m) => String(m.staffRole || '').toUpperCase()
 const isCheckInStaff = (m) => roleOf(m) === 'CHECKIN'
 const isReferee = (m) => ['REFEREE', 'SCORER'].includes(roleOf(m))
+// Tỉ số trọng tài đã nhập: khóa, không nhập / sửa lại được
+const locked = (m) => m.scoredByReferee === true && String(m.status).toUpperCase() === 'FINISHED'
 
 // Điểm danh của nhân sự điểm danh (BE 01/12: chỉ BTC, Admin, nhân sự CHECKIN; trọng tài không còn điểm danh).
 // Quét mã QR của trận (TM-…) → kiểm tra trước (preview) để đối chiếu ảnh → Điểm danh.
@@ -179,7 +181,7 @@ export default function RefereeMatches({ matches }) {
       </div>
       {open.checkIn && <MatchCheckIn key={open.id} matches={open.matches} onChanged={() => matches.refresh?.()} />}
       {open.referee && (<>
-      <p className="snx-muted" style={{ marginTop: open.checkIn ? 16 : 0 }}>Bạn nhập tỉ số các trận được phân công tới khi giải kết thúc. Hai bên phải điểm danh trước khi thi đấu: bên vắng mặt bị xử thua. Sửa tỉ số trận đã xong sẽ tính lại Elo và mở lại thời gian khiếu nại.{open.assignedOnly ? ' Chỉ hiện các trận Ban tổ chức phân công cho bạn.' : ''}</p>
+      <p className="snx-muted" style={{ marginTop: open.checkIn ? 16 : 0 }}>Bạn nhập tỉ số các trận được phân công tới khi giải kết thúc. Hai bên phải điểm danh trước khi thi đấu: bên vắng mặt bị xử thua. Tỉ số trọng tài đã nhập sẽ bị khóa, không sửa lại được: nếu sai, đấu thủ gửi khiếu nại kết quả để Ban tổ chức / Quản trị viên xử lý.{open.assignedOnly ? ' Chỉ hiện các trận Ban tổ chức phân công cho bạn.' : ''}</p>
       <div className="snx-list">
         {sorted.map((m) => (
           <div key={m.matchId} className="snx-list-item" style={{ alignItems: 'flex-start' }}>
@@ -190,7 +192,7 @@ export default function RefereeMatches({ matches }) {
               <div style={{ display: 'flex', gap: 6, marginTop: 4, flexWrap: 'wrap' }}>
                 <span className="snx-badge snx-badge--blue">{ROLE_LABEL[roleOf(m)] || m.staffRole}</span>
                 {m.isAssignedOfficial && <span className="snx-badge snx-badge--green">Được phân công trận này</span>}
-                {String(m.status).toUpperCase() === 'FINISHED' && <span className="snx-badge snx-badge--gray">Đã có kết quả</span>}
+                {String(m.status).toUpperCase() === 'FINISHED' && <span className="snx-badge snx-badge--gray">{m.scoredByReferee ? 'Đã khóa tỉ số' : 'Đã có kết quả'}</span>}
                 {!finished(m) && m.participant1CheckedIn === false && m.participant1Name && <span className="snx-badge snx-badge--amber">{m.participant1Name} chưa điểm danh</span>}
                 {!finished(m) && m.participant2CheckedIn === false && m.participant2Name && <span className="snx-badge snx-badge--amber">{m.participant2Name} chưa điểm danh</span>}
               </div>
@@ -198,8 +200,8 @@ export default function RefereeMatches({ matches }) {
             <button
               type="button"
               className="snx-btn snx-btn--primary snx-btn--sm"
-              disabled={!m.participant1Name || !m.participant2Name || m.participant1Name === 'TBD' || m.participant2Name === 'TBD'}
-              title={!m.participant1Name || !m.participant2Name ? 'Trận chưa đủ hai bên' : undefined}
+              disabled={!m.participant1Name || !m.participant2Name || m.participant1Name === 'TBD' || m.participant2Name === 'TBD' || locked(m)}
+              title={locked(m) ? 'Tỉ số trọng tài đã nhập không sửa được, sai thì đấu thủ gửi khiếu nại' : !m.participant1Name || !m.participant2Name ? 'Trận chưa đủ hai bên' : undefined}
               onClick={() => setScoring(m)}
             >
               {String(m.status).toUpperCase() === 'FINISHED' ? 'Sửa tỉ số' : 'Nhập tỉ số'}

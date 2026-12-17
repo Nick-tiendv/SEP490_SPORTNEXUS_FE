@@ -82,6 +82,8 @@ export function validateTestTimes({ startDate, startTime, registrationDeadline, 
 // BE: trận dài 5–720 phút, giờ bắt đầu ở tương lai. Trùng sân / đấu thủ / trọng tài và nằm ngoài ca đã giữ do BE kiểm tra.
 export const MATCH_MINUTES_MIN = 5
 export const MATCH_MINUTES_MAX = 720
+// Giờ nghỉ giữa 2 trận liền nhau trên cùng sân khi tự xếp lịch (BE MaxBreakMinutes)
+export const BREAK_MINUTES_MAX = 240
 
 // "HH:mm" + số phút -> "HH:mm" (không qua ngày: quá 23:59 thì dừng ở 23:59).
 export const addMinutesToTime = (time, minutes) => {
