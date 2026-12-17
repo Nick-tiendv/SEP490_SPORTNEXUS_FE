@@ -43,156 +43,155 @@ html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{m
 html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}::-webkit-scrollbar{display:none;}
 
 
-/* Standalone Login/Register layout; other pages keep their existing styles. */
-.auth-standalone {
+ html, body { margin: 0; padding: 0; } body { overscroll-behavior: none; } main > :first-child { margin-top: 0 !important; } main > :last-child { margin-bottom: 0 !important; }  ::-webkit-scrollbar { display: none; }
+
+/* =====================================================================
+   Đăng nhập / Đăng ký (au-*): ảnh thể thao phủ kín màn hình, thẻ trắng đặc ở giữa.
+   Theo taste skill: một nút chính màu đặc, ô nhập 48px có nhãn luôn hiện, lỗi dưới từng ô,
+   không viết hoa giãn chữ, không nút gradient / bóng.
+   ===================================================================== */
+.au-title { margin: 0; font-size: 30px; line-height: 1.2; font-weight: 700; letter-spacing: -0.015em; }
+.au-sub { margin: 8px 0 28px; font-size: 16px; line-height: 1.6; color: var(--au-muted); }
+@media (max-width: 639px) {
+  .au-title { font-size: 26px; }
+}
+
+.au-form { display: grid; gap: 20px; }
+.au-field { display: grid; gap: 6px; min-width: 0; }
+.au-label { font-size: 14px; font-weight: 600; color: var(--au-ink); }
+.au-label-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.au-optional { font-weight: 400; color: var(--au-muted); }
+.au-input-wrap { position: relative; }
+.au-input {
+  width: 100%; height: 48px; padding: 0 14px;
+  border: 1px solid var(--au-line); border-radius: 8px; background: #fff;
+  font: inherit; font-size: 16px; color: var(--au-ink);
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+.au-input::placeholder { color: #8a9a90; }
+.au-input:focus { outline: none; border-color: var(--au-action); box-shadow: 0 0 0 3px rgba(21, 128, 61, .18); }
+.au-input[aria-invalid='true'] { border-color: var(--au-error); }
+.au-input[aria-invalid='true']:focus { box-shadow: 0 0 0 3px rgba(185, 28, 28, .15); }
+.au-input--with-btn { padding-right: 52px; }
+select.au-input { appearance: none; padding-right: 40px; cursor: pointer; }
+.au-eye {
+  position: absolute; top: 2px; right: 2px; display: grid; place-items: center;
+  width: 44px; height: 44px; border: 0; border-radius: 6px; background: transparent;
+  color: var(--au-muted); cursor: pointer;
+}
+.au-eye:hover { color: var(--au-ink); background: #eef4f0; }
+.au-eye svg { width: 20px; height: 20px; }
+.au-error { margin: 0; font-size: 14px; line-height: 1.5; color: var(--au-error); }
+.au-hint { margin: 0; font-size: 14px; line-height: 1.5; color: var(--au-muted); }
+.au-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+
+.au-link {
+  color: var(--au-action); font-weight: 600; text-decoration: underline;
+  text-decoration-color: rgba(21, 128, 61, .3); text-underline-offset: 3px;
+  transition: text-decoration-color 150ms ease;
+}
+.au-link:hover { text-decoration-color: currentColor; }
+button.au-link { padding: 0; border: 0; background: none; font: inherit; cursor: pointer; }
+
+/* Nút: một nút chính màu đặc + một kiểu phụ viền */
+.au-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  height: 48px; padding: 0 24px; border: 1px solid transparent; border-radius: 8px;
+  font: inherit; font-size: 16px; font-weight: 600; white-space: nowrap; cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 120ms ease;
+}
+.au-btn--primary { width: 100%; background: var(--au-action); color: #fff; }
+.au-btn--primary:hover:not(:disabled) { background: var(--au-action-dark); }
+.au-btn--secondary { background: #fff; border-color: var(--au-line); color: var(--au-ink); }
+.au-btn--secondary:hover:not(:disabled) { border-color: var(--au-action); color: var(--au-action-dark); }
+@media (hover: hover) and (pointer: fine) {
+  .au-btn:hover:not(:disabled) { transform: translateY(-1px); }
+}
+.au-btn:active:not(:disabled) { transform: translateY(1px) scale(.985); }
+.au-btn:disabled { opacity: .55; cursor: not-allowed; }
+.au-spinner { width: 18px; height: 18px; border: 2px solid rgba(255, 255, 255, .45); border-top-color: #fff; border-radius: 50%; animation: au-spin .8s linear infinite; }
+@keyframes au-spin { to { transform: rotate(360deg); } }
+
+.au-alert {
+  display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px;
+  border: 1px solid #fecaca; border-radius: 8px; background: #fef2f2;
+  font-size: 15px; line-height: 1.5; color: var(--au-error);
+}
+.au-alert svg { flex-shrink: 0; width: 20px; height: 20px; margin-top: 1px; }
+
+.au-divider { display: flex; align-items: center; gap: 12px; margin: 28px 0 20px; font-size: 14px; color: var(--au-muted); }
+.au-divider::before, .au-divider::after { content: ''; flex: 1; height: 1px; background: var(--au-line); }
+.au-foot { margin: 28px 0 0; text-align: center; font-size: 16px; color: var(--au-muted); }
+
+/* Đăng ký: nhóm ô theo phần, chọn vai trò bằng 2 thẻ radio */
+.au-section { display: grid; gap: 16px; margin: 0; padding: 24px 0 0; border: 0; border-top: 1px solid var(--au-line); min-width: 0; }
+.au-section:first-of-type { padding-top: 0; border-top: 0; }
+.au-section-title { padding: 0; margin: 0 0 4px; font-size: 17px; font-weight: 700; color: var(--au-ink); }
+.au-grid-2 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (min-width: 640px) { .au-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.au-roles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.au-role { position: relative; display: grid; gap: 4px; padding: 14px 16px; border: 1px solid var(--au-line); border-radius: 8px; background: #fff; cursor: pointer; transition: border-color 150ms ease, background-color 150ms ease; }
+.au-role:hover { border-color: #9cc4aa; }
+.au-role input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.au-role-name { font-size: 16px; font-weight: 700; }
+.au-role-hint { font-size: 14px; line-height: 1.45; color: var(--au-muted); }
+.au-role:has(input:checked) { border-color: var(--au-action); background: #f0fdf4; box-shadow: inset 0 0 0 1px var(--au-action); }
+.au-role:has(input:focus-visible) { outline: 2px solid var(--au-action); outline-offset: 2px; }
+@media (max-width: 479px) { .au-roles { grid-template-columns: minmax(0, 1fr); } }
+.au-inline { display: flex; gap: 8px; }
+.au-inline > .au-input { flex: 1; min-width: 0; }
+.au-inline > .au-btn { flex-shrink: 0; padding: 0 16px; }
+.au-strength { display: flex; gap: 4px; margin-top: 2px; }
+.au-strength span { flex: 1; height: 4px; border-radius: 4px; background: #e3ebe6; }
+.au-strength[data-level='1'] span:nth-child(-n+1) { background: #dc2626; }
+.au-strength[data-level='2'] span:nth-child(-n+2) { background: #d97706; }
+.au-strength[data-level='3'] span:nth-child(-n+3) { background: #15803d; }
+.au-check { display: flex; gap: 12px; align-items: flex-start; font-size: 15px; line-height: 1.55; color: var(--au-muted); cursor: pointer; }
+.au-check input { flex-shrink: 0; width: 20px; height: 20px; margin-top: 2px; accent-color: var(--au-action); cursor: pointer; }
+
+/* Dấu focus bàn phím chung cho 2 trang */
+.au-login :is(a, button, select, [role='button']):focus-visible { outline: 2px solid var(--au-action); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .au-login *, .au-login *::before, .au-login *::after { transition: none !important; animation: none !important; }
+}
+
+/* =====================================================================
+   Khung trang (AuthShell)
+   ===================================================================== */
+.au-login {
+  --au-ink: #0d1f16;
+  --au-muted: #56665d;
+  --au-line: #cfe0d5;
+  --au-action: #15803d;
+  --au-action-dark: #166534;
+  --au-error: #b91c1c;
+  display: grid;
+  place-items: center;
   min-height: 100vh;
   min-height: 100svh;
+  padding: 40px 20px;
+  background: #1d3b2a url('/sports-bg.jpg') center / cover no-repeat fixed;
+  color: var(--au-ink);
 }
-.auth-standalone > .auth-standalone-main {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  justify-content: center;
+.au-login-card {
   width: 100%;
-  padding: 24px 14px;
-  box-sizing: border-box;
-}
-.auth-register-panel {
-  width: 100%;
-  max-width: 720px;
-  min-width: 0;
-  padding: 32px 20px;
-  border-radius: 24px;
-}
-@media (min-width: 640px) {
-  .auth-standalone > .auth-standalone-main { padding: 40px 24px; }
-  .auth-register-panel { padding: 40px 48px; }
-}
-
-/* Full-screen sports background and centered translucent Login card. */
-.auth-login {
-  min-height: 100vh;
-  min-height: 100dvh;
-  background: url('/sports-bg.jpg') center / cover no-repeat fixed;
-}
-.auth-login > .auth-standalone-main {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 32px 20px;
-}
-.auth-login .auth-login-form { width: 100%; max-width: 520px; min-width: 0; }
-.auth-login .auth-login-card {
-  padding: 32px;
-  background: rgba(255, 255, 255, .94);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, .6);
-  border-radius: 22px;
-  box-shadow: 0 16px 45px rgba(0, 0, 0, .16);
-}
-.auth-login .auth-login-logo {
-  width: 56px;
-  height: 56px;
-  border-radius: 16px;
-  background: #e5f1e8;
-  color: #2d5f3f;
-}
-.auth-login .auth-login-logo { width: auto; height: auto; border-radius: 0; background: transparent; }
-.auth-login .auth-login-logo-img { height: 108px; width: auto; object-fit: contain; display: block; }
-@media (max-width: 767px) { .auth-login .auth-login-logo-img { height: 92px; } }
-.auth-login .auth-login-card h1 { font-size: 28px; font-weight: 800; line-height: 1.25; }
-.auth-login .auth-login-card h1 + p { font-size: 14px; line-height: 1.6; }
-.auth-login form label { font-size: 13px; font-weight: 600; }
-.auth-login form input[type='text'],
-.auth-login form input[type='password'] {
-  height: 48px;
-  border-radius: 12px;
+  max-width: 480px;
+  padding: 36px 40px 32px;
+  border-radius: 20px;
   background: #fff;
-  font-size: 15px;
+  box-shadow: 0 20px 50px rgba(6, 24, 15, .28);
 }
-.auth-login form button[type='submit'] { min-height: 52px; border-radius: 10px; font-size: 16px; }
-@media (min-width: 768px) and (max-width: 1023px) {
-  .auth-login .auth-login-form { max-width: 480px; }
+.au-login-card--wide { max-width: 640px; }
+.au-login-logo { display: block; width: fit-content; margin: 0 auto 16px; border-radius: 12px; }
+.au-login-logo img { display: block; height: 96px; width: auto; }
+.au-login .au-title,
+.au-login .au-sub { text-align: center; }
+.au-login .au-sub { margin-bottom: 28px; }
+.au-login .au-divider { margin: 24px 0 16px; }
+.au-login .au-foot { margin-top: 24px; }
+@media (max-width: 640px) {
+  .au-login { padding: 24px 16px; background-attachment: scroll; }
+  .au-login-card { padding: 28px 20px 24px; border-radius: 16px; }
+  .au-login-logo img { height: 80px; }
 }
-@media (max-width: 767px) {
-  .auth-login > .auth-standalone-main { padding: 24px 16px; }
-  .auth-login .auth-login-card { padding: 24px 20px; }
-  .auth-login .auth-login-card h1 { font-size: 24px; }
-  .auth-login .auth-login-card h1 + p { font-size: 13px; }
-  .auth-login form label { font-size: 12px; }
-}
-
-/* Register keeps its introduction and form in separate responsive columns. */
-.auth-register > .auth-standalone-main {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: stretch;
-  padding: 0;
-}
-.auth-register .auth-register-intro {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  padding: 36px 24px;
-  background: linear-gradient(125deg, rgba(5, 28, 21, .82), rgba(12, 48, 34, .65) 60%, rgba(8, 30, 23, .48));
-}
-.auth-register .auth-register-intro-content { width: 100%; max-width: 480px; margin-inline: auto; }
-.auth-register .auth-register-intro-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  max-width: 100%;
-  padding: 10px 14px;
-  border: 1px solid rgba(255, 255, 255, .55);
-  border-radius: 999px;
-  background: rgba(255, 255, 255, .92);
-  color: #173f2b;
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 1.5;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, .12);
-}
-.auth-register .auth-register-intro-badge svg { flex-shrink: 0; }
-.auth-register .auth-register-intro-title {
-  margin: 22px 0 18px;
-  color: #fff;
-  font-size: clamp(28px, 5vw, 34px);
-  font-weight: 800;
-  line-height: 1.15;
-  letter-spacing: -.025em;
-  text-shadow: 0 2px 12px rgba(0, 0, 0, .3);
-  overflow-wrap: anywhere;
-}
-.auth-register .auth-register-intro-title span { color: #a3f5b9; }
-.auth-register .auth-register-intro-description {
-  max-width: 430px;
-  margin: 0;
-  color: #f3faf5;
-  font-size: 16px;
-  font-weight: 500;
-  line-height: 1.6;
-  text-shadow: 0 1px 6px rgba(0, 0, 0, .25);
-}
-.auth-register .auth-register-intro-description strong { font-weight: 700; }
-.auth-register .auth-register-panel {
-  max-width: none;
-  padding: 32px 20px;
-  border-radius: 0;
-}
-@media (min-width: 640px) {
-  .auth-register .auth-register-intro { padding: 44px 40px; }
-  .auth-register .auth-register-intro-badge { font-size: 12px; }
-  .auth-register .auth-register-panel { padding: 40px 48px; }
-}
-@media (min-width: 900px) {
-  .auth-register > .auth-standalone-main { grid-template-columns: minmax(0, 42fr) minmax(0, 58fr); }
-  .auth-register .auth-register-intro { align-items: flex-start; padding: clamp(120px, 28svh, 260px) 40px 56px; }
-  .auth-register .auth-register-intro-title { font-size: clamp(44px, 3.65vw, 52px); }
-  .auth-register .auth-register-intro-description { font-size: 18px; }
-}
-@media (min-width: 1200px) {
-  .auth-register .auth-register-intro { padding-inline: 56px; }
-  .auth-register .auth-register-panel { padding: 48px 56px; }
-}
- html, body { margin: 0; padding: 0; } body { overscroll-behavior: none; } main > :first-child { margin-top: 0 !important; } main > :last-child { margin-bottom: 0 !important; }  ::-webkit-scrollbar { display: none; }
