@@ -92,7 +92,7 @@
 .snx-brand-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--snx-green-500); box-shadow: 0 0 0 3px rgba(34, 160, 90, .18); }
 .snx-brand-copy small {
   margin-top: 2px;
-  font-size: 10.5px;
+  font-size: 13px;
   font-weight: 700;
   color: var(--snx-green-700);
   white-space: nowrap;
@@ -104,7 +104,7 @@
 .snx-nav-title {
   margin: 0;
   padding: 0 12px 6px;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
   color: #9aa8a3;
   white-space: nowrap;
@@ -227,7 +227,7 @@
   white-space: nowrap;
 }
 .snx-pill .material-symbols-outlined { font-size: 18px; color: var(--snx-green-600); }
-.snx-pill-label { display: block; font-size: 9.5px; font-weight: 800;color: var(--snx-green-600); }
+.snx-pill-label { display: block; font-size: 13px; font-weight: 800;color: var(--snx-green-600); }
 .snx-pill-value { display: block; font-size: 13px; font-weight: 800; color: var(--snx-green-900); }
 .snx-pill--warning { border-color: #fde68a; background: #fffbeb; }
 .snx-pill--warning .material-symbols-outlined,
@@ -268,7 +268,7 @@
 .snx-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .snx-user-copy { display: flex; flex-direction: column; line-height: 1.25; }
 .snx-user-copy strong { font-size: 13px; font-weight: 700; color: var(--snx-green-900); white-space: nowrap; max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
-.snx-user-copy small { font-size: 11px; font-weight: 600; color: var(--snx-green-600); white-space: nowrap; }
+.snx-user-copy small { font-size: 13px; font-weight: 600; color: var(--snx-green-600); white-space: nowrap; }
 .snx-user-menu {
   position: absolute;
   top: calc(100% + 8px);
@@ -313,7 +313,7 @@
   gap: 8px 20px;
   padding: 14px 28px;
   font-family: var(--snx-font-sans);
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--snx-text-muted);
   background: rgba(255, 255, 255, .78);
   backdrop-filter: blur(16px);
@@ -371,7 +371,7 @@
   border-radius: 999px;
   background: rgba(255, 255, 255, .75);
   color: var(--snx-green-700);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
   white-space: nowrap;
 }
@@ -413,20 +413,20 @@
 
 /* ---------- Ô "Cơ sở đang quản lý" trên sidebar Chủ sân ---------- */
 .snx-owner-facility { padding: 10px 12px; border: 1px solid rgba(45, 95, 63, .16); border-radius: 12px; background: linear-gradient(135deg, #eaf7ee 0%, #e0f5e6 100%); }
-.snx-owner-facility-label { font-size: 10px; font-weight: 800;color: var(--snx-green-600); }
+.snx-owner-facility-label { font-size: 13px; font-weight: 800;color: var(--snx-green-600); }
 .snx-owner-facility-name { margin-top: 2px; font-size: 13px; font-weight: 800; color: var(--snx-green-900); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .snx-owner-facility select { width: 100%; margin-top: 4px; padding: 4px 6px; border: 1px solid rgba(45, 95, 63, .25); border-radius: 8px; background: #fff; font: 800 12.5px var(--snx-font-sans); color: var(--snx-green-900); cursor: pointer; }
-.snx-owner-facility-meta { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 11px; color: #047857; }
+.snx-owner-facility-meta { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 13px; color: #047857; }
 .snx-owner-facility-meta > span { width: 6px; height: 6px; border-radius: 50%; background: #9ca3af; }
 .snx-owner-facility-meta > span.is-on { background: #10b981; }
 
 /* ---------- Nhãn phụ cạnh tên trang (vd. môn đang lọc) ---------- */
-.snx-crumb-chip { display: inline-flex; align-items: center; gap: 4px; margin-left: 4px; padding: 3px 10px; border: 1px solid rgba(45, 95, 63, .2); border-radius: 999px; background: var(--snx-green-50); color: var(--snx-green-600); font-size: 12px; font-weight: 700; white-space: nowrap; }
+.snx-crumb-chip { display: inline-flex; align-items: center; gap: 4px; margin-left: 4px; padding: 3px 10px; border: 1px solid rgba(45, 95, 63, .2); border-radius: 999px; background: var(--snx-green-50); color: var(--snx-green-600); font-size: 13px; font-weight: 700; white-space: nowrap; }
 
 /* ---------- Bộ lọc môn trên sidebar Player ---------- */
 .snx-sport-filter { display: flex; flex-direction: column; gap: 8px; }
 .snx-sport-filter-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 12px; }
-.snx-sport-filter-status { padding: 2px 8px; border: 1px solid #bbf7d0; border-radius: 999px; background: var(--snx-green-100); color: var(--snx-green-600); font-size: 10.5px; font-weight: 700; white-space: nowrap; }
+.snx-sport-filter-status { padding: 2px 8px; border: 1px solid #bbf7d0; border-radius: 999px; background: var(--snx-green-100); color: var(--snx-green-600); font-size: 13px; font-weight: 700; white-space: nowrap; }
 .snx-sport-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .snx-sport-chip { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; border: 1px solid rgba(45, 95, 63, .16); border-radius: var(--snx-radius-md); background: rgba(255, 255, 255, .85); color: var(--snx-text-secondary); font: 600 11px var(--snx-font-sans); cursor: pointer; transition: all .15s ease; }
 .snx-sport-chip > span:first-child { font-size: 18px; line-height: 1; }
@@ -451,6 +451,23 @@
 }
 
 /* Nền dịu cho khu quản trị (Chủ sân): bỏ ảnh nền thể thao để bảng, số liệu dễ đọc */
+/* Dấu focus khi dùng bàn phím trong khu Chủ sân (nhiều style inline tắt outline nên dùng !important) */
+.snx-calm-bg :is(a, button, input, select, textarea, summary, [role="button"], [role="tab"], [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: 2px solid #15803d !important;
+  outline-offset: 2px;
+}
+/* Khu Chủ sân: ảnh nền thể thao cố định, phủ lớp trắng xanh mờ như khu Người chơi */
+.snx-owner-bg {
+  --snx-owner-veil: rgba(231, 243, 235, 0.65);
+  background: transparent !important;
+}
+.snx-owner-bg.sport-animated-bg::before {
+  background-image: linear-gradient(var(--snx-owner-veil), var(--snx-owner-veil)), url('/sports-bg.jpg');
+}
+/* Sidebar thu gọn: ẩn khối chọn cơ sở (chỉ còn biểu tượng menu) */
+@media (min-width: 1024px) {
+  .snx-sidebar-collapsed .snx-owner-facility { display: none; }
+}
 .snx-calm-bg {
   min-height: 100vh;
   background:

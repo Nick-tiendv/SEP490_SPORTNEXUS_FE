@@ -1,5 +1,5 @@
-// Dashboard.jsx — SportNexus Court Owner Dashboard
-// Giao diện trang chủ quản trị cơ sở thể thao phức hợp SportNexus
+// OwnerStatistics.jsx: trang Thống kê kinh doanh của chủ sân (doanh thu, lấp đầy, so sánh kỳ, lý do hủy).
+// Trang chủ chủ sân (Dashboard.jsx) chỉ giữ phần vận hành trong ngày.
 
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -66,7 +66,7 @@ function RevenueChart({ days, loading, periodDays, formatVND }) {
           <button
             type="button"
             onClick={() => setShowTable((value) => !value)}
-            style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', background: '#FFFFFF', fontSize: '12.5px', fontWeight: 700, color: '#334155', cursor: 'pointer' }}
+            style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', background: '#FFFFFF', fontSize: '13px', fontWeight: 700, color: '#334155', cursor: 'pointer' }}
           >
             {showTable ? 'Xem biểu đồ' : 'Xem dạng bảng'}
           </button>
@@ -78,7 +78,7 @@ function RevenueChart({ days, loading, periodDays, formatVND }) {
         <div style={{ height: `${CHART_HEIGHT}px`, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '6px', borderRadius: '12px', border: '1px dashed #CBD5E1', color: '#475569' }}>
           <span className="material-symbols-outlined" style={{ fontSize: '36px', color: '#CBD5E1' }}>bar_chart</span>
           <div style={{ fontSize: '14px', fontWeight: 600, color: '#0F172A' }}>Chưa có doanh thu trong {periodDays} ngày gần nhất</div>
-          <div style={{ fontSize: '12.5px', fontWeight: 600 }}>Biểu đồ sẽ hiện khi cơ sở có đơn đặt sân đã thanh toán.</div>
+          <div style={{ fontSize: '13px', fontWeight: 600 }}>Biểu đồ sẽ hiện khi cơ sở có đơn đặt sân đã thanh toán.</div>
         </div>
       ) : showTable ? (
         <div style={{ maxHeight: `${CHART_HEIGHT + 40}px`, overflowY: 'auto' }}>
@@ -104,7 +104,7 @@ function RevenueChart({ days, loading, periodDays, formatVND }) {
       ) : (
         <div style={{ display: 'flex', gap: '8px' }}>
           {/* Trục Y */}
-          <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', height: `${CHART_HEIGHT}px`, fontSize: '11px', color: '#64748B', fontWeight: 600, textAlign: 'right', minWidth: '40px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', height: `${CHART_HEIGHT}px`, fontSize: '13px', color: '#64748B', fontWeight: 600, textAlign: 'right', minWidth: '40px' }}>
             {ticks.map((tick) => (
               <span key={tick} style={{ transform: 'translateY(-50%)', lineHeight: 1 }}>{compactVND(tick)}</span>
             ))}
@@ -158,7 +158,7 @@ function RevenueChart({ days, loading, periodDays, formatVND }) {
                     color: '#FFFFFF',
                     borderRadius: '8px',
                     padding: '8px 10px',
-                    fontSize: '12px',
+                    fontSize: '13px',
                     fontWeight: 600,
                     whiteSpace: 'nowrap',
                     pointerEvents: 'none',
@@ -176,7 +176,7 @@ function RevenueChart({ days, loading, periodDays, formatVND }) {
             {/* Nhãn trục X */}
             <div style={{ display: 'flex', gap: '2px', marginTop: '6px' }}>
               {items.map((item, index) => (
-                <div key={item.date} style={{ flex: 1, minWidth: 0, textAlign: 'center', fontSize: '10.5px', color: '#64748B', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'visible' }}>
+                <div key={item.date} style={{ flex: 1, minWidth: 0, textAlign: 'center', fontSize: '13px', color: '#64748B', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'visible' }}>
                   {index % labelEvery === 0 ? item.label : ''}
                 </div>
               ))}
@@ -199,9 +199,9 @@ const PERIOD_OPTIONS = [7, 30, 90]
 const toViDate = (value) => (value ? value.split('-').reverse().join('/') : '—')
 const TODAY_LIST_LIMIT = 6
 // Màu xoay vòng cho thẻ từng sân (như danh sách "Môn thể thao phổ biến" của Admin)
-const COURT_TONES = ['emerald', 'blue', 'amber', 'violet', 'rose', 'teal']
+const COURT_TONES = ['emerald', 'blue', 'amber', 'slate', 'rose', 'teal']
 
-export default function Dashboard() {
+export default function OwnerStatistics() {
   const { facilityId, facility, facilities, wallet, profile, loading: layoutLoading } = useOwnerContext()
   const [periodDays, setPeriodDays] = useState(30)
 
@@ -268,7 +268,7 @@ export default function Dashboard() {
       title: `${pendingFacilities.length} cơ sở đang chờ admin duyệt`, desc: pendingFacilities.map((item) => item.name).join(', '),
     },
     inactiveCourts > 0 && {
-      key: 'inactive', link: '/owner/courts', icon: 'build', tone: 'violet', action: 'Mở sân',
+      key: 'inactive', link: '/owner/courts', icon: 'build', tone: 'slate', action: 'Mở sân',
       title: `${inactiveCourts} sân đang tạm ngưng`, desc: 'Mở lại sân khi đã bảo trì xong',
     },
   ].filter(Boolean)
@@ -288,7 +288,7 @@ export default function Dashboard() {
             </p>
           )}
           <h1 className="snx-page-title">
-            Tổng quan
+            Thống kê kinh doanh
           </h1>
           <p className="snx-page-subtitle">
             {facility?.name ? `${facility.name} • ` : ''}Số liệu {periodDays} ngày gần nhất

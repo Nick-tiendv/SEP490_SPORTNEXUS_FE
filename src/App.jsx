@@ -59,6 +59,7 @@ const SystemSettings = lazy(() => import('./Admin/Settings/SystemSettings.jsx'))
 // Court Owner pages
 import CourtOwnerLayout from './CourtOwner/Layout/CourtOwnerLayout.jsx'
 const CourtOwnerDashboard = lazy(() => import('./CourtOwner/Dashboard/Dashboard.jsx'))
+const OwnerStatistics = lazy(() => import('./CourtOwner/Dashboard/OwnerStatistics.jsx'))
 const CourtOwnerProfile = lazy(() => import('./CourtOwner/Profile/Profile.jsx'))
 const CourtManage = lazy(() => import('./CourtOwner/Courts/CourtManage.jsx'))
 const CheckQR = lazy(() => import('./CourtOwner/CheckIn/CheckQR.jsx'))
@@ -185,6 +186,7 @@ function App() {
               element={<Navigate replace to="/owner/dashboard" />}
             />
             <Route path="dashboard" element={<Page><CourtOwnerDashboard /></Page>} />
+            <Route path="statistics" element={<Page><OwnerStatistics /></Page>} />
             <Route path="profile" element={<Page><CourtOwnerProfile /></Page>} />
             <Route path="facilities" element={<Page><OwnerFacilities /></Page>} />
             <Route path="slots" element={<Page><OwnerSlots /></Page>} />

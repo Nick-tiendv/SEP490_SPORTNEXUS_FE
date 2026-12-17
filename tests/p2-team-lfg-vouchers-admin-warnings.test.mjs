@@ -227,7 +227,7 @@ test('P2: Ví Voucher, Team vs Team, Ticket Cảnh Báo Admin & Thống kê sân
       server.ssrLoadModule('/src/api/admin/dashboardApi.js'),
       server.ssrLoadModule('/src/api/apiClient.js'),
       server.ssrLoadModule('/src/Admin/Facilities/FacilityDetails.jsx'),
-      server.ssrLoadModule('/src/CourtOwner/Dashboard/Dashboard.jsx'),
+      server.ssrLoadModule('/src/CourtOwner/Dashboard/OwnerStatistics.jsx'),
     ])
 
     const prevAdapter = clientMod.default.defaults.adapter

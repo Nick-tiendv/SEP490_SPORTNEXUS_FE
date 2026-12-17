@@ -8,6 +8,8 @@ import FloatingMascot from '../../components/mascot/FloatingMascot.jsx'
 import { useLiveRefresh } from '../../hooks/useLiveRefresh.js'
 import { FACILITY_STORAGE_KEY } from './ownerContext.js'
 
+const SIDEBAR_COLLAPSED_KEY = 'snx_owner_sidebar_collapsed'
+
 const toFacilitySummary = (raw) => {
   const courts = Array.isArray(raw.courts) ? raw.courts : []
   return {
@@ -32,7 +34,7 @@ const readSavedFacilityId = () => {
 
 // Vận hành hằng ngày / Cơ sở & sân / Kinh doanh & khách hàng
 const operationItems = [
-  { label: 'Trang chủ', path: '/owner/dashboard', icon: 'home', description: 'Tổng quan vận hành cơ sở' },
+  { label: 'Trang chủ', path: '/owner/dashboard', icon: 'home', description: 'Tình hình sân trong ngày' },
   { label: 'Lịch đặt sân', path: '/owner/schedule', icon: 'calendar_month', description: 'Lưới lịch theo ngày, khách vãng lai' },
   { label: 'Đơn đặt sân', path: '/owner/bookings', icon: 'receipt_long', description: 'Danh sách & chi tiết đơn' },
   { label: 'Quét QR check-in', path: '/owner/check-qr', icon: 'qr_code_scanner', description: 'Xác nhận khách vào sân' },
@@ -43,6 +45,7 @@ const facilityItems = [
   { label: 'Ca sân', path: '/owner/slots', icon: 'event_repeat', description: 'Sinh ca, khóa / mở, đổi giá' },
 ]
 const businessItems = [
+  { label: 'Thống kê', path: '/owner/statistics', icon: 'monitoring', description: 'Doanh thu, lấp đầy, so sánh kỳ' },
   { label: 'Giải đấu', path: '/owner/tournament', icon: 'emoji_events', description: 'Tạo giải, bốc thăm, xếp sân' },
   { label: 'Quảng bá', path: '/owner/promotions', icon: 'campaign', description: 'Gói đẩy tin' },
   { label: 'Shop tại sân', path: '/owner/shop', icon: 'storefront', description: 'Sản phẩm & đơn đặt trước' },
@@ -129,6 +132,12 @@ export default function CourtOwnerLayout() {
 
   const pageInfo = getCurrentPageTitle()
   const [mobileOpen, setMobileOpen] = useState(false)
+  // Thu gọn sidebar (màn hình rộng): nhớ lựa chọn cho lần sau, giống khu Người chơi
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === '1')
+  const toggleSidebar = () => setSidebarCollapsed((value) => !value)
+  useEffect(() => {
+    localStorage.setItem(SIDEBAR_COLLAPSED_KEY, sidebarCollapsed ? '1' : '0')
+  }, [sidebarCollapsed])
   const closeMenu = useCallback(() => setMobileOpen(false), [])
   const handleLogout = () => {
     logoutApi().catch(() => {})
@@ -136,8 +145,9 @@ export default function CourtOwnerLayout() {
   }
 
   return (
-    <div className="snx-calm-bg">
-      <AppSidebar homeTo="/owner/dashboard" roleLabel="Chủ sân" open={mobileOpen} onClose={closeMenu}>
+    // Ảnh nền thể thao phủ lớp trắng xanh mờ (giống khu Người chơi)
+    <div className={`snx-calm-bg sport-animated-bg snx-owner-bg${sidebarCollapsed ? ' snx-sidebar-collapsed' : ''}`}>
+      <AppSidebar homeTo="/owner/dashboard" roleLabel="Chủ sân" open={mobileOpen} onClose={closeMenu} collapsed={sidebarCollapsed} onToggleCollapse={toggleSidebar}>
         {/* Cơ sở đang quản lý */}
         <div className="snx-owner-facility">
           <div className="snx-owner-facility-label">Cơ sở đang quản lý</div>
