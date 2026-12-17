@@ -6,7 +6,7 @@
 .md-heading-actions .users-button, .md-actions .users-button { display: inline-flex; align-items: center; }
 
 .md-tabs > button { display: inline-flex; align-items: center; gap: 6px; }
-.md-count { padding: 1px 8px; border-radius: 999px; background: var(--admin-surface-sunken, #f1f5f9); font-size: 12px; }
+.md-count { padding: 1px 8px; border-radius: 999px; background: var(--admin-surface-sunken, #f1f5f9); font-size: 13px; }
 
 .md-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 
@@ -23,7 +23,7 @@
 .md-deleted td:last-child { opacity: 1; }
 .md-empty { margin: 0; padding: 28px 12px; text-align: center; color: var(--sn-gray-500, #64748b); font-size: 14px; }
 
-.md-hint { color: var(--sn-gray-500, #64748b); font-size: 12px; font-weight: 400; }
+.md-hint { color: var(--sn-gray-500, #64748b); font-size: 13px; font-weight: 400; }
 .md-icon-input { display: flex; align-items: center; gap: 8px; }
 .md-icon-input input { flex: 1; }
 .md-danger { background: var(--sn-danger-text, #dc2626) !important; border-color: var(--sn-danger-text, #dc2626) !important; color: #fff !important; }

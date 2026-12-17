@@ -196,16 +196,16 @@ test('Module 01, 03, 08: nối các API bị bỏ quên và giao diện tiếng 
       readFile(new URL('../src/Admin/Dashboard/AdminDashboard.jsx', import.meta.url), 'utf8'),
     ])
     const html = render(AdminDashboard, {}, true)
-    for (const tone of ['blue', 'violet', 'teal', 'amber', 'emerald', 'rose']) {
+    for (const tone of ['blue', 'slate', 'teal', 'amber', 'emerald', 'rose']) {
       assert.ok(html.includes(`admin-stat-card--${tone}`), `Thiếu biến thể màu admin-stat-card--${tone}`)
     }
     for (const metric of ['revenue', 'bookings', 'users']) {
       assert.ok(html.includes(`admin-trend-metric--${metric}`), `Thiếu biến thể màu admin-trend-metric--${metric}`)
     }
-    for (const attnTone of ['violet', 'red', 'amber', 'teal']) {
+    for (const attnTone of ['slate', 'red', 'amber', 'teal']) {
       assert.ok(html.includes(`admin-attention-card ${attnTone}`), `Thiếu biến thể màu admin-attention-card ${attnTone}`)
     }
-    for (const sportTone of ['emerald', 'blue', 'amber', 'violet', 'rose', 'teal']) {
+    for (const sportTone of ['emerald', 'blue', 'amber', 'slate', 'rose', 'teal']) {
       assert.match(dashboardSrc, new RegExp(`SPORT_TONES[\\s\\S]*'${sportTone}'`), `Thiếu màu môn phổ biến ${sportTone}`)
     }
   })

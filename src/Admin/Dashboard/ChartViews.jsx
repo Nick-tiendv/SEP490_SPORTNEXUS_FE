@@ -18,9 +18,9 @@ export function BookingsBarView({ series, rangeLabel }) {
       <ResponsiveContainer width="100%" height={300}>
         <BarChart data={series} margin={{ top: 12, right: 12, bottom: 4, left: -12 }}>
           <CartesianGrid stroke="#e5ece8" strokeDasharray="3 4" vertical={false} />
-          <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#64748b' }} tickLine={false} axisLine={{ stroke: '#cbd5e1' }} interval="preserveStartEnd" minTickGap={10} />
-          <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#64748b' }} tickLine={false} axisLine={false} width={44} />
-          <Tooltip cursor={{ fill: 'rgba(2, 132, 199, 0.07)' }} formatter={value => [`${formatNumber(value)} lượt`, 'Lượt đặt sân']} contentStyle={{ borderRadius: 10, border: '1px solid #e2e8f0', fontSize: 12.5 }} />
+          <XAxis dataKey="label" tick={{ fontSize: 13, fill: '#64748b' }} tickLine={false} axisLine={{ stroke: '#cbd5e1' }} interval="preserveStartEnd" minTickGap={10} />
+          <YAxis allowDecimals={false} tick={{ fontSize: 13, fill: '#64748b' }} tickLine={false} axisLine={false} width={44} />
+          <Tooltip cursor={{ fill: 'rgba(2, 132, 199, 0.07)' }} formatter={value => [`${formatNumber(value)} lượt`, 'Lượt đặt sân']} contentStyle={{ borderRadius: 10, border: '1px solid #e2e8f0', fontSize: 13 }} />
           <Bar dataKey="bookings" fill="#0284c7" radius={[6, 6, 0, 0]} maxBarSize={28} isAnimationActive={false} />
         </BarChart>
       </ResponsiveContainer>

@@ -235,7 +235,7 @@ function Inspector({ report, loading, error, onResolve, onQuickWarningResolve, o
     {error && <p className="rr-error" role="alert">Không tải được chi tiết: {error}</p>}
     {isWarning && (
       <div className="rr-warning-box" role="status">
-        <strong>⚠️ Ticket Cảnh Báo (Bạo lực mạng / Review Bombing)</strong>
+        <strong>Ticket cảnh báo (Bạo lực mạng / Review Bombing)</strong>
         <span>
           Số điểm Fair Play đang treo:{' '}
           <strong>{formatPendingFairPlayDelta(report.pendingFairPlayDelta)}</strong>

@@ -70,7 +70,7 @@
   --btn-color: var(--admin-primary-contrast);
   --btn-border: var(--admin-primary);
   --btn-border-hover: var(--admin-primary-hover);
-  box-shadow: var(--shadow-brand);
+  box-shadow: none;
 }
 .sn-admin .admin-btn--soft {
   --btn-bg: var(--admin-primary-soft);
@@ -263,7 +263,7 @@
   flex-shrink: 0;
   width: 44px;
   height: 44px;
-  border-radius: 14px;
+  border-radius: 12px;
   background: var(--gradient-brand);
   color: #fff;
   box-shadow: 0 8px 16px -8px rgba(21, 128, 61, .7), inset 0 1px 0 rgba(255, 255, 255, .3);
@@ -318,7 +318,7 @@
   letter-spacing: .02em;
   box-shadow: 0 0 0 2px var(--admin-surface), 0 0 0 3px var(--sn-green-100);
 }
-.sn-admin .admin-avatar-small { width: 30px; height: 30px; font-size: 11px; }
+.sn-admin .admin-avatar-small { width: 30px; height: 30px; font-size: 13px; }
 
 /* ---------- Badge ---------- */
 .sn-admin .admin-badge {
@@ -552,8 +552,6 @@
   color: var(--admin-text-muted);
   font-size: var(--fs-xs);
   font-weight: var(--fw-semibold);
-  text-transform: uppercase;
-  letter-spacing: .04em;
   white-space: nowrap;
 }
 .sn-admin .admin-table td {

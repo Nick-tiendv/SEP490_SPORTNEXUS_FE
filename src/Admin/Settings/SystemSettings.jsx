@@ -31,7 +31,7 @@ function SettingField({ item, text, onChange, disabled }) {
   const changed = !error && Number(text) !== Number(item.value)
   const isDefault = Number(text) === Number(item.defaultValue)
   return <div className="ss-field">
-    <label className="ss-field-label" htmlFor={id}>{item.label}{changed && <span className="ss-status unsaved" style={{ marginLeft: 8, padding: '1px 6px', fontSize: 11 }}>Đã sửa</span>}</label>
+    <label className="ss-field-label" htmlFor={id}>{item.label}{changed && <span className="ss-status unsaved" style={{ marginLeft: 8, padding: '1px 6px', fontSize: 13 }}>Đã sửa</span>}</label>
     <div className="ss-input-wrap">
       <input id={id} type="number" inputMode={item.isInteger ? 'numeric' : 'decimal'} min={item.min} max={item.max} step={item.isInteger ? 1 : 'any'}
         value={text} disabled={disabled} aria-invalid={Boolean(error)} aria-describedby={`${id}-help`}
@@ -41,7 +41,7 @@ function SettingField({ item, text, onChange, disabled }) {
     </div>
     <small id={`${id}-help`} style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
       <span>Mặc định: {withUnit(item.defaultValue, item.unit)} · từ {num(item.min)} đến {withUnit(item.max, item.unit)}</span>
-      {!isDefault && <button type="button" className="ss-button" style={{ padding: '2px 8px', fontSize: 12 }} disabled={disabled} onClick={() => onChange(item.key, String(item.defaultValue))}><RotateCcw size={12} />Khôi phục mặc định</button>}
+      {!isDefault && <button type="button" className="ss-button" style={{ padding: '2px 8px', fontSize: 13 }} disabled={disabled} onClick={() => onChange(item.key, String(item.defaultValue))}><RotateCcw size={12} />Khôi phục mặc định</button>}
     </small>
     {item.updatedAt && <small>Sửa lần cuối: {dateTime(item.updatedAt)}</small>}
     {error && <p className="ss-field-error" role="alert">{error}</p>}
