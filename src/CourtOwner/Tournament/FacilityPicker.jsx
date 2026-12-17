@@ -50,10 +50,10 @@ export default function FacilityPicker({ facilities, value, onChange, loading, s
         style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: `1px solid ${value ? '#86EFAC' : '#CBD5E1'}`, fontSize: '13.5px', boxSizing: 'border-box', background: '#FFFFFF' }}
       />
       {selected && query == null && selected.address && (
-        <div style={{ fontSize: '12px', color: '#64748B', fontWeight: 600, marginTop: '4px' }}>{selected.address}</div>
+        <div style={{ fontSize: '13px', color: '#64748B', fontWeight: 600, marginTop: '4px' }}>{selected.address}</div>
       )}
       {open && !loading && (
-        <div role="listbox" style={{ position: 'absolute', zIndex: 20, top: '42px', left: 0, right: 0, maxHeight: '280px', overflowY: 'auto', background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '10px', boxShadow: '0 10px 20px rgba(15,23,42,0.12)' }}>
+        <div role="listbox" style={{ position: 'absolute', zIndex: 20, top: '42px', left: 0, right: 0, maxHeight: '280px', overflowY: 'auto', background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: '8px', boxShadow: '0 10px 20px rgba(15,23,42,0.12)' }}>
           {options.length === 0 ? (
             <div style={{ padding: '10px 12px', fontSize: '13px', color: '#64748B' }}>Không tìm thấy cơ sở phù hợp.</div>
           ) : options.map((f, index) => (
@@ -66,7 +66,7 @@ export default function FacilityPicker({ facilities, value, onChange, loading, s
               style={{ padding: '8px 12px', cursor: 'pointer', background: index === active ? '#F0FDF4' : '#FFFFFF', borderBottom: '1px solid #F1F5F9' }}
             >
               <div style={{ fontSize: '13.5px', fontWeight: 700, color: '#0F172A' }}>{f.name}</div>
-              {f.address && <div style={{ fontSize: '12px', color: '#64748B' }}>{f.address}</div>}
+              {f.address && <div style={{ fontSize: '13px', color: '#64748B' }}>{f.address}</div>}
             </div>
           ))}
         </div>

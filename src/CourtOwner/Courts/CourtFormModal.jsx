@@ -97,7 +97,7 @@ export default function CourtFormModal({ court, sports, defaultSportId = '', def
         </div>
         <div className="snx-stack" style={{ gap: 12 }}>
           {editing && (court.availableSlotsNext7Days != null || court.minUpcomingPrice != null || court.effectiveSlotMinutes != null) && (
-            <div className="snx-alert snx-alert--info" style={{ fontSize: 12.5 }}>
+            <div className="snx-alert snx-alert--info" style={{ fontSize: 13 }}>
               {[
                 court.availableSlotsNext7Days != null && `${court.availableSlotsNext7Days} ca trống 7 ngày tới`,
                 court.effectiveSlotMinutes != null && `Thời lượng áp dụng: ${court.effectiveSlotMinutes} phút`,

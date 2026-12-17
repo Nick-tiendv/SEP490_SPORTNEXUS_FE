@@ -16,7 +16,7 @@ const SPORT_STYLES = {
   FOOTBALL: { color: '#3B82F6', icon: 'sports_soccer' },
   PICKLEBALL: { color: '#F59E0B', icon: 'sports_tennis' },
   TENNIS: { color: '#EC4899', icon: 'sports_tennis' },
-  VOLLEYBALL: { color: '#8B5CF6', icon: 'sports_volleyball' },
+  VOLLEYBALL: { color: '#DB2777', icon: 'sports_volleyball' },
   BASKETBALL: { color: '#EF4444', icon: 'sports_basketball' },
 }
 const DEFAULT_SPORT_STYLE = { color: '#64748B', icon: 'sports' }
@@ -309,7 +309,7 @@ export default function CourtManage() {
       })
       if (res.data?.slotConfigChanged) changedCourts = (res.data.courts || []).map(toCourt)
       setFacility(prev => ({ ...prev, openTime: gridConfig.openingTime, closeTime: gridConfig.closingTime }))
-      showToast(res.message || 'Đã lưu giờ mở cửa / đóng cửa của cơ sở!')
+      showToast(res.message || 'Đã lưu giờ mở cửa / đóng cửa của cơ sở.')
     } catch (error) {
       showToast(error.message, 'error')
       return
@@ -382,7 +382,7 @@ export default function CourtManage() {
                 background: 'rgba(255, 255, 255, 0.90)',
                 backdropFilter: 'blur(20px)',
                 WebkitBackdropFilter: 'blur(20px)',
-                borderRadius: '16px',
+                borderRadius: '12px',
                 border: '1px solid rgba(255, 255, 255, 0.8)',
                 padding: '18px',
                 boxShadow: '0 8px 30px rgba(15, 23, 42, 0.05)',
@@ -399,7 +399,7 @@ export default function CourtManage() {
                 <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 600, color: '#0F172A' }}>
                   Danh sách khu vực
                 </h3>
-                <span style={{ fontSize: '12px', color: '#1E293B', fontWeight: 600 }}>
+                <span style={{ fontSize: '13px', color: '#1E293B', fontWeight: 600 }}>
                   {zones.length} khu
                 </span>
               </div>
@@ -415,14 +415,18 @@ export default function CourtManage() {
                   return (
                     <div
                       key={zone.id}
+                      role="button"
+                      tabIndex={0}
+                      aria-pressed={isSelected}
                       onClick={() => setSelectedZoneId(zone.id)}
+                      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelectedZoneId(zone.id) } }}
                       style={{
                         padding: '14px',
                         borderRadius: '12px',
                         cursor: 'pointer',
                         border: isSelected ? `2px solid ${zone.color}` : '1px solid #CBD5E1',
                         background: isSelected ? `${zone.color}0D` : '#FFFFFF',
-                        transition: 'all 0.2s',
+                        transition: 'border-color 0.2s, background-color 0.2s, box-shadow 0.2s',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
@@ -433,7 +437,7 @@ export default function CourtManage() {
                           style={{
                             width: '38px',
                             height: '38px',
-                            borderRadius: '10px',
+                            borderRadius: '8px',
                             background: `${zone.color}20`,
                             color: zone.color,
                             display: 'flex',
@@ -450,7 +454,7 @@ export default function CourtManage() {
                           <div style={{ fontSize: '14px', fontWeight: 600, color: '#0F172A' }}>
                             {zone.name.split('—')[0].trim()}
                           </div>
-                          <div style={{ fontSize: '12px', color: '#1E293B', fontWeight: 700, marginTop: '2px' }}>
+                          <div style={{ fontSize: '13px', color: '#1E293B', fontWeight: 700, marginTop: '2px' }}>
                             {zone.sportLabel} • {zone.courts.length} sân
                           </div>
                         </div>
@@ -471,7 +475,7 @@ export default function CourtManage() {
                   width: '100%',
                   marginTop: '16px',
                   padding: '12px',
-                  borderRadius: '10px',
+                  borderRadius: '8px',
                   border: '1px dashed #CBD5E1',
                   background: '#F8FAFC',
                   color: '#0F172A',
@@ -482,7 +486,7 @@ export default function CourtManage() {
                   alignItems: 'center',
                   justifyContent: 'center',
                   gap: '6px',
-                  transition: 'all 0.2s',
+                  transition: 'border-color 0.2s, background-color 0.2s, box-shadow 0.2s',
                 }}
               >
                 <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
@@ -501,7 +505,7 @@ export default function CourtManage() {
                 background: 'rgba(255, 255, 255, 0.94)',
                 backdropFilter: 'blur(24px)',
                 WebkitBackdropFilter: 'blur(24px)',
-                borderRadius: '16px',
+                borderRadius: '12px',
                 border: '1px solid rgba(255, 255, 255, 0.9)',
                 padding: '24px',
                 boxShadow: '0 8px 32px rgba(15, 23, 42, 0.08)',
@@ -523,10 +527,10 @@ export default function CourtManage() {
                     <span
                       style={{
                         padding: '4px 10px',
-                        borderRadius: '6px',
+                        borderRadius: '8px',
                         background: `${selectedZone.color}20`,
                         color: selectedZone.color,
-                        fontSize: '12px',
+                        fontSize: '13px',
                         fontWeight: 600,
                       }}
                     >
@@ -550,7 +554,7 @@ export default function CourtManage() {
                     background: '#10B981',
                     color: '#FFFFFF',
                     border: 'none',
-                    borderRadius: '10px',
+                    borderRadius: '8px',
                     padding: '10px 18px',
                     fontSize: '14px',
                     fontWeight: 600,
@@ -575,7 +579,7 @@ export default function CourtManage() {
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
                   {facility.amenities.length === 0 && (
-                    <span style={{ fontSize: '12px', color: '#475569', fontWeight: 600 }}>Chưa cập nhật tiện ích.</span>
+                    <span style={{ fontSize: '13px', color: '#475569', fontWeight: 600 }}>Chưa cập nhật tiện ích.</span>
                   )}
                   {facility.amenities.map((item, idx) => (
                     <span
@@ -585,7 +589,7 @@ export default function CourtManage() {
                         color: '#0F172A',
                         padding: '6px 12px',
                         borderRadius: '8px',
-                        fontSize: '12px',
+                        fontSize: '13px',
                         fontWeight: 700,
                         display: 'flex',
                         alignItems: 'center',
@@ -615,7 +619,7 @@ export default function CourtManage() {
                 }}
               >
                 <div>
-                  <div style={{ fontSize: '12px', color: '#1E293B', fontWeight: 600 }}>
+                  <div style={{ fontSize: '13px', color: '#1E293B', fontWeight: 600 }}>
                     Mức giá áp dụng cho khu này
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginTop: '4px' }}>
@@ -682,10 +686,10 @@ export default function CourtManage() {
                       >
                         <span
                           style={{
-                            fontSize: '11px',
+                            fontSize: '13px',
                             fontWeight: 600,
                             padding: '3px 8px',
-                            borderRadius: '6px',
+                            borderRadius: '8px',
                             background: isActive ? '#DCFCE7' : '#FEF3C7',
                             color: isActive ? '#15803D' : '#B45309',
                             display: 'flex',
@@ -704,7 +708,7 @@ export default function CourtManage() {
                           {isActive ? 'Hoạt động tốt' : 'Tạm ngưng / Bảo trì'}
                         </span>
 
-                        <span style={{ fontSize: '11px', color: '#475569', fontWeight: 600 }}>
+                        <span style={{ fontSize: '13px', color: '#475569', fontWeight: 600 }}>
                           ID: {court.id.slice(0, 8).toUpperCase()}
                         </span>
                       </div>
@@ -740,7 +744,7 @@ export default function CourtManage() {
                             color: isActive ? '#C2410C' : '#15803D',
                             padding: '6px 12px',
                             borderRadius: '8px',
-                            fontSize: '12px',
+                            fontSize: '13px',
                             fontWeight: 600,
                             cursor: busyId === court.id ? 'wait' : 'pointer',
                             opacity: busyId === court.id ? 0.6 : 1,
@@ -814,7 +818,7 @@ export default function CourtManage() {
               background: 'rgba(255, 255, 255, 0.94)',
               backdropFilter: 'blur(24px)',
               WebkitBackdropFilter: 'blur(24px)',
-              borderRadius: '16px',
+              borderRadius: '12px',
               border: '1px solid rgba(255, 255, 255, 0.90)',
               padding: '20px',
               boxShadow: '0 8px 32px rgba(15, 23, 42, 0.08)',
@@ -872,7 +876,7 @@ export default function CourtManage() {
                               <div style={{ fontSize: '14px', fontWeight: 700, color: '#0F172A' }}>
                                 {zone.name.split('—')[0].trim()}
                               </div>
-                              <div style={{ fontSize: '12px', color: '#1E293B', fontWeight: 700 }}>{zone.sportLabel}</div>
+                              <div style={{ fontSize: '13px', color: '#1E293B', fontWeight: 700 }}>{zone.sportLabel}</div>
                             </div>
                           </div>
                         </td>
@@ -920,7 +924,7 @@ export default function CourtManage() {
 
       {/* TAB 3: CẤU HÌNH LƯỚI THỜI GIAN (TIME GRID CONFIGURATION) */}
       {activeTab === 'timegrid' && (
-        <div style={{ background: 'rgba(255, 255, 255, 0.94)', backdropFilter: 'blur(24px)', WebkitBackdropFilter: 'blur(24px)', borderRadius: '16px', border: '1px solid rgba(255, 255, 255, 0.90)', padding: '24px', boxShadow: '0 8px 32px rgba(15, 23, 42, 0.08)' }}>
+        <div style={{ background: 'rgba(255, 255, 255, 0.94)', backdropFilter: 'blur(24px)', WebkitBackdropFilter: 'blur(24px)', borderRadius: '12px', border: '1px solid rgba(255, 255, 255, 0.90)', padding: '24px', boxShadow: '0 8px 32px rgba(15, 23, 42, 0.08)' }}>
           <div style={{ marginBottom: '24px' }}>
             <h2 style={{ fontSize: '18px', fontWeight: 600, color: '#0F172A', margin: '0 0 6px 0' }}>
               Cấu hình khung giờ hoạt động & lưới thời gian (Time Grid Slots)
@@ -943,7 +947,7 @@ export default function CourtManage() {
                 selectClassName=""
                 selectStyle={{ flex: 1, padding: '10px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '16px', fontWeight: 700, color: '#0F172A', background: '#fff' }}
               />
-              <span style={{ fontSize: '12px', color: '#1E293B', fontWeight: 700, marginTop: '6px', display: 'block' }}>
+              <span style={{ fontSize: '13px', color: '#1E293B', fontWeight: 700, marginTop: '6px', display: 'block' }}>
                 Bắt đầu nhận ca đặt sân đầu tiên
               </span>
             </div>
@@ -960,7 +964,7 @@ export default function CourtManage() {
                 selectClassName=""
                 selectStyle={{ flex: 1, padding: '10px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '16px', fontWeight: 700, color: '#0F172A', background: '#fff' }}
               />
-              <span style={{ fontSize: '12px', color: '#1E293B', fontWeight: 700, marginTop: '6px', display: 'block' }}>
+              <span style={{ fontSize: '13px', color: '#1E293B', fontWeight: 700, marginTop: '6px', display: 'block' }}>
                 Ca chơi cuối cùng kết thúc
               </span>
             </div>
@@ -970,14 +974,14 @@ export default function CourtManage() {
               <label style={{ display: 'block', fontSize: '13px', fontWeight: 800, color: '#0F172A', marginBottom: '4px' }}>
                 Thời lượng mỗi ca theo từng sân
               </label>
-              <span style={{ fontSize: '12px', color: '#64748B', fontWeight: 600, display: 'block', marginBottom: '10px' }}>
+              <span style={{ fontSize: '13px', color: '#64748B', fontWeight: 600, display: 'block', marginBottom: '10px' }}>
                 Áp dụng cho các ca sinh sau khi đổi (sinh ca hàng loạt và tự sinh hằng ngày). Ca đã sinh giữ nguyên: xóa ca trống ở trang Ca sân rồi sinh lại nếu muốn đổi.
                 Người chơi đặt nhiều ca liền nhau trên cùng sân sẽ được gộp thành 1 đơn, 1 mã QR.
               </span>
               {courts.length === 0 && <span style={{ fontSize: '13px', color: '#64748B' }}>Cơ sở chưa có sân.</span>}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '10px' }}>
                 {courts.map((court) => (
-                  <label key={court.id} style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12.5px', fontWeight: 700, color: '#0F172A' }}>
+                  <label key={court.id} style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '13px', fontWeight: 700, color: '#0F172A' }}>
                     {court.name} <span style={{ fontWeight: 600, color: '#64748B' }}>{court.categoryName}</span>
                     <select
                       value={court.slotMinutes == null ? '' : String(court.slotMinutes)}
@@ -1009,7 +1013,7 @@ export default function CourtManage() {
                     key={start}
                     style={{
                       padding: '10px 14px',
-                      borderRadius: '10px',
+                      borderRadius: '8px',
                       border: '1px solid #CBD5E1',
                       background: '#FFFFFF',
                       textAlign: 'center',
@@ -1021,7 +1025,7 @@ export default function CourtManage() {
                     </div>
                     <div
                       style={{
-                        fontSize: '10.5px',
+                        fontSize: '13px',
                         fontWeight: 600,
                         marginTop: '4px',
                         color: '#1E293B',
@@ -1042,7 +1046,7 @@ export default function CourtManage() {
                   background: '#10B981',
                   color: '#FFFFFF',
                   border: 'none',
-                  borderRadius: '10px',
+                  borderRadius: '8px',
                   padding: '12px 24px',
                   fontSize: '14px',
                   fontWeight: 700,

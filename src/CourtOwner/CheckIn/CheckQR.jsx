@@ -58,8 +58,8 @@ function PreviewCard({ preview }) {
           : <span style={{ width: '72px', height: '72px', borderRadius: '50%', display: 'grid', placeItems: 'center', background: '#DCFCE7', color: '#047857', fontSize: '26px', fontWeight: 700 }}>{initialsOf(d.fullName)}</span>}
         <div>
           <strong style={{ display: 'block', fontSize: '17px', color: '#0F172A' }}>{d.fullName || '—'}</strong>
-          <span style={{ fontSize: '12.5px', color: '#475569', fontWeight: 600 }}>{TICKET_TYPE_LABEL[type] || d.ticketType || 'Vé'}</span>
-          <span style={{ display: 'block', fontSize: '12px', color: '#B45309', fontWeight: 600 }}>Đối chiếu ảnh với người cầm vé</span>
+          <span style={{ fontSize: '13px', color: '#475569', fontWeight: 600 }}>{TICKET_TYPE_LABEL[type] || d.ticketType || 'Vé'}</span>
+          <span style={{ display: 'block', fontSize: '13px', color: '#B45309', fontWeight: 600 }}>Đối chiếu ảnh với người cầm vé</span>
         </div>
       </div>
       {rows.length > 0 && (
@@ -75,7 +75,7 @@ function PreviewCard({ preview }) {
       {d.canCheckIn === true ? (
         <div style={{ color: '#047857', fontSize: '13px', fontWeight: 600 }}>{preview.message || 'Vé hợp lệ, bấm Check-in để xác nhận.'}</div>
       ) : (
-        <div style={{ background: '#FFFBEB', border: '1px solid #FDE68A', color: '#92400E', borderRadius: '10px', padding: '10px 12px', fontSize: '13px', fontWeight: 600 }}>
+        <div style={{ background: '#FFFBEB', border: '1px solid #FDE68A', color: '#92400E', borderRadius: '8px', padding: '10px 12px', fontSize: '13px', fontWeight: 600 }}>
           {d.reason || 'Vé này chưa check-in được.'}
         </div>
       )}
@@ -235,7 +235,7 @@ export default function CheckQR() {
     setBusy(true)
     try {
       const { data, message } = await checkOutQrCode({ facilityId, qrCode: code })
-      const entry = { ok: true, kind: 'OUT', code, message: message || 'Check-out thành công!', data, time: nowClock() }
+      const entry = { ok: true, kind: 'OUT', code, message: message || 'Check-out thành công.', data, time: nowClock() }
       setResult(entry)
       setSessionLogs((prev) => [entry, ...prev].slice(0, 20))
       showToast(entry.message)
@@ -267,7 +267,7 @@ export default function CheckQR() {
     setBusy(true)
     try {
       const { data, message } = await scanQrCode({ facilityId, qrCode: code })
-      const entry = { ok: true, code, message: message || 'Check-in thành công!', data, time: nowClock() }
+      const entry = { ok: true, code, message: message || 'Check-in thành công.', data, time: nowClock() }
       setResult(entry)
       setSessionLogs((prev) => [entry, ...prev].slice(0, 20))
       showToast(entry.message)
@@ -315,7 +315,7 @@ export default function CheckQR() {
     background: 'rgba(255, 255, 255, 0.94)',
     backdropFilter: 'blur(24px)',
     WebkitBackdropFilter: 'blur(24px)',
-    borderRadius: '16px',
+    borderRadius: '12px',
     border: '1px solid rgba(255, 255, 255, 0.90)',
     padding: '24px',
     boxShadow: '0 8px 32px rgba(15, 23, 42, 0.08)',
@@ -372,7 +372,7 @@ export default function CheckQR() {
             border: '1px solid rgba(255, 255, 255, 0.2)',
             color: '#FFFFFF',
             padding: '14px 22px',
-            borderRadius: '16px',
+            borderRadius: '12px',
             boxShadow: '0 8px 30px rgba(6, 78, 59, 0.25)',
             display: 'flex',
             alignItems: 'center',
@@ -383,7 +383,7 @@ export default function CheckQR() {
             <span className="material-symbols-outlined" style={{ fontSize: '26px', color: '#34D399' }}>account_balance_wallet</span>
           </div>
           <div>
-            <div style={{ fontSize: '12px', color: '#A7F3D0', fontWeight: 600 }}>Số dư khả dụng</div>
+            <div style={{ fontSize: '13px', color: '#A7F3D0', fontWeight: 600 }}>Số dư khả dụng</div>
             <div style={{ fontSize: '22px', fontWeight: 600, color: '#FFFFFF' }}>{formatVND(wallet?.availableBalance ?? wallet?.balance)}</div>
           </div>
         </div>
@@ -418,7 +418,7 @@ export default function CheckQR() {
                 padding: '6px 12px',
                 color: '#FFFFFF',
                 cursor: 'pointer',
-                fontSize: '12px',
+                fontSize: '13px',
                 fontWeight: 700,
                 display: 'flex',
                 alignItems: 'center',
@@ -436,7 +436,7 @@ export default function CheckQR() {
             style={{
               width: '100%',
               height: '320px',
-              borderRadius: '16px',
+              borderRadius: '12px',
               background: '#1E293B',
               position: 'relative',
               display: 'flex',
@@ -449,8 +449,10 @@ export default function CheckQR() {
             <video ref={videoRef} muted playsInline style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', display: cameraOn ? 'block' : 'none' }} />
             <canvas ref={canvasRef} style={{ display: 'none' }} />
 
+            {/* Tia quét chỉ chạy khi camera đang bật (báo trạng thái đang quét) */}
             {cameraOn && (
               <div
+                className="cq-laser"
                 style={{
                   position: 'absolute',
                   left: '10%',
@@ -469,7 +471,7 @@ export default function CheckQR() {
                 width: '210px',
                 height: '210px',
                 border: '2px solid rgba(16, 185, 129, 0.6)',
-                borderRadius: '18px',
+                borderRadius: '20px',
                 position: 'relative',
                 display: 'flex',
                 alignItems: 'center',
@@ -486,7 +488,7 @@ export default function CheckQR() {
               {!cameraOn && (
                 <div style={{ textAlign: 'center', padding: '16px' }}>
                   <span className="material-symbols-outlined" style={{ fontSize: '48px', color: 'rgba(255,255,255,0.4)', marginBottom: '8px' }}>qr_code_scanner</span>
-                  <div style={{ fontSize: '12px', color: '#94A3B8', fontWeight: 600 }}>
+                  <div style={{ fontSize: '13px', color: '#94A3B8', fontWeight: 600 }}>
                     Bấm "Bật camera" rồi đưa mã QR vé người chơi vào giữa khung hình
                   </div>
                 </div>
@@ -499,18 +501,21 @@ export default function CheckQR() {
                 50% { opacity: 1; }
                 100% { top: 85%; opacity: 0.3; }
               }
+              @media (prefers-reduced-motion: reduce) {
+                .cq-laser { animation: none !important; top: 50%; opacity: 1; }
+              }
             `}</style>
           </div>
 
           {cameraError && (
-            <div style={{ marginTop: '12px', background: 'rgba(239, 68, 68, 0.15)', border: '1px solid rgba(239, 68, 68, 0.4)', color: '#FCA5A5', borderRadius: '10px', padding: '10px 12px', fontSize: '12.5px', fontWeight: 600 }}>
+            <div style={{ marginTop: '12px', background: 'rgba(239, 68, 68, 0.15)', border: '1px solid rgba(239, 68, 68, 0.4)', color: '#FCA5A5', borderRadius: '8px', padding: '10px 12px', fontSize: '13px', fontWeight: 600 }}>
               {cameraError}
             </div>
           )}
 
           {/* Manual Code / Handheld scanner input */}
           <form onSubmit={handleManualSubmit} style={{ marginTop: '18px' }}>
-            <div style={{ fontSize: '12px', color: '#94A3B8', fontWeight: 700, marginBottom: '6px' }}>
+            <div style={{ fontSize: '13px', color: '#94A3B8', fontWeight: 700, marginBottom: '6px' }}>
               HOẶC NHẬP MÃ VÉ / DÙNG MÁY QUÉT CẦM TAY:
             </div>
             <div style={{ display: 'flex', gap: '8px' }}>
@@ -524,7 +529,7 @@ export default function CheckQR() {
                   flex: 1,
                   background: '#1E293B',
                   border: '1px solid rgba(255,255,255,0.2)',
-                  borderRadius: '10px',
+                  borderRadius: '8px',
                   padding: '10px 14px',
                   color: '#FFFFFF',
                   fontSize: '13px',
@@ -534,7 +539,7 @@ export default function CheckQR() {
               <button
                 type="submit"
                 disabled={!facilityId || busy}
-                style={{ background: mode === 'OUT' ? '#F59E0B' : '#3B82F6', color: '#FFFFFF', border: 'none', borderRadius: '10px', padding: '0 16px', fontWeight: 700, fontSize: '13px', cursor: 'pointer' }}
+                style={{ background: mode === 'OUT' ? '#F59E0B' : '#3B82F6', color: '#FFFFFF', border: 'none', borderRadius: '8px', padding: '0 16px', fontWeight: 700, fontSize: '13px', cursor: 'pointer' }}
               >
                 {mode === 'OUT' ? (busy ? 'Đang check-out…' : 'Check-out') : 'Kiểm tra'}
               </button>
@@ -548,7 +553,7 @@ export default function CheckQR() {
             <NoFacilityState what="check-in khách" />
           ) : pendingCode ? (
             <div>
-              <div style={{ fontSize: '12px', fontWeight: 600, color: '#1D4ED8', textTransform: 'uppercase', marginBottom: '8px' }}>Thông tin vé</div>
+              <div style={{ fontSize: '14px', fontWeight: 700, color: '#1D4ED8', marginBottom: '8px' }}>Thông tin vé</div>
               {checking || !preview ? (
                 <p style={{ fontSize: '13.5px', color: '#475569', fontWeight: 600, margin: '0 0 20px 0' }}>Đang kiểm tra vé…</p>
               ) : preview.error ? (
@@ -558,11 +563,11 @@ export default function CheckQR() {
               ) : (
                 <PreviewCard preview={preview} />
               )}
-              <div style={{ fontSize: '12px', color: '#64748B', fontFamily: 'monospace', margin: '0 0 14px', wordBreak: 'break-all' }}>Mã: {pendingCode}</div>
+              <div style={{ fontSize: '13px', color: '#64748B', fontFamily: 'monospace', margin: '0 0 14px', wordBreak: 'break-all' }}>Mã: {pendingCode}</div>
               <div style={{ display: 'flex', gap: '10px' }}>
                 <button
                   onClick={handleResetScanner}
-                  style={{ flex: 1, background: '#FFFFFF', color: '#475569', border: '1px solid #CBD5E1', borderRadius: '10px', padding: '12px', fontSize: '14px', fontWeight: 600, cursor: 'pointer' }}
+                  style={{ flex: 1, background: '#FFFFFF', color: '#475569', border: '1px solid #CBD5E1', borderRadius: '8px', padding: '12px', fontSize: '14px', fontWeight: 600, cursor: 'pointer' }}
                 >
                   Hủy
                 </button>
@@ -573,7 +578,7 @@ export default function CheckQR() {
                     <button
                       onClick={handleConfirmCheckIn}
                       disabled={blocked}
-                      style={{ flex: 2, background: '#10B981', color: '#FFFFFF', border: 'none', borderRadius: '10px', padding: '12px', fontSize: '14px', fontWeight: 700, cursor: blocked ? 'not-allowed' : 'pointer', opacity: blocked ? 0.5 : 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
+                      style={{ flex: 2, background: '#10B981', color: '#FFFFFF', border: 'none', borderRadius: '8px', padding: '12px', fontSize: '14px', fontWeight: 700, cursor: blocked ? 'not-allowed' : 'pointer', opacity: blocked ? 0.5 : 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
                     >
                       <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>how_to_reg</span>
                       {busy ? 'Đang check-in...' : 'Check-in'}
@@ -594,10 +599,10 @@ export default function CheckQR() {
               </h3>
               <p style={{ fontSize: '14px', color: '#1E293B', fontWeight: 600, margin: '0 0 16px 0' }}>{result.message}</p>
               {result.ok && result.kind === 'OUT' && Number(result.data?.overtimeFee) > 0 && (
-                <div style={{ background: '#FFFBEB', border: '2px solid #F59E0B', borderRadius: '14px', padding: '14px 16px', marginBottom: '16px' }}>
+                <div style={{ background: '#FFFBEB', border: '2px solid #F59E0B', borderRadius: '12px', padding: '14px 16px', marginBottom: '16px' }}>
                   <div style={{ fontSize: '13px', color: '#92400E', fontWeight: 700 }}>Thu tại quầy</div>
                   <div style={{ fontSize: '28px', color: '#B45309', fontWeight: 800 }}>{formatCash(result.data.overtimeFee)}</div>
-                  <div style={{ fontSize: '12px', color: '#92400E' }}>Phụ phí chơi lố giờ, không trừ ví khách.</div>
+                  <div style={{ fontSize: '13px', color: '#92400E' }}>Phụ phí chơi lố giờ, không trừ ví khách.</div>
                 </div>
               )}
               {result.ok && result.kind === 'OUT' && result.data && (
@@ -621,7 +626,7 @@ export default function CheckQR() {
                     ? <img src={scannedPerson.avatarUrl} alt={scannedPerson.name || 'Người check-in'} style={{ width: '96px', height: '96px', borderRadius: '50%', objectFit: 'cover', border: '3px solid #10B981' }} />
                     : <span style={{ width: '96px', height: '96px', borderRadius: '50%', display: 'grid', placeItems: 'center', background: '#DCFCE7', color: '#047857', fontSize: '32px', fontWeight: 700 }}>{initialsOf(scannedPerson.name)}</span>}
                   <strong style={{ fontSize: '17px', color: '#0F172A' }}>{scannedPerson.name}</strong>
-                  <span style={{ fontSize: '12px', color: '#B45309', fontWeight: 600 }}>Đối chiếu ảnh với người cầm vé</span>
+                  <span style={{ fontSize: '13px', color: '#B45309', fontWeight: 600 }}>Đối chiếu ảnh với người cầm vé</span>
                 </div>
               )}
               {resultDetails.length > 0 && (
@@ -634,10 +639,10 @@ export default function CheckQR() {
                   ))}
                 </div>
               )}
-              <div style={{ fontSize: '12px', color: '#64748B', fontFamily: 'monospace', marginBottom: '18px', wordBreak: 'break-all' }}>Mã: {result.code}</div>
+              <div style={{ fontSize: '13px', color: '#64748B', fontFamily: 'monospace', marginBottom: '18px', wordBreak: 'break-all' }}>Mã: {result.code}</div>
               <button
                 onClick={handleResetScanner}
-                style={{ background: '#0F172A', color: '#FFFFFF', border: 'none', borderRadius: '10px', padding: '12px 22px', fontSize: '14px', fontWeight: 700, cursor: 'pointer' }}
+                style={{ background: '#0F172A', color: '#FFFFFF', border: 'none', borderRadius: '8px', padding: '12px 22px', fontSize: '14px', fontWeight: 700, cursor: 'pointer' }}
               >
                 Quét vé tiếp theo
               </button>
@@ -673,7 +678,7 @@ export default function CheckQR() {
                 onClick={() => setListTab(key)}
                 style={{
                   padding: '8px 14px',
-                  borderRadius: '10px',
+                  borderRadius: '8px',
                   border: 'none',
                   background: listTab === key ? '#ECFDF5' : '#F1F5F9',
                   color: listTab === key ? '#047857' : '#334155',
@@ -685,7 +690,7 @@ export default function CheckQR() {
                 {label}
               </button>
             ))}
-            <button onClick={reloadToday} title="Tải lại" style={{ padding: '7px 9px', borderRadius: '10px', border: '1px solid #CBD5E1', background: '#FFFFFF', cursor: 'pointer', display: 'flex' }}>
+            <button onClick={reloadToday} title="Tải lại" style={{ padding: '7px 9px', borderRadius: '8px', border: '1px solid #CBD5E1', background: '#FFFFFF', cursor: 'pointer', display: 'flex' }}>
               <span className="material-symbols-outlined" style={{ fontSize: '18px', color: '#334155' }}>refresh</span>
             </button>
           </div>
@@ -705,7 +710,7 @@ export default function CheckQR() {
               <thead>
                 <tr style={{ borderBottom: '2px solid #CBD5E1', background: '#F8FAFC' }}>
                   {['Khách hàng', 'Sân', 'Giờ chơi', 'Người chơi', 'Tổng tiền', ''].map((head) => (
-                    <th key={head} style={{ padding: '12px 14px', fontSize: '12.5px', fontWeight: 600, color: '#0F172A' }}>{head}</th>
+                    <th key={head} style={{ padding: '12px 14px', fontSize: '13px', fontWeight: 600, color: '#0F172A' }}>{head}</th>
                   ))}
                 </tr>
               </thead>
@@ -716,11 +721,11 @@ export default function CheckQR() {
                       <div style={{ fontSize: '13.5px', fontWeight: 600, color: '#0F172A' }}>
                         {booking.customerName}{booking.isWalkIn ? ' (Vãng lai)' : ''}
                       </div>
-                      <div style={{ fontSize: '12px', color: '#475569', fontWeight: 600 }}>{booking.customerPhone || '—'}</div>
+                      <div style={{ fontSize: '13px', color: '#475569', fontWeight: 600 }}>{booking.customerPhone || '—'}</div>
                     </td>
                     <td style={{ padding: '12px 14px', fontSize: '13px', fontWeight: 700, color: '#0F172A' }}>
                       {booking.courtName}
-                      {booking.sportName && <div style={{ fontSize: '12px', color: '#475569', fontWeight: 600 }}>{booking.sportName}</div>}
+                      {booking.sportName && <div style={{ fontSize: '13px', color: '#475569', fontWeight: 600 }}>{booking.sportName}</div>}
                     </td>
                     <td style={{ padding: '12px 14px', fontSize: '13px', fontWeight: 700, color: '#0F172A' }}>
                       {toClockVN(booking.startTime)} - {toClockVN(booking.endTime)}
@@ -734,12 +739,12 @@ export default function CheckQR() {
                         <button
                           onClick={() => handleManualBookingCheckIn(booking)}
                           disabled={busy}
-                          style={{ background: '#10B981', color: '#FFFFFF', border: 'none', borderRadius: '8px', padding: '7px 12px', fontSize: '12.5px', fontWeight: 700, cursor: 'pointer', opacity: busy ? 0.6 : 1 }}
+                          style={{ background: '#10B981', color: '#FFFFFF', border: 'none', borderRadius: '8px', padding: '7px 12px', fontSize: '13px', fontWeight: 700, cursor: 'pointer', opacity: busy ? 0.6 : 1 }}
                         >
                           Check-in thủ công
                         </button>
                       ) : (
-                        <span style={{ background: '#DCFCE7', color: '#15803D', padding: '4px 10px', borderRadius: '6px', fontSize: '12px', fontWeight: 600 }}>Đã vào sân</span>
+                        <span style={{ background: '#DCFCE7', color: '#15803D', padding: '4px 10px', borderRadius: '8px', fontSize: '13px', fontWeight: 600 }}>Đã vào sân</span>
                       )}
                     </td>
                   </tr>
@@ -758,12 +763,12 @@ export default function CheckQR() {
             {sessionLogs.map((log, idx) => (
               <div
                 key={`${log.time}-${idx}`}
-                style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 12px', borderRadius: '10px', background: log.ok ? '#F0FDF4' : '#FEF2F2', border: `1px solid ${log.ok ? '#BBF7D0' : '#FECACA'}` }}
+                style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 12px', borderRadius: '8px', background: log.ok ? '#F0FDF4' : '#FEF2F2', border: `1px solid ${log.ok ? '#BBF7D0' : '#FECACA'}` }}
               >
                 <span className="material-symbols-outlined" style={{ color: log.ok ? '#16A34A' : '#DC2626', fontSize: '20px' }}>{log.ok ? 'check_circle' : 'error'}</span>
-                <span style={{ fontSize: '12.5px', fontWeight: 700, color: '#475569', minWidth: '64px' }}>{log.time}</span>
+                <span style={{ fontSize: '13px', fontWeight: 700, color: '#475569', minWidth: '64px' }}>{log.time}</span>
                 <span style={{ fontSize: '13px', fontWeight: 700, color: '#0F172A', flex: 1 }}>{log.kind === 'OUT' ? 'Check-out: ' : ''}{log.message}</span>
-                <span style={{ fontSize: '12px', fontFamily: 'monospace', color: '#64748B', maxWidth: '200px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{log.code}</span>
+                <span style={{ fontSize: '13px', fontFamily: 'monospace', color: '#64748B', maxWidth: '200px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{log.code}</span>
               </div>
             ))}
           </div>

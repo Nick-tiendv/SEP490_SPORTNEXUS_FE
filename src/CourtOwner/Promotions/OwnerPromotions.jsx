@@ -150,7 +150,7 @@ export default function OwnerPromotions() {
                   return (
                     <tr key={p.id}>
                       <td><strong>{p.packageName}</strong></td>
-                      <td>{p.targetName}<div className="snx-muted">{p.targetType === 'TOURNAMENT' ? 'Giải đấu' : 'Cơ sở'}</div>{targetNote && <div style={{ color: '#b45309', fontSize: 12.5 }}>{p.targetType === 'TOURNAMENT' ? 'Giải' : 'Cơ sở'} {targetNote}</div>}</td>
+                      <td>{p.targetName}<div className="snx-muted">{p.targetType === 'TOURNAMENT' ? 'Giải đấu' : 'Cơ sở'}</div>{targetNote && <div style={{ color: '#b45309', fontSize: 13 }}>{p.targetType === 'TOURNAMENT' ? 'Giải' : 'Cơ sở'} {targetNote}</div>}</td>
                       <td>{formatDate(p.startAt)} – {formatDate(p.endAt)}{!cancelled && daysLeft(p.endAt) > 0 && <div className="snx-muted">Còn {daysLeft(p.endAt)} ngày</div>}</td>
                       <td>{formatVND(p.price)}</td>
                       <td><span className={b.className}>{cancelled ? 'Kết thúc sớm' : b.label}</span>{Number(p.refundedAmount) > 0 && <div className="snx-muted">Đã hoàn {formatVND(p.refundedAmount)}</div>}</td>

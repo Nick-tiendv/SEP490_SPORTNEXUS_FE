@@ -16,7 +16,7 @@ const SPORT_COLORS = {
   'Bóng đá': '#3B82F6',
   Pickleball: '#F59E0B',
   Tennis: '#EC4899',
-  'Bóng chuyền': '#8B5CF6',
+  'Bóng chuyền': '#DB2777',
   'Bóng rổ': '#EF4444',
 }
 const sportColor = (sport) => SPORT_COLORS[sport] || '#64748B'
@@ -55,7 +55,7 @@ const CELL_STYLES = {
   checked_in: { bg: '#ECFDF5', chip: '#10B981', label: 'Đã vào sân' },
   paid: { bg: '#FEF3C7', chip: '#F59E0B', label: 'Đã thanh toán' },
   pending: { bg: '#EFF6FF', chip: '#3B82F6', label: 'Chờ góp tiền' },
-  reserved: { bg: '#F5F3FF', chip: '#8B5CF6', label: 'Giữ cho giải' },
+  reserved: { bg: '#ECFEFF', chip: '#0E7490', label: 'Giữ cho giải' },
 }
 
 const toMinutes = (hhmm) => { const [h, m] = String(hhmm).split(':').map(Number); return h * 60 + m }
@@ -338,12 +338,12 @@ export default function ViewCourtBookingSchedule() {
     const { slot } = selectedSlot
     runAction(
       () => checkInBooking(slot.bookingId, { checkInAllParticipants: true }),
-      (res) => res?.message || '✅ Đã check-in cho đơn đặt sân!',
+      (res) => res?.message || 'Đã check-in cho đơn đặt sân.',
       () => { setSelectedSlot(null); refreshWallet().catch(() => {}) },
     )
   }
 
-  const panelStyle = { background: 'rgba(255, 255, 255, 0.94)', backdropFilter: 'blur(24px)', WebkitBackdropFilter: 'blur(24px)', borderRadius: '14px', padding: '16px 20px', border: '1px solid rgba(255, 255, 255, 0.90)', boxShadow: '0 8px 32px rgba(15, 23, 42, 0.08)' }
+  const panelStyle = { background: 'rgba(255, 255, 255, 0.94)', backdropFilter: 'blur(24px)', WebkitBackdropFilter: 'blur(24px)', borderRadius: '12px', padding: '16px 20px', border: '1px solid rgba(255, 255, 255, 0.90)', boxShadow: '0 8px 32px rgba(15, 23, 42, 0.08)' }
   const dateButtonStyle = { padding: '6px 10px', borderRadius: '8px', border: '1px solid #CBD5E1', background: '#FFFFFF', fontSize: '13px', fontWeight: 700, color: '#0F172A', cursor: 'pointer', display: 'flex', alignItems: 'center' }
   const inputStyle = { width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '14px' }
 
@@ -393,7 +393,7 @@ export default function ViewCourtBookingSchedule() {
               calendar_view_week
             </span>
             <div>
-              <div style={{ fontSize: '11px', color: '#166534', fontWeight: 600, textTransform: 'uppercase' }}>
+              <div style={{ fontSize: '13px', color: '#166534', fontWeight: 700 }}>
                 Tổng quy mô lưới
               </div>
               <div style={{ fontSize: '13px', fontWeight: 600, color: '#0F172A' }}>
@@ -433,7 +433,7 @@ export default function ViewCourtBookingSchedule() {
       <div
         style={{
           ...panelStyle,
-          borderRadius: '16px',
+          borderRadius: '12px',
           marginBottom: '20px',
           display: 'flex',
           flexWrap: 'wrap',
@@ -445,7 +445,7 @@ export default function ViewCourtBookingSchedule() {
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '12px' }}>
           {/* Date picker */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <span style={{ fontSize: '12.5px', fontWeight: 600, color: '#0F172A' }}>Ngày:</span>
+            <span style={{ fontSize: '13px', fontWeight: 600, color: '#0F172A' }}>Ngày:</span>
             <button type="button" style={dateButtonStyle} onClick={() => setSelectedDate((d) => shiftDate(d, -1))} title="Ngày trước">
               <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>chevron_left</span>
             </button>
@@ -466,7 +466,7 @@ export default function ViewCourtBookingSchedule() {
 
           {/* Sport Filter */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <span style={{ fontSize: '12.5px', fontWeight: 600, color: '#0F172A' }}>Bộ môn:</span>
+            <span style={{ fontSize: '13px', fontWeight: 600, color: '#0F172A' }}>Bộ môn:</span>
             <select
               value={filterSport}
               onChange={(e) => setFilterSport(e.target.value)}
@@ -518,7 +518,7 @@ export default function ViewCourtBookingSchedule() {
             onSubmit={openManualWalkin}
             style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', gap: '12px', padding: '14px 16px', background: '#F8FAFC', border: '1px solid #CBD5E1', borderRadius: '12px' }}
           >
-            <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12.5px', fontWeight: 600, color: '#0F172A' }}>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '13px', fontWeight: 600, color: '#0F172A' }}>
               Sân
               <select
                 value={manual.courtId}
@@ -531,28 +531,28 @@ export default function ViewCourtBookingSchedule() {
                 ))}
               </select>
             </label>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12.5px', fontWeight: 600, color: '#0F172A' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '13px', fontWeight: 600, color: '#0F172A' }}>
               Từ giờ
               <TimeInput24 label="Từ giờ" allowEmpty value={manual.from} onChange={(v) => setManual((prev) => ({ ...prev, from: v, error: '' }))} selectClassName="" selectStyle={{ padding: '8px 10px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '13px', background: '#FFFFFF' }} />
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '12.5px', fontWeight: 600, color: '#0F172A' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '13px', fontWeight: 600, color: '#0F172A' }}>
               Đến giờ
               <TimeInput24 label="Đến giờ" allowEmpty value={manual.to} onChange={(v) => setManual((prev) => ({ ...prev, to: v, error: '' }))} selectClassName="" selectStyle={{ padding: '8px 10px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '13px', background: '#FFFFFF' }} />
             </div>
             <button type="submit" className="snx-btn snx-btn--primary snx-btn--sm" disabled={busy}>Tìm ca &amp; nhận khách</button>
-            <p style={{ flexBasis: '100%', margin: 0, fontSize: '12px', color: manual.error ? '#B91C1C' : '#475569' }} role={manual.error ? 'alert' : undefined}>
+            <p style={{ flexBasis: '100%', margin: 0, fontSize: '13px', color: manual.error ? '#B91C1C' : '#475569' }} role={manual.error ? 'alert' : undefined}>
               {manual.error || `Ngày ${formatDateVN(selectedDate)}. Hệ thống ghép các ca trống liên tiếp của sân trong khoảng giờ này thành 1 đơn.`}
             </p>
           </form>
         )}
 
         {/* Legend */}
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '14px', fontSize: '12px', fontWeight: 600 }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '14px', fontSize: '13px', fontWeight: 600 }}>
           {[
             ['#10B981', 'Đã check-in'],
             ['#F59E0B', 'Đã thanh toán (Chờ vào sân)'],
             ['#3B82F6', 'Chờ góp tiền'],
-            ['#8B5CF6', 'Giữ cho giải đấu'],
+            ['#0E7490', 'Giữ cho giải đấu'],
             ['#94A3B8', 'Bảo trì / khóa'],
           ].map(([color, label]) => (
             <div key={label} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -573,7 +573,7 @@ export default function ViewCourtBookingSchedule() {
           background: 'rgba(255, 255, 255, 0.90)',
           backdropFilter: 'blur(20px)',
           WebkitBackdropFilter: 'blur(20px)',
-          borderRadius: '16px',
+          borderRadius: '12px',
           border: '1px solid rgba(255, 255, 255, 0.8)',
           boxShadow: '0 8px 32px rgba(45, 95, 63, 0.06)',
           overflowX: 'auto',
@@ -620,7 +620,7 @@ export default function ViewCourtBookingSchedule() {
                     key={time}
                     style={{
                       padding: '12px 10px',
-                      fontSize: '12px',
+                      fontSize: '13px',
                       fontWeight: 600,
                       color: '#475569',
                       textAlign: 'center',
@@ -653,7 +653,7 @@ export default function ViewCourtBookingSchedule() {
                       <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: sportColor(court.sport), flexShrink: 0 }} />
                       <div>
                         <div style={{ fontSize: '13px', fontWeight: 600, color: '#0F172A' }}>{court.name}</div>
-                        <div style={{ fontSize: '11.5px', color: court.status === 'ACTIVE' ? '#1E293B' : '#B45309', fontWeight: 700 }}>
+                        <div style={{ fontSize: '13px', color: court.status === 'ACTIVE' ? '#1E293B' : '#B45309', fontWeight: 700 }}>
                           {court.sport}{court.status !== 'ACTIVE' ? ' • Tạm ngưng' : ''}
                         </div>
                       </div>
@@ -671,7 +671,10 @@ export default function ViewCourtBookingSchedule() {
                     return (
                       <td
                         key={time}
+                        role={clickable ? 'button' : undefined}
+                        tabIndex={clickable ? 0 : undefined}
                         onClick={() => handleSlotClick(court, slot)}
+                        onKeyDown={clickable ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleSlotClick(court, slot) } } : undefined}
                         title={slot ? `${toClockVN(slot.startTime)} - ${toClockVN(slot.endTime)} • ${formatVND(slot.price)}` : 'Chưa sinh ca'}
                         style={{
                           padding: '6px',
@@ -701,10 +704,10 @@ export default function ViewCourtBookingSchedule() {
                               boxShadow: '0 2px 4px rgba(0,0,0,0.06)',
                             }}
                           >
-                            <div style={{ fontSize: '11px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '110px' }}>
+                            <div style={{ fontSize: '13px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '110px' }}>
                               {state === 'reserved' ? slot.matchName || slot.tournamentName || 'Trận đấu giải' : slot.customerName || 'Khách hàng'}
                             </div>
-                            <div style={{ fontSize: '10px', opacity: 0.9, marginTop: '2px' }}>
+                            <div style={{ fontSize: '13px', opacity: 0.9, marginTop: '2px' }}>
                               {style.label}{slot.isWalkIn ? ' • Vãng lai' : ''}{slot.lfgCardId ? ' • Kèo' : ''}
                             </div>
                           </div>
@@ -717,7 +720,7 @@ export default function ViewCourtBookingSchedule() {
                               alignItems: 'center',
                               justifyContent: 'center',
                               color: state === 'maintenance' ? '#64748B' : '#CBD5E1',
-                              fontSize: '11px',
+                              fontSize: '13px',
                               fontWeight: 600,
                             }}
                           >
@@ -727,13 +730,13 @@ export default function ViewCourtBookingSchedule() {
                                   <span className="material-symbols-outlined" style={{ fontSize: '14px' }}>check_circle</span>
                                   Đã chọn
                                 </span>
-                                <span style={{ fontSize: '10px', color: '#047857' }}>{formatVND(slot.price)}</span>
+                                <span style={{ fontSize: '13px', color: '#047857' }}>{formatVND(slot.price)}</span>
                               </>
                             )}
                             {state === 'available' && !picked && (
                               <>
                                 <span>{multiMode ? '+ Chọn' : '+ Trống'}</span>
-                                <span style={{ fontSize: '10px', color: '#94A3B8' }}>{formatVND(slot.price)}</span>
+                                <span style={{ fontSize: '13px', color: '#94A3B8' }}>{formatVND(slot.price)}</span>
                               </>
                             )}
                             {state === 'maintenance' && (
@@ -835,7 +838,7 @@ export default function ViewCourtBookingSchedule() {
                     <button
                       onClick={() => handleToggleSlotLock(slot, false)}
                       disabled={busy || slot.isPast}
-                      style={{ width: '100%', background: '#10B981', color: '#FFFFFF', border: 'none', borderRadius: '10px', padding: '12px', fontSize: '14px', fontWeight: 700, cursor: 'pointer', opacity: busy || slot.isPast ? 0.6 : 1 }}
+                      style={{ width: '100%', background: '#10B981', color: '#FFFFFF', border: 'none', borderRadius: '8px', padding: '12px', fontSize: '14px', fontWeight: 700, cursor: 'pointer', opacity: busy || slot.isPast ? 0.6 : 1 }}
                     >
                       {slot.isPast ? 'Ca đã qua giờ' : busy ? 'Đang xử lý...' : 'Mở lại ca'}
                     </button>
@@ -850,10 +853,10 @@ export default function ViewCourtBookingSchedule() {
                       style={{
                         background: state === 'checked_in' ? '#DCFCE7' : state === 'pending' ? '#DBEAFE' : '#FEF3C7',
                         color: state === 'checked_in' ? '#15803D' : state === 'pending' ? '#1D4ED8' : '#B45309',
-                        fontSize: '12px',
+                        fontSize: '13px',
                         fontWeight: 600,
                         padding: '4px 8px',
-                        borderRadius: '6px',
+                        borderRadius: '8px',
                       }}
                     >
                       {BOOKING_STATUS_LABEL[state]}
@@ -892,7 +895,7 @@ export default function ViewCourtBookingSchedule() {
                           background: '#10B981',
                           color: '#FFFFFF',
                           border: 'none',
-                          borderRadius: '10px',
+                          borderRadius: '8px',
                           padding: '12px',
                           fontSize: '14px',
                           fontWeight: 700,
@@ -923,7 +926,7 @@ export default function ViewCourtBookingSchedule() {
                             isWalkIn: slot.isWalkIn,
                           })
                         }
-                        style={{ background: '#FEE2E2', color: '#DC2626', border: 'none', borderRadius: '10px', padding: '12px 18px', fontSize: '13px', fontWeight: 700, cursor: 'pointer', flex: state === 'paid' ? undefined : 1 }}
+                        style={{ background: '#FEE2E2', color: '#DC2626', border: 'none', borderRadius: '8px', padding: '12px 18px', fontSize: '13px', fontWeight: 700, cursor: 'pointer', flex: state === 'paid' ? undefined : 1 }}
                       >
                         Hủy đặt sân
                       </button>
@@ -965,13 +968,13 @@ export default function ViewCourtBookingSchedule() {
             </div>
 
             {walkinSlot.items ? (
-              <div style={{ background: '#F8FAFC', borderRadius: '10px', padding: '12px 14px', marginBottom: '16px', border: '1px solid #CBD5E1' }}>
+              <div style={{ background: '#F8FAFC', borderRadius: '8px', padding: '12px 14px', marginBottom: '16px', border: '1px solid #CBD5E1' }}>
                 <div style={{ fontSize: '13px', fontWeight: 600, color: '#0F172A', marginBottom: '6px' }}>
                   {walkinSlot.items.length} ca ngày {formatDateVN(selectedDate)}
                 </div>
                 <div style={{ maxHeight: '150px', overflowY: 'auto' }}>
                   {walkinSlot.items.map(({ court, slot }) => (
-                    <div key={slot.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', color: '#1E293B', fontWeight: 600, padding: '3px 0' }}>
+                    <div key={slot.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', color: '#1E293B', fontWeight: 600, padding: '3px 0' }}>
                       <span>{court.name} • {toClockVN(slot.startTime)} - {toClockVN(slot.endTime)}</span>
                       <span>{formatVND(slot.price)}</span>
                     </div>
@@ -983,9 +986,9 @@ export default function ViewCourtBookingSchedule() {
                 </div>
               </div>
             ) : (
-              <div style={{ background: '#F8FAFC', borderRadius: '10px', padding: '12px 14px', marginBottom: '16px', border: '1px solid #CBD5E1' }}>
+              <div style={{ background: '#F8FAFC', borderRadius: '8px', padding: '12px 14px', marginBottom: '16px', border: '1px solid #CBD5E1' }}>
                 <div style={{ fontSize: '13px', fontWeight: 600, color: '#0F172A' }}>{walkinSlot.court.name}</div>
-                <div style={{ fontSize: '12px', color: '#1E293B', fontWeight: 600, marginTop: '2px' }}>
+                <div style={{ fontSize: '13px', color: '#1E293B', fontWeight: 600, marginTop: '2px' }}>
                   Bắt đầu: <strong>{toClockVN(walkinSlot.slot.startTime)}</strong> ngày {formatDateVN(selectedDate)} • Giá:{' '}
                   <strong>{formatVND(walkinSlot.slot.price)}</strong>/ca
                   {priceDraft?.slotId !== walkinSlot.slot.id && (

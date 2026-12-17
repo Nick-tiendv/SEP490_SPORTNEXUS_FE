@@ -192,7 +192,7 @@ export default function OwnerCancelBookingModal({ booking, onClose, onSuccess })
                       border: '1px solid #FECACA',
                     }}
                   >
-                    <div style={{ fontSize: 11, color: '#64748B', fontWeight: 700 }}>
+                    <div style={{ fontSize: 13, color: '#64748B', fontWeight: 700 }}>
                       Tiền phạt dự kiến
                     </div>
                     <div style={{ fontSize: 13.5, fontWeight: 800, color: '#B91C1C' }}>
@@ -209,7 +209,7 @@ export default function OwnerCancelBookingModal({ booking, onClose, onSuccess })
                       border: '1px solid #FECACA',
                     }}
                   >
-                    <div style={{ fontSize: 11, color: '#64748B', fontWeight: 700 }}>
+                    <div style={{ fontSize: 13, color: '#64748B', fontWeight: 700 }}>
                       Điểm uy tín (Fair Play)
                     </div>
                     <div style={{ fontSize: 13.5, fontWeight: 800, color: '#B91C1C' }}>
@@ -221,7 +221,7 @@ export default function OwnerCancelBookingModal({ booking, onClose, onSuccess })
                 </div>
               )}
 
-              <div style={{ fontSize: 12, fontWeight: 600 }}>
+              <div style={{ fontSize: 13, fontWeight: 600 }}>
                 Người đặt được hoàn 100% và nhận mã giảm giá đền bù. Hủy dưới 48h phạt 20% + trừ 10 điểm Fair Play; từ 48h trở lên phạt 10%; đơn vãng lai tại quầy không phạt.
               </div>
             </div>

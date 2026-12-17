@@ -252,11 +252,11 @@ export default function Profile() {
     boxShadow: '0 8px 32px rgba(15, 23, 42, 0.08)',
     marginBottom: '24px',
   }
-  const labelStyle = { display: 'block', fontSize: '12.5px', fontWeight: 600, color: '#334155', marginBottom: '6px' }
-  const inputStyle = { width: '100%', padding: '10px 14px', borderRadius: '10px', border: '1px solid #CBD5E1', fontSize: '14px', boxSizing: 'border-box', background: '#FFFFFF' }
+  const labelStyle = { display: 'block', fontSize: '13px', fontWeight: 600, color: '#334155', marginBottom: '6px' }
+  const inputStyle = { width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '14px', boxSizing: 'border-box', background: '#FFFFFF' }
   const readonlyStyle = { ...inputStyle, background: '#F8FAFC', color: '#475569' }
-  const primaryButton = (disabled) => ({ padding: '10px 20px', borderRadius: '10px', border: 'none', background: '#15803D', color: '#FFFFFF', fontSize: '14px', fontWeight: 700, cursor: disabled ? 'wait' : 'pointer', opacity: disabled ? 0.6 : 1 })
-  const secondaryButton = { padding: '10px 18px', borderRadius: '10px', border: '1px solid #CBD5E1', background: '#FFFFFF', color: '#475569', fontSize: '14px', fontWeight: 600, cursor: 'pointer' }
+  const primaryButton = (disabled) => ({ padding: '10px 20px', borderRadius: '8px', border: 'none', background: '#15803D', color: '#FFFFFF', fontSize: '14px', fontWeight: 700, cursor: disabled ? 'wait' : 'pointer', opacity: disabled ? 0.6 : 1 })
+  const secondaryButton = { padding: '10px 18px', borderRadius: '8px', border: '1px solid #CBD5E1', background: '#FFFFFF', color: '#475569', fontSize: '14px', fontWeight: 600, cursor: 'pointer' }
   const displayName = profile?.fullName || profile?.username || 'Chủ sân'
 
   return (
@@ -289,22 +289,22 @@ export default function Profile() {
             <h1 style={{ margin: 0, fontSize: '24px', fontWeight: 700, color: '#0F172A' }}>{profile ? displayName : 'Đang tải...'}</h1>
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px', marginTop: '6px' }}>
               <span style={{ fontSize: '13px', color: '#475569', fontWeight: 700 }}>@{profile?.username || '—'} • Chủ cơ sở</span>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', background: kycInfo.bg, color: kycInfo.color, fontSize: '12px', fontWeight: 600, padding: '3px 10px', borderRadius: '999px' }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', background: kycInfo.bg, color: kycInfo.color, fontSize: '13px', fontWeight: 600, padding: '3px 10px', borderRadius: '999px' }}>
                 <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>{kycInfo.icon}</span>
                 {kycInfo.label}
               </span>
               {fairPlayScore != null && (
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', ...fairPlayTone(fairPlayScore), fontSize: '12px', fontWeight: 600, padding: '3px 10px', borderRadius: '999px' }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', ...fairPlayTone(fairPlayScore), fontSize: '13px', fontWeight: 600, padding: '3px 10px', borderRadius: '999px' }}>
                   <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>shield_person</span>
                   Fair Play {fairPlayScore}
                 </span>
               )}
               {profile && !profile.isActive && (
-                <span style={{ background: '#FEE2E2', color: '#B91C1C', fontSize: '12px', fontWeight: 600, padding: '3px 10px', borderRadius: '999px' }}>Tài khoản bị khóa</span>
+                <span style={{ background: '#FEE2E2', color: '#B91C1C', fontSize: '13px', fontWeight: 600, padding: '3px 10px', borderRadius: '999px' }}>Tài khoản bị khóa</span>
               )}
             </div>
           </div>
-          <div style={{ fontSize: '12.5px', color: '#475569', fontWeight: 600, paddingBottom: '4px' }}>Tham gia từ {formatDateVN(profile?.createdAt)}</div>
+          <div style={{ fontSize: '13px', color: '#475569', fontWeight: 600, paddingBottom: '4px' }}>Tham gia từ {formatDateVN(profile?.createdAt)}</div>
         </div>
       </div>
 
@@ -338,7 +338,7 @@ export default function Profile() {
               <input readOnly value={profile?.email || ''} style={readonlyStyle} />
             </div>
             <div>
-              <label style={labelStyle}>Số điện thoại {profile?.isPhoneVerified ? '✓ đã xác thực' : ''}</label>
+              <label style={labelStyle}>Số điện thoại {profile?.isPhoneVerified ? '(đã xác thực)' : ''}</label>
               <input readOnly value={profile?.phone || ''} style={readonlyStyle} />
             </div>
           </div>
@@ -357,7 +357,7 @@ export default function Profile() {
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '16px' }}>
             <div style={{ width: '72px', height: '72px', borderRadius: '20px', ...fairPlayTone(fairPlayScore), display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
               <span style={{ fontSize: '24px', fontWeight: 800, lineHeight: 1 }}>{fairPlayScore}</span>
-              <span style={{ fontSize: '11px', fontWeight: 600, marginTop: '2px' }}>/ 100</span>
+              <span style={{ fontSize: '13px', fontWeight: 600, marginTop: '2px' }}>/ 100</span>
             </div>
             <div style={{ flex: 1, minWidth: '220px' }}>
               <h3 style={{ margin: 0, fontSize: '17px', fontWeight: 600, color: '#0F172A' }}>Điểm Fair Play</h3>
@@ -378,7 +378,7 @@ export default function Profile() {
                     <div key={item.id || index} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 14px', borderRadius: '12px', background: '#F8FAFC', border: '1px solid #E2E8F0' }}>
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ fontSize: '13.5px', fontWeight: 700, color: '#1F2937' }}>{FAIR_PLAY_SOURCES[item.source] || item.source || 'Điều chỉnh điểm'}</div>
-                        <div style={{ fontSize: '12px', color: '#64748B', marginTop: '2px' }}>
+                        <div style={{ fontSize: '13px', color: '#64748B', marginTop: '2px' }}>
                           {[item.reason, formatDateTimeVN(item.createdAt)].filter(Boolean).join(' • ')}
                         </div>
                       </div>
@@ -443,18 +443,18 @@ export default function Profile() {
               {KYC_IMAGES.map((image) => (
                 <label
                   key={image.key}
-                  style={{ display: 'block', borderRadius: '14px', border: `1.5px dashed ${kycForm[image.key] ? '#86EFAC' : '#CBD5E1'}`, background: '#F8FAFC', padding: '10px', cursor: 'pointer', textAlign: 'center' }}
+                  style={{ display: 'block', borderRadius: '12px', border: `1.5px dashed ${kycForm[image.key] ? '#86EFAC' : '#CBD5E1'}`, background: '#F8FAFC', padding: '10px', cursor: 'pointer', textAlign: 'center' }}
                 >
                   <input type="file" accept="image/jpeg,image/png,image/webp" style={{ display: 'none' }} onChange={(event) => { handleKycImage(image.key, event.target.files?.[0]); event.target.value = '' }} />
                   {kycForm[image.key] ? (
-                    <img src={kycForm[image.key]} alt={image.label} style={{ width: '100%', height: '120px', objectFit: 'cover', borderRadius: '10px' }} />
+                    <img src={kycForm[image.key]} alt={image.label} style={{ width: '100%', height: '120px', objectFit: 'cover', borderRadius: '8px' }} />
                   ) : (
                     <div style={{ height: '120px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: '#64748B' }}>
                       <span className="material-symbols-outlined" style={{ fontSize: '32px' }}>{busy === `kyc-${image.key}` ? 'hourglass_top' : 'add_a_photo'}</span>
-                      <span style={{ fontSize: '12px', fontWeight: 700 }}>{busy === `kyc-${image.key}` ? 'Đang tải lên...' : 'Bấm để chọn ảnh'}</span>
+                      <span style={{ fontSize: '13px', fontWeight: 700 }}>{busy === `kyc-${image.key}` ? 'Đang tải lên...' : 'Bấm để chọn ảnh'}</span>
                     </div>
                   )}
-                  <div style={{ fontSize: '12.5px', fontWeight: 600, color: '#0F172A', marginTop: '8px' }}>
+                  <div style={{ fontSize: '13px', fontWeight: 600, color: '#0F172A', marginTop: '8px' }}>
                     {image.label}{image.required ? ' *' : ''}
                   </div>
                 </label>
@@ -469,7 +469,7 @@ export default function Profile() {
         ) : !verification.loaded ? (
           <div style={{ color: '#475569', fontWeight: 600 }}>Đang tải hồ sơ xác minh...</div>
         ) : verification.data ? (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px', padding: '16px', borderRadius: '14px', background: '#F8FAFC', border: '1px solid #E2E8F0' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px', padding: '16px', borderRadius: '12px', background: '#F8FAFC', border: '1px solid #E2E8F0' }}>
             {[
               ['Họ tên trên CCCD', verification.data.fullName],
               ['Số CCCD', verification.data.idNumber],
@@ -479,7 +479,7 @@ export default function Profile() {
               ['Ngày duyệt', formatDateVN(verification.data.reviewedAt)],
             ].map(([label, value]) => (
               <div key={label}>
-                <div style={{ fontSize: '12px', color: '#64748B', fontWeight: 700 }}>{label}</div>
+                <div style={{ fontSize: '13px', color: '#64748B', fontWeight: 700 }}>{label}</div>
                 <div style={{ fontSize: '14px', color: '#0F172A', fontWeight: 700 }}>{value}</div>
               </div>
             ))}
@@ -499,7 +499,7 @@ export default function Profile() {
             <Link to="/owner/settlement" style={{ fontSize: '13px', fontWeight: 700, color: '#15803D', textDecoration: 'none' }}>Quản lý →</Link>
           </div>
           {bankAccount ? (
-            <div style={{ borderRadius: '14px', padding: '16px 18px', background: 'linear-gradient(135deg, #0F172A 0%, #1E293B 100%)', color: '#FFFFFF' }}>
+            <div style={{ borderRadius: '12px', padding: '16px 18px', background: 'linear-gradient(135deg, #0F172A 0%, #1E293B 100%)', color: '#FFFFFF' }}>
               <div style={{ fontSize: '13px', color: '#94A3B8', fontWeight: 700 }}>{bankAccount.bankName}</div>
               <div style={{ fontSize: '19px', fontWeight: 600, letterSpacing: '1.5px', margin: '6px 0', fontFamily: 'monospace' }}>{bankAccount.bankAccountNumber}</div>
               <div style={{ fontSize: '13px', fontWeight: 700 }}>{bankAccount.bankAccountHolder}</div>
@@ -550,7 +550,7 @@ export default function Profile() {
           <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 600, color: '#B91C1C' }}>Đăng xuất</h3>
           <p style={{ margin: '4px 0 0 0', fontSize: '13px', color: '#475569', fontWeight: 600 }}>Kết thúc phiên làm việc trên thiết bị này.</p>
         </div>
-        <button onClick={() => setShowLogoutModal(true)} style={{ padding: '10px 20px', borderRadius: '10px', border: 'none', background: '#DC2626', color: '#FFFFFF', fontSize: '14px', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}>
+        <button onClick={() => setShowLogoutModal(true)} style={{ padding: '10px 20px', borderRadius: '8px', border: 'none', background: '#DC2626', color: '#FFFFFF', fontSize: '14px', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}>
           <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>logout</span>
           Đăng xuất
         </button>
@@ -564,7 +564,7 @@ export default function Profile() {
             <p style={{ margin: '0 0 20px 0', fontSize: '13.5px', color: '#475569', fontWeight: 600 }}>Bạn sẽ cần đăng nhập lại để quản lý cơ sở.</p>
             <div style={{ display: 'flex', gap: '10px' }}>
               <button onClick={() => setShowLogoutModal(false)} style={{ ...secondaryButton, flex: 1 }}>Ở lại</button>
-              <button onClick={handleLogout} disabled={busy === 'logout'} style={{ flex: 1, padding: '10px 18px', borderRadius: '10px', border: 'none', background: '#DC2626', color: '#FFFFFF', fontSize: '14px', fontWeight: 700, cursor: 'pointer', opacity: busy === 'logout' ? 0.6 : 1 }}>
+              <button onClick={handleLogout} disabled={busy === 'logout'} style={{ flex: 1, padding: '10px 18px', borderRadius: '8px', border: 'none', background: '#DC2626', color: '#FFFFFF', fontSize: '14px', fontWeight: 700, cursor: 'pointer', opacity: busy === 'logout' ? 0.6 : 1 }}>
                 {busy === 'logout' ? 'Đang đăng xuất...' : 'Đăng xuất'}
               </button>
             </div>

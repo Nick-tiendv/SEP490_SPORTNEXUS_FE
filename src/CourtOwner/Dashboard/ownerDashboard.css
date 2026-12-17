@@ -18,7 +18,7 @@
   overflow: hidden;
   isolation: isolate;
   border: 1px solid var(--kpi-border, #e2e8f0);
-  border-radius: 18px;
+  border-radius: 20px;
   background:
     radial-gradient(240px 150px at 100% 0%, var(--kpi-glow-tr, rgba(74, 222, 128, .22)), transparent 68%),
     radial-gradient(180px 120px at 0% 100%, var(--kpi-glow-bl, rgba(255, 255, 255, .6)), transparent 70%),
@@ -65,7 +65,7 @@
   flex-shrink: 0;
   width: 44px;
   height: 44px;
-  border-radius: 14px;
+  border-radius: 12px;
   background: var(--kpi-icon, linear-gradient(135deg, #22c55e 0%, #15803d 100%));
   color: #fff;
   box-shadow: 0 10px 20px -10px var(--kpi-icon-shadow, rgba(21, 128, 61, .65)), inset 0 1px 0 rgba(255, 255, 255, .4);
@@ -86,7 +86,7 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   line-height: 1.4;
   color: var(--kpi-muted, #475569);
@@ -144,7 +144,7 @@
   min-width: 0;
   padding: 22px;
   border: 1px solid rgba(255, 255, 255, .9);
-  border-radius: 18px;
+  border-radius: 20px;
   background: rgba(255, 255, 255, .94);
   backdrop-filter: blur(24px);
   -webkit-backdrop-filter: blur(24px);
@@ -165,7 +165,7 @@
   display: inline-flex;
   padding: 3px;
   border: 1px solid #e2e8f0;
-  border-radius: 10px;
+  border-radius: 8px;
   background: #f1f5f9;
 }
 .owner-segmented button {
@@ -173,7 +173,7 @@
   border: 0;
   border-radius: 8px;
   background: transparent;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 700;
   color: #475569;
   cursor: pointer;
@@ -192,7 +192,7 @@
   border-radius: 12px;
   background: #f8fafc;
 }
-.owner-compare-stats small { display: block; font-size: 11.5px; font-weight: 600; color: #64748b; }
+.owner-compare-stats small { display: block; font-size: 13px; font-weight: 600; color: #64748b; }
 .owner-compare-stats strong { font-size: 18px; font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums; }
 .owner-compare-stats .is-up { color: #15803d; }
 .owner-compare-stats .is-down { color: #b91c1c; }
@@ -210,4 +210,4 @@
   color: #475569;
   text-align: center;
 }
-.owner-chart-note { margin: 10px 0 0; font-size: 12px; font-weight: 600; color: #64748b; }
+.owner-chart-note { margin: 10px 0 0; font-size: 13px; font-weight: 600; color: #64748b; }
