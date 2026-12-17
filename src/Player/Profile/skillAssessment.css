@@ -1,0 +1,23 @@
+/* Elo & khảo sát theo môn: bỏ khung cho từng câu hỏi / từng khu, chỉ giữ khung cho kết quả Elo và bảng xếp hạng.
+   Các khu cách nhau bằng khoảng trắng; câu hỏi ngăn bằng đường kẻ mảnh. */
+.sa-page { display: flex; flex-direction: column; gap: 28px; }
+.sa-page > * { margin-top: 0; margin-bottom: 0; }
+
+.sa-block-title { margin: 0; font-size: 18px; font-weight: 700; color: var(--snx-text); }
+.sa-block-title .snx-muted { font-size: 14px; font-weight: 500; }
+.sa-sports, .sa-block { display: flex; flex-direction: column; gap: 12px; }
+.sa-block { padding-top: 20px; border-top: 1px solid var(--snx-player-line-2, #cfe0d5); }
+
+/* Câu hỏi: số thứ tự lớn bên trái, nội dung bên phải */
+.sa-questions { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--snx-player-line-2, #cfe0d5); }
+.sa-q { display: flex; gap: 16px; padding: 20px 0; border-bottom: 1px solid var(--snx-player-line-2, #cfe0d5); }
+.sa-q-num { flex-shrink: 0; width: 36px; font-size: 20px; line-height: 1.3; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--snx-green-600); }
+.sa-q-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.sa-q-title { margin: 0; font-size: 16px; line-height: 1.4; font-weight: 700; color: var(--snx-text); }
+.sa-option { gap: 10px; min-height: 40px; padding: 2px 0; cursor: pointer; }
+
+@media (max-width: 640px) {
+  .sa-page { gap: 22px; }
+  .sa-q { gap: 10px; padding: 16px 0; }
+  .sa-q-num { width: 28px; font-size: 17px; }
+}

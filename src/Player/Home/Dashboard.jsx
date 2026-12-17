@@ -155,7 +155,7 @@ export function SportCourtDiagram({ sport, width = 58, height = 32, style = {}, 
         width={width}
         height={height}
         viewBox="0 0 220 100"
-        style={{ borderRadius: '5px', display: 'block', flexShrink: 0, boxShadow: '0 1px 4px rgba(0,0,0,0.18)', ...style }}
+        style={{ borderRadius: '8px', display: 'block', flexShrink: 0, boxShadow: '0 1px 4px rgba(0,0,0,0.18)', ...style }}
         title="Sơ đồ kỹ thuật sân Cầu Lông chuẩn BWF (13.40m × 6.10m)"
       >
         <defs>
@@ -278,7 +278,7 @@ export function SportCourtDiagram({ sport, width = 58, height = 32, style = {}, 
         width={width}
         height={height}
         viewBox="0 0 220 100"
-        style={{ borderRadius: '5px', display: 'block', flexShrink: 0, boxShadow: '0 1px 4px rgba(0,0,0,0.18)', ...style }}
+        style={{ borderRadius: '8px', display: 'block', flexShrink: 0, boxShadow: '0 1px 4px rgba(0,0,0,0.18)', ...style }}
         title="Sơ đồ kỹ thuật sân Pickleball chuẩn USAPA (44ft × 20ft)"
       >
         <defs>
@@ -403,7 +403,7 @@ export function SportCourtDiagram({ sport, width = 58, height = 32, style = {}, 
         width={width}
         height={height}
         viewBox="0 0 220 132"
-        style={{ borderRadius: '5px', display: 'block', flexShrink: 0, boxShadow: '0 1px 4px rgba(0,0,0,0.18)', ...style }}
+        style={{ borderRadius: '8px', display: 'block', flexShrink: 0, boxShadow: '0 1px 4px rgba(0,0,0,0.18)', ...style }}
         title="Sơ đồ kỹ thuật sân Bóng Đá 7 người chuẩn FIFA / VFF (50m × 30m)"
       >
         <defs>
@@ -528,7 +528,7 @@ export function SportCourtDiagram({ sport, width = 58, height = 32, style = {}, 
         width={width}
         height={height}
         viewBox="0 0 220 118"
-        style={{ borderRadius: '5px', display: 'block', flexShrink: 0, boxShadow: '0 1px 4px rgba(0,0,0,0.18)', ...style }}
+        style={{ borderRadius: '8px', display: 'block', flexShrink: 0, boxShadow: '0 1px 4px rgba(0,0,0,0.18)', ...style }}
         title="Sơ đồ kỹ thuật sân Bóng Rổ chuẩn FIBA (28.0m × 15.0m)"
       >
         <defs>
@@ -654,7 +654,7 @@ export function SportCourtDiagram({ sport, width = 58, height = 32, style = {}, 
         width={width}
         height={height}
         viewBox="0 0 220 102"
-        style={{ borderRadius: '5px', display: 'block', flexShrink: 0, boxShadow: '0 1px 4px rgba(0,0,0,0.18)', ...style }}
+        style={{ borderRadius: '8px', display: 'block', flexShrink: 0, boxShadow: '0 1px 4px rgba(0,0,0,0.18)', ...style }}
         title="Sơ đồ kỹ thuật sân Tennis chuẩn ITF Grand Slam (23.77m × 10.97m)"
       >
         <defs>
@@ -722,7 +722,7 @@ const toSuggestedCourt = (fac) => {
     id: fac.id,
     sport,
     sports,
-    sportEmoji: sport ? sportMeta(sport).emoji : '🏟️',
+    sportEmoji: sport ? sportMeta(sport).emoji : '',
     slot: fac.openTime && fac.closeTime
       ? `Mở ${String(fac.openTime).slice(0, 5)} - ${String(fac.closeTime).slice(0, 5)}`
       : 'Chưa cập nhật giờ mở cửa',

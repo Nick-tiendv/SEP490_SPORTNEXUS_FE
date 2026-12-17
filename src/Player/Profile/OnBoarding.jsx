@@ -202,7 +202,7 @@ export default function OnBoarding() {
             <img src="/logo-wordmark.png" alt="SportNexus" style={{ height: 16, width: 'auto', objectFit: 'contain' }} />
           </span>
           <p className="snx-page-eyebrow">Khảo sát người chơi</p>
-          <h1 className="snx-page-title">{completed ? 'Cập nhật thông tin chơi thể thao' : 'Chào mừng đến SportNexus!'}</h1>
+          <h1 className="snx-page-title">{completed ? 'Cập nhật thông tin chơi thể thao' : 'Chào mừng đến SportNexus'}</h1>
           <p className="snx-page-subtitle">
             Cho chúng tôi biết bạn chơi môn gì, trình độ và lúc nào rảnh để gợi ý kèo, sân và giải phù hợp.
             {!completed && ' Bạn cần hoàn thành khảo sát này trước khi mở / nhận kèo hoặc đăng ký giải.'}

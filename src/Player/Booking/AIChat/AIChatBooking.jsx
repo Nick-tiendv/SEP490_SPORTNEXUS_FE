@@ -130,7 +130,7 @@ function AIChatBooking() {
   const handleSessionsScroll = (e) => {
     const el = e.currentTarget
     if (el.scrollHeight - el.scrollTop - el.clientHeight < 40 && sessionsPaging.hasMore && !sessionsPaging.loading) {
-      fetchSessions(sessionsPaging.page + 1).catch(() => showToast('⚠️ Không tải thêm được cuộc trò chuyện'))
+      fetchSessions(sessionsPaging.page + 1).catch(() => showToast('Không tải thêm được cuộc trò chuyện'))
     }
   }
 
@@ -186,9 +186,9 @@ function AIChatBooking() {
         setCurrentSessionId(null)
         history.resetHistory()
         setMessages([buildWelcomeMessage(userLocation)])
-        showToast('⚠️ Cuộc trò chuyện này không còn, đã mở cuộc trò chuyện mới')
+        showToast('Cuộc trò chuyện này không còn, đã mở cuộc trò chuyện mới')
       } else {
-        showToast('⚠️ Không thể tải lịch sử phiên này')
+        showToast('Không thể tải lịch sử phiên này')
       }
     } finally {
       setIsLoadingSession(false)
@@ -206,7 +206,7 @@ function AIChatBooking() {
       }
       history.resetHistory(newSession?.id || null)
       setMessages([buildWelcomeMessage(userLocation)])
-      showToast(reused ? '✨ Đã chuyển sang cuộc trò chuyện trống đang có' : '✨ Đã tạo phiên hội thoại mới với AI Concierge')
+      showToast(reused ? 'Đã chuyển sang cuộc trò chuyện trống đang có' : 'Đã tạo phiên hội thoại mới với AI Concierge')
     } catch (e) {
       console.warn('Lỗi tạo session:', e)
       setCurrentSessionId(null)
@@ -228,10 +228,10 @@ function AIChatBooking() {
         history.resetHistory()
         setMessages([buildWelcomeMessage(userLocation)])
       }
-      showToast('🗑️ Đã xóa cuộc trò chuyện')
+      showToast('Đã xóa cuộc trò chuyện')
     } catch (e) {
       console.warn('Lỗi xóa session:', e)
-      showToast('⚠️ Không thể xóa cuộc trò chuyện')
+      showToast('Không thể xóa cuộc trò chuyện')
     }
   }
 
@@ -317,7 +317,7 @@ function AIChatBooking() {
             id: uid('bot'),
             sender: 'bot',
             time: vnClock(new Date()),
-            text: `⚠️ ${info.message}`,
+            text: `${info.message}`,
           },
         ])
       }
@@ -330,7 +330,7 @@ function AIChatBooking() {
 
   // Làm mới đoạn chat & Cập nhật vị trí mới với người chơi ở thời điểm hiện tại
   const handleResetChat = () => {
-    showToast('📍 Đang định vị vị trí hiện tại của bạn...')
+    showToast('Đang định vị vị trí hiện tại của bạn...')
 
     const applyNewLoc = (newLoc) => {
       setUserLocation(newLoc)
@@ -340,7 +340,7 @@ function AIChatBooking() {
       setCurrentSessionId(null)
       history.resetHistory()
       setInputValue('')
-      showToast(`📍 Đã cập nhật vị trí: ${newLoc.name} (${newLoc.updatedAt})`)
+      showToast(`Đã cập nhật vị trí: ${newLoc.name} (${newLoc.updatedAt})`)
     }
 
     if ('geolocation' in navigator) {
@@ -368,7 +368,7 @@ function AIChatBooking() {
             isGps: false,
             updatedAt: nowStr,
           })
-          showToast('⚠️ Chưa lấy được GPS — vui lòng bật quyền vị trí hoặc nhập khu vực trong câu hỏi')
+          showToast('Chưa lấy được GPS — vui lòng bật quyền vị trí hoặc nhập khu vực trong câu hỏi')
         },
         { enableHighAccuracy: false, timeout: 15000, maximumAge: 300000 }
       )
@@ -383,7 +383,7 @@ function AIChatBooking() {
         isGps: false,
         updatedAt: nowStr,
       })
-      showToast('⚠️ Trình duyệt không hỗ trợ định vị GPS')
+      showToast('Trình duyệt không hỗ trợ định vị GPS')
     }
   }
 
@@ -392,7 +392,7 @@ function AIChatBooking() {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition
 
     if (!SpeechRecognition) {
-      showToast('⚠️ Trình duyệt chưa hỗ trợ Web Speech API. Vui lòng sử dụng Google Chrome/Edge!')
+      showToast('Trình duyệt chưa hỗ trợ Web Speech API. Vui lòng sử dụng Google Chrome/Edge.')
       return
     }
 
@@ -410,7 +410,7 @@ function AIChatBooking() {
 
       recognition.onstart = () => {
         setIsListening(true)
-        showToast('🎙️ Đang nghe... Hãy nói câu hỏi hoặc tiêu chí đặt sân của bạn!')
+        showToast('Đang nghe... Hãy nói câu hỏi hoặc tiêu chí đặt sân của bạn.')
       }
 
       recognition.onresult = (event) => {
@@ -424,9 +424,9 @@ function AIChatBooking() {
       recognition.onerror = (event) => {
         setIsListening(false)
         if (event.error === 'not-allowed') {
-          showToast('⚠️ Vui lòng cấp quyền truy cập Micro trên trình duyệt.')
+          showToast('Vui lòng cấp quyền truy cập Micro trên trình duyệt.')
         } else if (event.error === 'no-speech') {
-          showToast('Chưa nghe thấy âm thanh. Bạn vui lòng bấm micro và nói lại nhé!')
+          showToast('Chưa nghe thấy âm thanh. Bạn vui lòng bấm micro và nói lại nhé.')
         } else {
           showToast(`Không nhận diện được giọng nói (${event.error})`)
         }
@@ -441,7 +441,7 @@ function AIChatBooking() {
       recognition.start()
     } catch {
       setIsListening(false)
-      showToast('⚠️ Không thể khởi động Micro. Vui lòng thử lại!')
+      showToast('Không thể khởi động Micro. Vui lòng thử lại.')
     }
   }
 
@@ -501,7 +501,7 @@ function AIChatBooking() {
             className="snx-ai-bullet-row"
             style={{ display: 'flex', gap: '6px', alignItems: 'flex-start', marginBottom: '3px' }}
           >
-            <span style={{ color: '#10B981', flexShrink: 0, marginTop: '2px', fontSize: '11px' }}>●</span>
+            <span style={{ color: '#10B981', flexShrink: 0, marginTop: '2px', fontSize: '13px' }}>●</span>
             <div style={{ flex: 1, minWidth: 0 }}>{renderedParts}</div>
           </div>
         )
@@ -533,19 +533,19 @@ function AIChatBooking() {
       )}
 
       {/* Header */}
-      <div className="flex items-center justify-between p-4 bg-white rounded-t-2xl border border-b-0 border-emerald-900/10 shadow-sm">
+      <div className="flex items-center justify-between p-4 bg-white rounded-t-[20px] border border-b-0 border-emerald-900/10 shadow-sm">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-emerald-800 text-white flex items-center justify-center font-bold text-xl shadow-md">
-            🤖
+            
           </div>
           <div>
             <div className="flex items-center gap-2">
               <h1 className="font-bold text-lg text-emerald-950">SportNexus AI Concierge</h1>
-              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">
+              <span className="px-2 py-0.5 rounded-lg text-[13px] font-bold bg-emerald-100 text-emerald-800">
                 Trực tuyến 24/7
               </span>
             </div>
-            <p className="text-xs text-gray-500">
+            <p className="text-[13px] text-gray-500">
               Vị trí hiện tại: <strong>{userLocation.name}</strong> • Cập nhật lúc {userLocation.updatedAt || 'Hôm nay'}
             </p>
           </div>
@@ -558,7 +558,7 @@ function AIChatBooking() {
                 type="button"
                 onClick={() => setSessionsOpen((v) => !v)}
                 disabled={isLoadingSession}
-                className="px-2.5 py-1.5 rounded-lg text-xs font-bold text-gray-800 bg-gray-100 border border-gray-300 hover:bg-gray-200 flex items-center gap-1 transition-all"
+                className="px-2.5 py-1.5 rounded-lg text-[13px] font-bold text-gray-800 bg-gray-100 border border-gray-300 hover:bg-gray-200 flex items-center gap-1 transition-[color,background-color,border-color,box-shadow,transform,opacity]"
                 title="Các cuộc trò chuyện trước"
                 aria-expanded={sessionsOpen}
               >
@@ -605,7 +605,7 @@ function AIChatBooking() {
           <button
             type="button"
             onClick={handleCreateNewSession}
-            className="px-2.5 py-1.5 rounded-lg text-xs font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 flex items-center gap-1 transition-all"
+            className="px-2.5 py-1.5 rounded-lg text-[13px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 flex items-center gap-1 transition-[color,background-color,border-color,box-shadow,transform,opacity]"
             title="Tạo cuộc trò chuyện mới"
           >
             <span className="material-symbols-outlined text-[16px]">add_comment</span>
@@ -616,7 +616,7 @@ function AIChatBooking() {
             <button
               type="button"
               onClick={() => handleDeleteSession(currentSessionId)}
-              className="px-2 py-1.5 rounded-lg text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 hover:bg-rose-100 flex items-center gap-1 transition-all"
+              className="px-2 py-1.5 rounded-lg text-[13px] font-bold text-rose-700 bg-rose-50 border border-rose-200 hover:bg-rose-100 flex items-center gap-1 transition-[color,background-color,border-color,box-shadow,transform,opacity]"
               title="Xóa phiên chat này"
             >
               <span className="material-symbols-outlined text-[16px]">delete</span>
@@ -626,7 +626,7 @@ function AIChatBooking() {
           <button
             type="button"
             onClick={handleResetChat}
-            className="px-3 py-1.5 rounded-lg text-xs font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 flex items-center gap-1 transition-all"
+            className="px-3 py-1.5 rounded-lg text-[13px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 flex items-center gap-1 transition-[color,background-color,border-color,box-shadow,transform,opacity]"
             title="Làm mới đoạn chat & cập nhật vị trí hiện tại"
           >
             <span className="material-symbols-outlined text-[16px]">restart_alt</span>
@@ -635,7 +635,7 @@ function AIChatBooking() {
 
           <button
             onClick={() => navigate('/court-finder')}
-            className="px-3 py-1.5 rounded-lg text-xs font-bold text-white bg-emerald-800 hover:bg-emerald-900 flex items-center gap-1 transition-all"
+            className="px-3 py-1.5 rounded-lg text-[13px] font-bold text-white bg-emerald-800 hover:bg-emerald-900 flex items-center gap-1 transition-[color,background-color,border-color,box-shadow,transform,opacity]"
           >
             <span className="material-symbols-outlined text-[16px]">map</span>
             Bản Đồ
@@ -658,7 +658,7 @@ function AIChatBooking() {
         {messages.map((msg) => (
           <div key={msg.id} className={`snx-ai-msg ${msg.sender === 'user' ? 'is-user' : 'is-bot'}`}>
             {msg.sender === 'bot' && (
-              <div className="snx-ai-msg-avatar">🤖</div>
+              <div className="snx-ai-msg-avatar"><span className="material-symbols-outlined" aria-hidden="true">smart_toy</span></div>
             )}
 
             <div className="snx-ai-msg-content max-w-2xl">
@@ -700,7 +700,7 @@ function AIChatBooking() {
 
         {isTyping && (
           <div className="snx-ai-msg is-bot">
-            <div className="snx-ai-msg-avatar">🤖</div>
+            <div className="snx-ai-msg-avatar"><span className="material-symbols-outlined" aria-hidden="true">smart_toy</span></div>
             <div className="snx-ai-typing">
               <div className="snx-ai-dots">
                 <span />
@@ -714,7 +714,7 @@ function AIChatBooking() {
       </div>
 
       {/* Input Area */}
-      <div className="p-3 bg-white rounded-b-2xl border border-t-0 border-emerald-900/10 shadow-sm flex flex-col gap-2">
+      <div className="p-3 bg-white rounded-b-[20px] border border-t-0 border-emerald-900/10 shadow-sm flex flex-col gap-2">
         {isListening && (
           <div className="snx-ai-listening-indicator">
             <div className="snx-ai-listening-dots">

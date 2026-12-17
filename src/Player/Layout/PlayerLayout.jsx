@@ -89,7 +89,7 @@ function PlayerLayout() {
             close
           </span>
         ) : (
-          <span style={{ fontSize: '26px', lineHeight: 1 }}>🤖</span>
+          <span className="material-symbols-outlined" style={{ fontSize: '26px', lineHeight: 1 }} aria-hidden="true">smart_toy</span>
         )}
 
         {/* Pulse ring animation */}

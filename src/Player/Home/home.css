@@ -2,8 +2,6 @@
    Thứ tự: hero (ảnh theo môn, lời chào, trận sắp tới, lối tắt có ảnh, lọc môn) → gợi ý → tìm sân → kèo đang thiếu người.
    Thang chữ: 28 / 20 / 16 / 14 / 13 / 12. Bo góc: 8 (nhỏ) · 10 (nút, ô) · 14 (thẻ, khối) · 999 (viên). */
 
-/* Bỏ ảnh nền thể thao của layout Player ở Trang chủ cho dễ đọc */
-.sport-animated-bg:has(.hm-page)::before { display: none; }
 
 .hm-page {
   --hm-green: var(--snx-green-600);
@@ -50,7 +48,7 @@
 .hm-tags { display: flex; flex-wrap: wrap; gap: 4px; }
 .hm-tag {
   display: inline-flex; align-items: center; padding: 2px 10px; border-radius: 999px; white-space: nowrap;
-  background: var(--sport-bg, var(--hm-tint-2)); color: var(--sport, var(--hm-green-dark)); font-size: 12px; font-weight: 700;
+  background: var(--sport-bg, var(--hm-tint-2)); color: var(--sport, var(--hm-green-dark)); font-size: 13px; font-weight: 700;
 }
 @media (max-width: 720px) {
   .hm-chips { flex-wrap: nowrap; overflow-x: auto; margin: 0 -12px; padding: 0 12px 4px; scrollbar-width: none; }
@@ -62,7 +60,7 @@
 .hm-split .snx-card { margin: 0 !important; }
 
 /* Hero tràn mép: bù padding của .snx-page để ảnh sát header và 2 mép, không bo góc.
-   Lớp phủ xanh đậm cho chữ đủ tương phản; 150px cuối tan dần vào nền trang (--snx-player-bg). */
+   Lớp phủ xanh đậm cho chữ đủ tương phản; 150px cuối tan dần vào nền trang (--snx-player-veil: lớp phủ trên ảnh nền). */
 .hm-hero { position: relative; isolation: isolate; overflow: hidden; margin: -24px -28px 0; background: #0f2017; }
 .hm-hero-photo {
   position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; object-position: 65% 35%;
@@ -71,7 +69,7 @@
 .hm-hero::before {
   content: ''; position: absolute; inset: 0; z-index: -1;
   background:
-    linear-gradient(0deg, var(--snx-player-bg, #e7f3eb) 0%, color-mix(in srgb, var(--snx-player-bg, #e7f3eb) 85%, transparent) 56px, transparent 150px),
+    linear-gradient(0deg, var(--snx-player-veil, #e7f3eb) 0%, color-mix(in srgb, var(--snx-player-veil, #e7f3eb) 85%, transparent) 56px, transparent 150px),
     linear-gradient(90deg, rgba(9, 24, 15, .94) 0%, rgba(9, 24, 15, .8) 36%, rgba(9, 24, 15, .35) 66%, rgba(9, 24, 15, .12) 100%),
     linear-gradient(0deg, rgba(9, 24, 15, .8) 150px, rgba(9, 24, 15, 0) 70%);
 }
@@ -85,7 +83,7 @@
 .hm-hero + .hm-wrap { position: relative; margin-top: -56px; }
 .hm-hero :is(a, button):focus-visible { outline-color: #86efac; }
 .hm-hero-copy { flex: 1 1 420px; max-width: 620px; display: flex; flex-direction: column; gap: 14px; }
-.hm-hero-eyebrow { display: flex; align-items: center; gap: 12px; font-size: 12px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: #86efac; }
+.hm-hero-eyebrow { display: flex; align-items: center; gap: 12px; font-size: 13px; font-weight: 700;color: #86efac; }
 .hm-hero-eyebrow::before { content: ''; width: 28px; height: 1px; background: currentColor; }
 .hm-hero h1 { margin: 0; font-size: 52px; line-height: 1.05; font-weight: 800; letter-spacing: -.01em; color: #f7fbf8; text-wrap: balance; }
 .hm-hero h1 em { font-style: italic; font-weight: 700; color: #bbf7d0; }
@@ -94,9 +92,9 @@
 /* Trận sắp tới: thẻ kính mờ góc phải */
 .hm-hero-next {
   flex: 0 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 6px; padding: 18px 20px; border: 1px solid rgba(255, 255, 255, .24);
-  border-radius: 18px; background: rgba(255, 255, 255, .12); color: #fff; -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  border-radius: 20px; background: rgba(255, 255, 255, .12); color: #fff; -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
 }
-.hm-hero-next-label { font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #86efac; }
+.hm-hero-next-label { font-size: 13px; font-weight: 700;color: #86efac; }
 .hm-hero-next-time { font-size: 24px; line-height: 1.2; font-weight: 800; font-variant-numeric: tabular-nums; }
 .hm-hero-next-place { font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
 .hm-hero-next-meta { font-size: 13px; color: #dfeee3; overflow-wrap: anywhere; }
@@ -109,7 +107,7 @@
 .hm-quick { flex-basis: 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
 .hm-quick-card {
   position: relative; isolation: isolate; display: flex; flex-direction: column; justify-content: flex-end; min-width: 0; min-height: 210px;
-  border: 1px solid rgba(255, 255, 255, .16); border-radius: 18px; overflow: hidden; background: #12261a; color: #fff; text-decoration: none;
+  border: 1px solid rgba(255, 255, 255, .16); border-radius: 20px; overflow: hidden; background: #12261a; color: #fff; text-decoration: none;
   box-shadow: 0 14px 30px rgba(0, 0, 0, .28); transition: transform 200ms var(--hm-ease-out), box-shadow 200ms ease, border-color 200ms ease;
 }
 .hm-quick-card::before {
@@ -142,7 +140,7 @@
   .hm-hero { margin: -16px -12px 0; }
   .hm-hero::before {
     background:
-      linear-gradient(0deg, var(--snx-player-bg, #e7f3eb) 0%, color-mix(in srgb, var(--snx-player-bg, #e7f3eb) 85%, transparent) 40px, transparent 110px),
+      linear-gradient(0deg, var(--snx-player-veil, #e7f3eb) 0%, color-mix(in srgb, var(--snx-player-veil, #e7f3eb) 85%, transparent) 40px, transparent 110px),
       linear-gradient(0deg, rgba(9, 24, 15, .9) 0%, rgba(9, 24, 15, .72) 100%);
   }
   .hm-hero-inner { gap: 18px; padding: 28px 12px 110px; }
@@ -176,7 +174,7 @@
 }
 .hm-tab:hover { color: var(--hm-ink); }
 .hm-tab[aria-pressed='true'] { background: #fff; color: var(--hm-green-dark); font-weight: 700; box-shadow: 0 1px 2px rgba(15, 23, 42, .08); }
-.hm-tab small { margin-left: 6px; font-size: 12px; color: var(--hm-text-2); }
+.hm-tab small { margin-left: 6px; font-size: 13px; color: var(--hm-text-2); }
 
 /* Thẻ */
 .hm-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 14px; }
@@ -195,7 +193,7 @@
 .hm-card-why { font-size: 13px; color: var(--hm-green-dark); }
 .hm-card-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 12px; }
 .hm-card-price { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.hm-badge { display: inline-block; padding: 2px 9px; border-radius: 999px; background: #fff; color: var(--hm-ink); font-size: 12px; font-weight: 700; white-space: nowrap; }
+.hm-badge { display: inline-block; padding: 2px 9px; border-radius: 999px; background: #fff; color: var(--hm-ink); font-size: 13px; font-weight: 700; white-space: nowrap; }
 .hm-badge--match { background: var(--hm-green); color: #fff; }
 .hm-badge--short { background: #fef3c7; color: #92400e; }
 .hm-badge--warn { background: #fef3c7; color: #92400e; }
@@ -204,7 +202,7 @@
 .hm-list { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr)); column-gap: 40px; }
 .hm-list-row { position: relative; display: flex; align-items: center; gap: 16px; min-width: 0; padding: 16px 2px; border-bottom: 1px solid var(--hm-line-2); }
 .hm-list-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.hm-list-kicker { font-size: 12px; font-weight: 700; color: var(--sport, var(--hm-green-dark)); }
+.hm-list-kicker { font-size: 13px; font-weight: 700; color: var(--sport, var(--hm-green-dark)); }
 .hm-list-title { font-size: 16px; line-height: 1.35; font-weight: 700; color: var(--hm-ink); text-decoration: none; overflow-wrap: anywhere; }
 .hm-list-title::after { content: ''; position: absolute; inset: 0; }
 .hm-list-row:hover .hm-list-title { color: var(--hm-green); }
@@ -239,7 +237,7 @@
 .hm-row { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 14px 2px; border-bottom: 1px solid var(--hm-line-2); }
 .hm-row-time { flex-shrink: 0; display: grid; place-items: center; align-content: center; width: 60px; height: 60px; border-radius: var(--hm-r-md); background: var(--sport-bg, var(--hm-tint)); color: var(--sport, var(--hm-ink)); }
 .hm-row-time strong { font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.hm-row-time span { font-size: 12px; color: var(--hm-text-2); }
+.hm-row-time span { font-size: 13px; color: var(--hm-text-2); }
 .hm-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .hm-row-title { font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
 

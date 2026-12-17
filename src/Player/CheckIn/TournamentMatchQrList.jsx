@@ -49,7 +49,7 @@ function MatchQr({ match }) {
           {timeText(match.startTime, match.endTime)}{match.courtName ? ` · ${match.courtName}` : ''}
         </div>
         {status === 'ACTIVE' && !match.qrCode && (
-          <div className="snx-muted" style={{ marginTop: 4, fontSize: 12.5 }}>Chưa có mã điểm danh cho trận này.</div>
+          <div className="snx-muted" style={{ marginTop: 4, fontSize: 13 }}>Chưa có mã điểm danh cho trận này.</div>
         )}
       </div>
     </div>

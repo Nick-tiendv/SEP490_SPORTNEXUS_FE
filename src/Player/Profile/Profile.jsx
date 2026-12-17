@@ -30,6 +30,7 @@ import { enrichPlayerBookings } from '../../api/player/bookingApi.js'
 import { uploadImage } from '../../api/player/uploadApi.js'
 import { canEscalateComplaint } from '../../CourtOwner/Tournament/tournamentRules.js'
 import IdentityVerificationRow from './IdentityVerification.jsx'
+import './profile.css'
 import { clearPhoneVerification, confirmPhoneCode, isFirebasePhoneEnabled, sendPhoneCode } from '../../Auth/firebasePhone.js'
 import {
   getMyFacilityReviews,
@@ -89,13 +90,13 @@ const validateSetPasswordForm = (form) => {
 // Nhận diện biểu tượng và màu sắc hiển thị theo tên môn từ API danh mục (không dùng catalog môn cố định)
 const getSportVisual = (sportName = '') => {
   const lower = String(sportName || '').toLowerCase()
-  if (lower.includes('cầu lông') || lower.includes('badminton')) return { icon: '🏸', color: '#15803D', bgColor: '#DCFCE7' }
-  if (lower.includes('pickleball') || lower.includes('bóng bàn')) return { icon: '🏓', color: '#0284C7', bgColor: '#E0F2FE' }
-  if (lower.includes('bóng đá') || lower.includes('football') || lower.includes('futsal')) return { icon: '⚽', color: '#2563EB', bgColor: '#EFF6FF' }
-  if (lower.includes('bóng rổ') || lower.includes('basketball')) return { icon: '🏀', color: '#EA580C', bgColor: '#FFF7ED' }
-  if (lower.includes('tennis') || lower.includes('quần vợt')) return { icon: '🎾', color: '#65A30D', bgColor: '#F7FEE7' }
-  if (lower.includes('bóng chuyền') || lower.includes('volleyball')) return { icon: '🏐', color: '#F59E0B', bgColor: '#FEF3C7' }
-  return { icon: '🏅', color: '#15803D', bgColor: '#DCFCE7' }
+  if (lower.includes('cầu lông') || lower.includes('badminton')) return { icon: '', color: '#15803D', bgColor: '#DCFCE7' }
+  if (lower.includes('pickleball') || lower.includes('bóng bàn')) return { icon: '', color: '#0284C7', bgColor: '#E0F2FE' }
+  if (lower.includes('bóng đá') || lower.includes('football') || lower.includes('futsal')) return { icon: '', color: '#2563EB', bgColor: '#EFF6FF' }
+  if (lower.includes('bóng rổ') || lower.includes('basketball')) return { icon: '', color: '#EA580C', bgColor: '#FFF7ED' }
+  if (lower.includes('tennis') || lower.includes('quần vợt')) return { icon: '', color: '#65A30D', bgColor: '#F7FEE7' }
+  if (lower.includes('bóng chuyền') || lower.includes('volleyball')) return { icon: '', color: '#F59E0B', bgColor: '#FEF3C7' }
+  return { icon: '', color: '#15803D', bgColor: '#DCFCE7' }
 }
 
 // Chuyển một môn từ backend sang dạng thẻ hiển thị (trình độ hiển thị lấy từ khảo sát/Elo GET /api/v1/ratings/me).
@@ -133,6 +134,20 @@ const FAIR_PLAY_SOURCES = {
   ADMIN: { label: 'Quản trị viên điều chỉnh', icon: 'admin_panel_settings' },
 }
 
+// Một dòng trong danh sách "Tài khoản & Tiện ích"
+function ProfileMenuRow({ icon, label, end, danger = false, onClick }) {
+  return (
+    <button type="button" className={`pf-menu-row${danger ? ' pf-menu-row--danger' : ''}`} onClick={onClick}>
+      <span className="material-symbols-outlined pf-menu-icon" aria-hidden="true">{icon}</span>
+      <span className="pf-menu-label">{label}</span>
+      <span className="pf-menu-end">
+        {end}
+        <span className="material-symbols-outlined pf-menu-chevron" aria-hidden="true">chevron_right</span>
+      </span>
+    </button>
+  )
+}
+
 function FairPlayHistoryRow({ item }) {
   const delta = Number(item.delta) || 0
   const up = delta >= 0
@@ -146,7 +161,7 @@ function FairPlayHistoryRow({ item }) {
         display: 'flex',
         alignItems: 'center',
         gap: '12px',
-        borderRadius: '16px',
+        borderRadius: '20px',
         padding: '12px 16px',
         background: '#FAFCFA',
         border: '1px solid rgba(45, 95, 63, 0.1)',
@@ -169,7 +184,7 @@ function FairPlayHistoryRow({ item }) {
       </div>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: '14px', fontWeight: 700, color: '#1F2937' }}>{src.label}</div>
-        <div style={{ fontSize: '12px', color: '#6B7280', marginTop: '2px' }}>
+        <div style={{ fontSize: '13px', color: '#6B7280', marginTop: '2px' }}>
           {item.reason}{when && ` • ${when}`}
         </div>
       </div>
@@ -178,7 +193,7 @@ function FairPlayHistoryRow({ item }) {
           {up ? '+' : ''}{delta}
         </div>
         {item.scoreAfter != null && (
-          <div style={{ fontSize: '11px', color: '#6B7280' }}>còn {Number(item.scoreAfter)}/100</div>
+          <div style={{ fontSize: '13px', color: '#6B7280' }}>còn {Number(item.scoreAfter)}/100</div>
         )}
       </div>
     </div>
@@ -333,11 +348,11 @@ export default function Profile() {
     if (!file) return
     const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp']
     if (file.type && !allowedTypes.includes(file.type.toLowerCase())) {
-      triggerToast('⚠️ Chỉ hỗ trợ ảnh đại diện định dạng JPG, PNG hoặc WEBP!')
+      triggerToast('Chỉ hỗ trợ ảnh đại diện định dạng JPG, PNG hoặc WEBP.')
       return
     }
     if (file.size > 5 * 1024 * 1024) {
-      triggerToast('⚠️ Dung lượng ảnh đại diện không được vượt quá 5MB!')
+      triggerToast('Dung lượng ảnh đại diện không được vượt quá 5MB.')
       return
     }
     setAvatarUploading(true)
@@ -347,9 +362,9 @@ export default function Profile() {
       setProfile((prev) => ({ ...prev, avatarUrl: newUrl }))
       setEditForm((prev) => ({ ...prev, avatarUrl: newUrl }))
       window.dispatchEvent(new CustomEvent('player-profile-updated', { detail: { ...profile, avatarUrl: newUrl } }))
-      triggerToast('🎉 Tải ảnh đại diện thành công!')
+      triggerToast('Tải ảnh đại diện thành công.')
     } catch (err) {
-      triggerToast(`⚠️ ${err?.message || 'Không thể tải ảnh đại diện'}`)
+      triggerToast(`${err?.message || 'Không thể tải ảnh đại diện'}`)
     } finally {
       setAvatarUploading(false)
     }
@@ -364,7 +379,7 @@ export default function Profile() {
     setSubmittingPassword(true)
     try {
       await changePassword(passwordForm)
-      triggerToast('🎉 Đổi mật khẩu thành công!')
+      triggerToast('Đổi mật khẩu thành công.')
       setPasswordForm({ oldPassword: '', newPassword: '', confirmPassword: '' })
       setPasswordErrors({})
       setShowSecurityModal(false)
@@ -376,7 +391,7 @@ export default function Profile() {
       } else {
         setPasswordErrors({ general: msg })
       }
-      triggerToast(`⚠️ ${msg}`)
+      triggerToast(`${msg}`)
     } finally {
       setSubmittingPassword(false)
     }
@@ -388,27 +403,27 @@ export default function Profile() {
   const [phoneBusy, setPhoneBusy] = useState(false)
   const handleSendPhoneCode = async () => {
     if (!phoneInput.trim()) {
-      triggerToast('⚠️ Vui lòng nhập số điện thoại mới')
+      triggerToast('Vui lòng nhập số điện thoại mới')
       return
     }
     if (!isFirebasePhoneEnabled) {
-      triggerToast('⚠️ Chưa cấu hình xác thực số điện thoại (Firebase). Vui lòng liên hệ quản trị viên.')
+      triggerToast('Chưa cấu hình xác thực số điện thoại (Firebase). Vui lòng liên hệ quản trị viên.')
       return
     }
     setPhoneBusy(true)
     try {
       await sendPhoneCode(phoneInput.trim())
       setPhoneCodeSent(true)
-      triggerToast('📩 Đã gửi mã OTP tới số điện thoại mới.')
+      triggerToast('Đã gửi mã OTP tới số điện thoại mới.')
     } catch (err) {
-      triggerToast(`⚠️ ${err?.message || 'Không gửi được mã OTP'}`)
+      triggerToast(`${err?.message || 'Không gửi được mã OTP'}`)
     } finally {
       setPhoneBusy(false)
     }
   }
   const handleUpdatePhone = async () => {
     if (!phoneOtp.trim()) {
-      triggerToast('⚠️ Vui lòng nhập mã OTP')
+      triggerToast('Vui lòng nhập mã OTP')
       return
     }
     setPhoneBusy(true)
@@ -419,9 +434,9 @@ export default function Profile() {
       setProfile((prev) => ({ ...prev, phone: res?.phone || phoneInput.trim() }))
       setPhoneCodeSent(false)
       setPhoneOtp('')
-      triggerToast('🎉 Đã đổi số điện thoại thành công!')
+      triggerToast('Đã đổi số điện thoại thành công.')
     } catch (err) {
-      triggerToast(`⚠️ ${err?.message || 'Lỗi cập nhật số điện thoại'}`)
+      triggerToast(`${err?.message || 'Lỗi cập nhật số điện thoại'}`)
     } finally {
       setPhoneBusy(false)
     }
@@ -432,9 +447,9 @@ export default function Profile() {
     try {
       await sendEmailOtp()
       setOtpSent(true)
-      triggerToast('📧 Đã gửi mã OTP đến email của bạn!')
+      triggerToast('Đã gửi mã OTP đến email của bạn.')
     } catch (err) {
-      triggerToast(`⚠️ ${err?.message || 'Không thể gửi OTP'}`)
+      triggerToast(`${err?.message || 'Không thể gửi OTP'}`)
     }
   }
 
@@ -443,11 +458,11 @@ export default function Profile() {
     if (!emailOtp.trim()) return
     try {
       await verifyEmail({ otpCode: emailOtp.trim() })
-      triggerToast('🎉 Xác thực email thành công!')
+      triggerToast('Xác thực email thành công.')
       setEmailOtp('')
       setOtpSent(false)
     } catch (err) {
-      triggerToast(`⚠️ ${err?.message || 'Mã OTP không hợp lệ'}`)
+      triggerToast(`${err?.message || 'Mã OTP không hợp lệ'}`)
     }
   }
 
@@ -460,7 +475,7 @@ export default function Profile() {
     setSubmittingSetPassword(true)
     try {
       await setPassword(setPasswordFormData)
-      triggerToast('🎉 Thiết lập mật khẩu thành công!')
+      triggerToast('Thiết lập mật khẩu thành công.')
       setSetPasswordFormData({ newPassword: '', confirmPassword: '' })
       setSetPwdErrors({})
       setProfile((prev) => ({ ...prev, hasPassword: true }))
@@ -469,7 +484,7 @@ export default function Profile() {
     } catch (err) {
       const msg = err?.message || 'Không thể thiết lập mật khẩu'
       setSetPwdErrors({ general: msg })
-      triggerToast(`⚠️ ${msg}`)
+      triggerToast(`${msg}`)
     } finally {
       setSubmittingSetPassword(false)
     }
@@ -495,10 +510,10 @@ export default function Profile() {
     setSavingNotifSettings(true)
     try {
       await updateNotificationSettings(notifSettingTypes)
-      triggerToast('✅ Đã lưu cài đặt thông báo!')
+      triggerToast('Đã lưu cài đặt thông báo.')
       setShowNotificationModal(false)
     } catch (err) {
-      triggerToast(`⚠️ ${err?.message || 'Không thể lưu cài đặt thông báo'}`)
+      triggerToast(`${err?.message || 'Không thể lưu cài đặt thông báo'}`)
     } finally {
       setSavingNotifSettings(false)
     }
@@ -512,13 +527,13 @@ export default function Profile() {
       logout()
       navigate('/login')
     } catch (err) {
-      triggerToast(`⚠️ ${err?.message || 'Không thể đăng xuất các thiết bị'}`)
+      triggerToast(`${err?.message || 'Không thể đăng xuất các thiết bị'}`)
     }
   }
 
   // Xóa tài khoản vĩnh viễn: DELETE /api/auth/me
   const handleDeleteAccount = async () => {
-    if (!(await confirmDialog('Bạn có chắc chắn muốn xóa vĩnh viễn tài khoản SportNexus không? Dữ liệu không thể khôi phục!'))) return
+    if (!(await confirmDialog('Bạn có chắc chắn muốn xóa vĩnh viễn tài khoản SportNexus không? Dữ liệu không thể khôi phục.'))) return
     try {
       await deleteMyAccount()
       triggerToast('Tài khoản đã được xóa.')
@@ -526,7 +541,7 @@ export default function Profile() {
       logout()
       navigate('/login', { replace: true })
     } catch (err) {
-      triggerToast(`⚠️ ${err?.message || 'Không thể xóa tài khoản'}`)
+      triggerToast(`${err?.message || 'Không thể xóa tài khoản'}`)
     }
   }
 
@@ -534,16 +549,16 @@ export default function Profile() {
   const handleCreateReport = async (e) => {
     if (e) e.preventDefault()
     if (!newReportForm.description || newReportForm.description.trim().length < 10) {
-      triggerToast('⚠️ Vui lòng nhập mô tả khiếu nại tối thiểu 10 ký tự!')
+      triggerToast('Vui lòng nhập mô tả khiếu nại tối thiểu 10 ký tự.')
       return
     }
     if (!newReportForm.bookingId) {
-      triggerToast('⚠️ Vui lòng chọn đơn đặt sân cần khiếu nại!')
+      triggerToast('Vui lòng chọn đơn đặt sân cần khiếu nại.')
       return
     }
     const reason = newReportForm.reasonId || reportReasons[0]?.code
     if (!reason) {
-      triggerToast('⚠️ Vui lòng chọn lý do khiếu nại!')
+      triggerToast('Vui lòng chọn lý do khiếu nại.')
       return
     }
     setSubmittingReport(true)
@@ -561,7 +576,7 @@ export default function Profile() {
       loadReportData()
       setSupportTab('my_reports')
     } catch (err) {
-      triggerToast(`⚠️ ${err?.message || 'Không thể gửi khiếu nại'}`)
+      triggerToast(`${err?.message || 'Không thể gửi khiếu nại'}`)
     } finally {
       setSubmittingReport(false)
     }
@@ -570,14 +585,14 @@ export default function Profile() {
   // Khiếu nại kết quả trận không đồng ý với BTC: chuyển Admin (POST /match-complaints/{id}/escalate, 1 lần)
   const [escalating, setEscalating] = useState(null) // { id, reason }
   const handleEscalateReport = async () => {
-    if (!escalating?.reason.trim()) { triggerToast('⚠️ Nhập lý do chuyển Admin.'); return }
+    if (!escalating?.reason.trim()) { triggerToast('Nhập lý do chuyển Admin.'); return }
     try {
       await escalateMatchComplaint(escalating.id, escalating.reason.trim())
       triggerToast('Đã chuyển khiếu nại lên Admin phân xử.')
       setEscalating(null)
       loadReportData()
     } catch (err) {
-      triggerToast(`⚠️ ${err?.message || 'Không chuyển được khiếu nại'}`)
+      triggerToast(`${err?.message || 'Không chuyển được khiếu nại'}`)
     }
   }
 
@@ -589,7 +604,7 @@ export default function Profile() {
       triggerToast('Đã rút khiếu nại thành công.')
       loadReportData()
     } catch (err) {
-      triggerToast(`⚠️ ${err?.message || 'Không thể rút khiếu nại'}`)
+      triggerToast(`${err?.message || 'Không thể rút khiếu nại'}`)
     }
   }
 
@@ -601,14 +616,14 @@ export default function Profile() {
       triggerToast('Đã xóa đánh giá cơ sở.')
       loadMyFacilityReviews()
     } catch (err) {
-      triggerToast(`⚠️ ${err?.message || 'Không thể xóa đánh giá'}`)
+      triggerToast(`${err?.message || 'Không thể xóa đánh giá'}`)
     }
   }
 
   // Cập nhật đánh giá cơ sở: PUT /api/v1/facility-reviews/{reviewId}
   const handleUpdateFacilityReview = async (reviewId) => {
     if (!editFacilityComment || editFacilityComment.trim().length < 10) {
-      triggerToast('⚠️ Vui lòng nhập nội dung đánh giá tối thiểu 10 ký tự!')
+      triggerToast('Vui lòng nhập nội dung đánh giá tối thiểu 10 ký tự.')
       return
     }
     try {
@@ -616,11 +631,11 @@ export default function Profile() {
         rating: editFacilityRating,
         comment: editFacilityComment.trim(),
       })
-      triggerToast('Đã cập nhật đánh giá cơ sở thành công!')
+      triggerToast('Đã cập nhật đánh giá cơ sở thành công.')
       setEditingFacilityReview(null)
       loadMyFacilityReviews()
     } catch (err) {
-      triggerToast(`⚠️ ${err?.message || 'Không thể cập nhật đánh giá'}`)
+      triggerToast(`${err?.message || 'Không thể cập nhật đánh giá'}`)
     }
   }
 
@@ -696,7 +711,7 @@ export default function Profile() {
       })
       setFairPlayHistory(Array.isArray(fp.history?.items) ? fp.history.items : (Array.isArray(fp.adjustments) ? fp.adjustments : []))
       if (u.phone || u.phoneNumber) setPhoneInput(u.phone || u.phoneNumber)
-      if (me.status === 'rejected') triggerToast(`⚠️ ${me.reason?.message || 'Không tải được hồ sơ.'}`)
+      if (me.status === 'rejected') triggerToast(`${me.reason?.message || 'Không tải được hồ sơ.'}`)
     })
     Promise.allSettled([getMySports(), getSportCategories(), getMyRatings(), getMyAssessments()])
       .then(([mineRes, categoriesRes, ratingsRes, assessmentsRes]) => {
@@ -726,7 +741,7 @@ export default function Profile() {
   const saveSports = async (next, successText) => {
     const missing = next.find((s) => !s.sportCategoryId)
     if (missing) {
-      triggerToast(`⚠️ Môn "${missing.name}" chưa có trong danh mục của hệ thống.`)
+      triggerToast(`Môn "${missing.name}" chưa có trong danh mục của hệ thống.`)
       return false
     }
     try {
@@ -740,7 +755,7 @@ export default function Profile() {
       if (successText) triggerToast(successText)
       return true
     } catch (error) {
-      triggerToast(`⚠️ ${error?.message || 'Không lưu được môn thể thao.'}`)
+      triggerToast(`${error?.message || 'Không lưu được môn thể thao.'}`)
       return false
     }
   }
@@ -760,7 +775,7 @@ export default function Profile() {
   const handleSaveNewSport = async () => {
     const category = sportCategories.find((c) => String(c.id) === String(newSportForm.sportCategoryId))
     if (!category) {
-      triggerToast('⚠️ Vui lòng chọn một môn thể thao trong danh mục hệ thống!')
+      triggerToast('Vui lòng chọn một môn thể thao trong danh mục hệ thống.')
       return
     }
 
@@ -768,7 +783,7 @@ export default function Profile() {
       (s) => String(s.sportCategoryId) === String(category.id) || s.name.toLowerCase() === category.name.toLowerCase()
     )
     if (isDuplicate) {
-      triggerToast(`⚠️ Môn "${category.name}" đã có sẵn trong danh sách kỹ năng của bạn!`)
+      triggerToast(`Môn "${category.name}" đã có sẵn trong danh sách kỹ năng của bạn.`)
       return
     }
 
@@ -786,7 +801,7 @@ export default function Profile() {
       bgColor: visual.bgColor,
     }
 
-    if (await saveSports([...sportsData, newSport], `🎉 Đã thêm môn ${newSport.name} vào hồ sơ!`)) {
+    if (await saveSports([...sportsData, newSport], `Đã thêm môn ${newSport.name} vào hồ sơ.`)) {
       setShowAddSportModal(false)
     }
   }
@@ -794,14 +809,14 @@ export default function Profile() {
   // Xóa môn thể thao khỏi danh sách kỹ năng: PUT /api/auth/me/sports (cho phép xóa cả môn cuối cùng)
   const handleDeleteSport = async (sport) => {
     if ((await confirmDialog(`Bạn có chắc chắn muốn xóa môn "${sport.name}" khỏi danh sách trình độ kỹ năng?`))) {
-      saveSports(sportsData.filter((s) => s.id !== sport.id), `🗑️ Đã xóa môn ${sport.name} khỏi danh sách kỹ năng.`)
+      saveSports(sportsData.filter((s) => s.id !== sport.id), `Đã xóa môn ${sport.name} khỏi danh sách kỹ năng.`)
     }
   }
 
   // Lưu Form Edit Profile
   const handleSaveProfile = async () => {
     if (!editForm.name?.trim()) {
-      triggerToast('⚠️ Vui lòng nhập họ tên.')
+      triggerToast('Vui lòng nhập họ tên.')
       return
     }
     // Họ tên và giới thiệu lưu lên backend (PUT /api/auth/me). Tên đăng nhập (handle) bị khóa, không gửi.
@@ -810,7 +825,7 @@ export default function Profile() {
     try {
       saved = await updateMyProfile({ fullName: editForm.name.trim(), avatarUrl: profile.avatarUrl ?? null, bio: editForm.bio ?? '' })
     } catch (error) {
-      triggerToast(`⚠️ ${error?.message || 'Không cập nhật được hồ sơ.'}`)
+      triggerToast(`${error?.message || 'Không cập nhật được hồ sơ.'}`)
       return
     }
     setProfile((prev) => ({
@@ -821,7 +836,7 @@ export default function Profile() {
     }))
     window.dispatchEvent(new CustomEvent('player-profile-updated', { detail: { name: saved?.fullName || editForm.name.trim() } }))
     setShowEditModal(false)
-    triggerToast('✅ Cập nhật thông tin hồ sơ người chơi thành công!')
+    triggerToast('Cập nhật thông tin hồ sơ người chơi thành công.')
   }
 
   return (
@@ -837,7 +852,7 @@ export default function Profile() {
             background: 'linear-gradient(135deg, #15803D 0%, #166534 100%)',
             color: '#fff',
             padding: '12px 20px',
-            borderRadius: '14px',
+            borderRadius: '12px',
             fontWeight: 700,
             fontSize: '14px',
             boxShadow: '0 8px 24px rgba(21, 128, 61, 0.35)',
@@ -865,7 +880,7 @@ export default function Profile() {
           background: 'rgba(255, 255, 255, 0.85)',
           backdropFilter: 'blur(16px)',
           padding: '14px 20px',
-          borderRadius: '18px',
+          borderRadius: '20px',
           border: '1px solid rgba(45, 95, 63, 0.12)',
           boxShadow: '0 4px 16px rgba(45, 95, 63, 0.04)',
         }}
@@ -885,7 +900,7 @@ export default function Profile() {
               justifyContent: 'center',
               color: '#374151',
               cursor: 'pointer',
-              transition: 'all 0.2s',
+              transition: 'background-color 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.2s, transform 0.2s, opacity 0.2s',
               boxShadow: '0 1px 4px rgba(0,0,0,0.04)',
             }}
             onMouseEnter={(e) => {
@@ -918,7 +933,7 @@ export default function Profile() {
             <p
               style={{
                 margin: 0,
-                fontSize: '12.5px',
+                fontSize: '13px',
                 color: '#6B7280',
                 fontWeight: 500,
               }}
@@ -949,7 +964,7 @@ export default function Profile() {
               fontWeight: 700,
               cursor: 'pointer',
               boxShadow: '0 4px 12px rgba(21, 128, 61, 0.25)',
-              transition: 'all 0.2s',
+              transition: 'background-color 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.2s, transform 0.2s, opacity 0.2s',
             }}
             onMouseEnter={(e) => {
               e.currentTarget.style.transform = 'translateY(-1px)'
@@ -984,7 +999,7 @@ export default function Profile() {
           <div
             style={{
               background: 'linear-gradient(180deg, #FFFFFF 0%, #F6FAF7 100%)',
-              borderRadius: '24px',
+              borderRadius: '20px',
               border: '1px solid rgba(45, 95, 63, 0.14)',
               boxShadow: '0 10px 30px rgba(45, 95, 63, 0.06)',
               overflow: 'hidden',
@@ -1137,6 +1152,7 @@ export default function Profile() {
 
                 {/* Badge: Người chơi uy tín (GET /api/v1/fair-play/me) */}
                 <div
+                  role="button" tabIndex={0} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click() } }}
                   onClick={() => setShowAllReviewsModal(true)}
                   title="Nhấn để xem chi tiết điểm Fair Play & đánh giá"
                   style={{
@@ -1147,7 +1163,7 @@ export default function Profile() {
                     display: 'flex',
                     alignItems: 'center',
                     gap: '5px',
-                    fontSize: '12px',
+                    fontSize: '13px',
                     fontWeight: 700,
                     color: '#15803D',
                     boxShadow: '0 2px 6px rgba(21, 128, 61, 0.08)',
@@ -1221,7 +1237,7 @@ export default function Profile() {
                       background: '#F9FAFB',
                       borderRadius: '12px',
                       padding: '10px 14px',
-                      fontSize: '12.5px',
+                      fontSize: '13px',
                       color: '#4B5563',
                       lineHeight: 1.45,
                       marginBottom: '18px',
@@ -1233,390 +1249,41 @@ export default function Profile() {
                 )}
               </div>
 
-              {/* THẺ THỐNG KÊ NHANH (Ẩn Tỷ lệ thắng & Đúng giờ khi BE chưa trả thống kê) */}
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: `repeat(${1 + (profile.winRate != null ? 1 : 0) + (profile.punctualityRate != null ? 1 : 0)}, 1fr)`,
-                  gap: '10px',
-                  background: '#F0FDF4',
-                  borderRadius: '16px',
-                  padding: '12px 8px',
-                  border: '1px solid #DCFCE7',
-                }}
-              >
-                {/* 1. Trận đã đấu (lấy từ GET /api/auth/me matchesPlayed) */}
-                <div
-                  style={{
-                    textAlign: 'center',
-                    cursor: 'pointer',
-                    transition: 'transform 0.15s',
-                  }}
-                  onClick={() => setShowMatchesModal(true)}
-                  title="Nhấn để xem lịch sử đặt sân"
-                >
-                  <div
-                    style={{
-                      fontSize: '22px',
-                      fontWeight: 800,
-                      color: '#15803D',
-                      lineHeight: 1.1,
-                    }}
-                  >
-                    {profile.matchesPlayed}
-                  </div>
-                  <div
-                    style={{
-                      fontSize: '11px',
-                      color: '#4B5563',
-                      fontWeight: 600,
-                      marginTop: '4px',
-                    }}
-                  >
-                    Trận đã đấu
-                  </div>
-                </div>
-
-                {/* 2. Tỷ lệ thắng (chỉ hiển thị nếu BE trả về winRate) */}
+              {/* THỐNG KÊ NHANH: hàng số không khung (ẩn Tỷ lệ thắng & Đúng giờ khi BE chưa trả thống kê) */}
+              <div className="pf-stats">
+                {/* Trận đã đấu (GET /api/auth/me matchesPlayed), bấm để xem lịch sử đặt sân */}
+                <button type="button" className="pf-stat pf-stat--link" onClick={() => setShowMatchesModal(true)} title="Nhấn để xem lịch sử đặt sân">
+                  <strong>{profile.matchesPlayed}</strong>
+                  <span>Trận đã đấu</span>
+                </button>
                 {profile.winRate != null && (
-                  <div
-                    style={{
-                      textAlign: 'center',
-                      borderLeft: '1px solid #D1FAE5',
-                    }}
-                  >
-                    <div
-                      style={{
-                        fontSize: '22px',
-                        fontWeight: 800,
-                        color: '#15803D',
-                        lineHeight: 1.1,
-                      }}
-                    >
-                      {profile.winRate}%
-                    </div>
-                    <div
-                      style={{
-                        fontSize: '11px',
-                        color: '#4B5563',
-                        fontWeight: 600,
-                        marginTop: '4px',
-                      }}
-                    >
-                      Tỷ lệ thắng
-                    </div>
+                  <div className="pf-stat">
+                    <strong>{profile.winRate}%</strong>
+                    <span>Tỷ lệ thắng</span>
                   </div>
                 )}
-
-                {/* 3. Đúng giờ (chỉ hiển thị nếu BE trả về onTimeRate) */}
                 {profile.punctualityRate != null && (
-                  <div
-                    style={{
-                      textAlign: 'center',
-                      borderLeft: '1px solid #D1FAE5',
-                    }}
-                  >
-                    <div
-                      style={{
-                        fontSize: '22px',
-                        fontWeight: 800,
-                        color: '#15803D',
-                        lineHeight: 1.1,
-                      }}
-                    >
-                      {profile.punctualityRate}%
-                    </div>
-                    <div
-                      style={{
-                        fontSize: '11px',
-                        color: '#4B5563',
-                        fontWeight: 600,
-                        marginTop: '4px',
-                      }}
-                    >
-                      Đúng giờ
-                    </div>
+                  <div className="pf-stat">
+                    <strong>{profile.punctualityRate}%</strong>
+                    <span>Đúng giờ</span>
                   </div>
                 )}
               </div>
             </div>
           </div>
 
-          {/* CARD 3: TÀI KHOẢN & TIỆN ÍCH */}
-          <div
-            style={{
-              background: '#FFFFFF',
-              borderRadius: '20px',
-              padding: '20px',
-              border: '1px solid rgba(45, 95, 63, 0.12)',
-              boxShadow: '0 4px 16px rgba(45, 95, 63, 0.04)',
-            }}
-          >
-            <h3
-              style={{
-                margin: '0 0 16px 0',
-                fontSize: '16px',
-                fontWeight: 800,
-                color: '#1C3524',
-              }}
-            >
-              Tài khoản &amp; Tiện ích
-            </h3>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              {/* 1. Lịch sử đặt sân */}
-              <div
-                onClick={() => setShowMatchesModal(true)}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '12px 14px',
-                  borderRadius: '14px',
-                  background: '#F9FAFB',
-                  cursor: 'pointer',
-                  transition: 'all 0.2s',
-                  border: '1px solid transparent',
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.background = '#F0FDF4'
-                  e.currentTarget.style.borderColor = '#86EFAC'
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.background = '#F9FAFB'
-                  e.currentTarget.style.borderColor = 'transparent'
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                  <div
-                    style={{
-                      width: '36px',
-                      height: '36px',
-                      borderRadius: '10px',
-                      background: '#DCFCE7',
-                      color: '#15803D',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}
-                  >
-                    <span className="material-symbols-outlined" style={{ fontSize: '19px' }}>
-                      flag
-                    </span>
-                  </div>
-                  <span style={{ fontSize: '14px', fontWeight: 700, color: '#1F2937' }}>
-                    Lịch sử đặt sân
-                  </span>
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <span style={{ fontSize: '12px', fontWeight: 600, color: '#15803D' }}>
-                    {myBookings.length} đơn
-                  </span>
-                  <span className="material-symbols-outlined" style={{ fontSize: '18px', color: '#9CA3AF' }}>
-                    chevron_right
-                  </span>
-                </div>
-              </div>
-
-              {/* Xác minh danh tính (eKYC): cần để tổ chức giải */}
-              <IdentityVerificationRow defaultName={profile.name} />
-
-              {/* 2. Cài đặt thông báo (GET/PUT /api/v1/notifications/settings) */}
-              <div
-                onClick={handleOpenNotificationModal}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '12px 14px',
-                  borderRadius: '14px',
-                  background: '#F9FAFB',
-                  cursor: 'pointer',
-                  transition: 'all 0.2s',
-                  border: '1px solid transparent',
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.background = '#F0FDF4'
-                  e.currentTarget.style.borderColor = '#86EFAC'
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.background = '#F9FAFB'
-                  e.currentTarget.style.borderColor = 'transparent'
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                  <div
-                    style={{
-                      width: '36px',
-                      height: '36px',
-                      borderRadius: '10px',
-                      background: '#DCFCE7',
-                      color: '#15803D',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}
-                  >
-                    <span className="material-symbols-outlined" style={{ fontSize: '19px' }}>
-                      notifications
-                    </span>
-                  </div>
-                  <span style={{ fontSize: '14px', fontWeight: 700, color: '#1F2937' }}>
-                    Cài đặt thông báo
-                  </span>
-                </div>
-                <span className="material-symbols-outlined" style={{ fontSize: '18px', color: '#9CA3AF' }}>
-                  chevron_right
-                </span>
-              </div>
-
-              {/* 4. Trung tâm hỗ trợ */}
-              <div
-                onClick={() => setShowHelpModal(true)}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '12px 14px',
-                  borderRadius: '14px',
-                  background: '#F9FAFB',
-                  cursor: 'pointer',
-                  transition: 'all 0.2s',
-                  border: '1px solid transparent',
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.background = '#F0FDF4'
-                  e.currentTarget.style.borderColor = '#86EFAC'
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.background = '#F9FAFB'
-                  e.currentTarget.style.borderColor = 'transparent'
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                  <div
-                    style={{
-                      width: '36px',
-                      height: '36px',
-                      borderRadius: '10px',
-                      background: '#DCFCE7',
-                      color: '#15803D',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}
-                  >
-                    <span className="material-symbols-outlined" style={{ fontSize: '19px' }}>
-                      support_agent
-                    </span>
-                  </div>
-                  <span style={{ fontSize: '14px', fontWeight: 700, color: '#1F2937' }}>
-                    Trung tâm hỗ trợ
-                  </span>
-                </div>
-                <span className="material-symbols-outlined" style={{ fontSize: '18px', color: '#9CA3AF' }}>
-                  chevron_right
-                </span>
-              </div>
-
-              {/* 5. Bảo mật & Quản lý tài khoản */}
-              <div
-                onClick={() => setShowSecurityModal(true)}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '12px 14px',
-                  borderRadius: '14px',
-                  background: '#F9FAFB',
-                  cursor: 'pointer',
-                  transition: 'all 0.2s',
-                  border: '1px solid transparent',
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.background = '#F0FDF4'
-                  e.currentTarget.style.borderColor = '#86EFAC'
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.background = '#F9FAFB'
-                  e.currentTarget.style.borderColor = 'transparent'
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                  <div
-                    style={{
-                      width: '36px',
-                      height: '36px',
-                      borderRadius: '10px',
-                      background: '#DCFCE7',
-                      color: '#15803D',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}
-                  >
-                    <span className="material-symbols-outlined" style={{ fontSize: '19px' }}>
-                      shield
-                    </span>
-                  </div>
-                  <span style={{ fontSize: '14px', fontWeight: 700, color: '#1F2937' }}>
-                    Bảo mật &amp; Quản lý tài khoản
-                  </span>
-                </div>
-                <span className="material-symbols-outlined" style={{ fontSize: '18px', color: '#9CA3AF' }}>
-                  chevron_right
-                </span>
-              </div>
-
-              {/* 6. Đăng xuất */}
-              <div
-                onClick={() => setShowLogoutModal(true)}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '12px 14px',
-                  borderRadius: '14px',
-                  background: '#FEF2F2',
-                  cursor: 'pointer',
-                  transition: 'all 0.2s',
-                  border: '1px solid #FEE2E2',
-                  marginTop: '4px',
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.background = '#FEE2E2'
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.background = '#FEF2F2'
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                  <div
-                    style={{
-                      width: '36px',
-                      height: '36px',
-                      borderRadius: '10px',
-                      background: '#FEE2E2',
-                      color: '#DC2626',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}
-                  >
-                    <span className="material-symbols-outlined" style={{ fontSize: '19px' }}>
-                      logout
-                    </span>
-                  </div>
-                  <span style={{ fontSize: '14px', fontWeight: 700, color: '#DC2626' }}>
-                    Đăng xuất
-                  </span>
-                </div>
-                <span className="material-symbols-outlined" style={{ fontSize: '18px', color: '#DC2626' }}>
-                  chevron_right
-                </span>
-              </div>
-            </div>
-          </div>
+          {/* TÀI KHOẢN & TIỆN ÍCH: danh sách dòng kiểu trang cài đặt, không khung */}
+          <section className="pf-menu" aria-labelledby="pf-menu-title">
+            <h3 id="pf-menu-title" className="pf-menu-title">Tài khoản &amp; Tiện ích</h3>
+            <ProfileMenuRow icon="flag" label="Lịch sử đặt sân" end={`${myBookings.length} đơn`} onClick={() => setShowMatchesModal(true)} />
+            {/* Xác minh danh tính (eKYC): cần để tổ chức giải */}
+            <IdentityVerificationRow defaultName={profile.name} />
+            {/* Cài đặt thông báo (GET/PUT /api/v1/notifications/settings) */}
+            <ProfileMenuRow icon="notifications" label="Cài đặt thông báo" onClick={handleOpenNotificationModal} />
+            <ProfileMenuRow icon="support_agent" label="Trung tâm hỗ trợ" onClick={() => setShowHelpModal(true)} />
+            <ProfileMenuRow icon="shield" label="Bảo mật & Quản lý tài khoản" onClick={() => setShowSecurityModal(true)} />
+            <ProfileMenuRow icon="logout" label="Đăng xuất" danger onClick={() => setShowLogoutModal(true)} />
+          </section>
         </div>
 
         {/* ===================== CỘT BÊN PHẢI ===================== */}
@@ -1625,7 +1292,7 @@ export default function Profile() {
           <div
             style={{
               background: '#FFFFFF',
-              borderRadius: '24px',
+              borderRadius: '20px',
               padding: '24px',
               border: '1px solid rgba(45, 95, 63, 0.14)',
               boxShadow: '0 8px 24px rgba(45, 95, 63, 0.05)',
@@ -1676,7 +1343,7 @@ export default function Profile() {
                     color: '#15803D',
                     whiteSpace: 'nowrap',
                     cursor: 'pointer',
-                    transition: 'all 0.2s',
+                    transition: 'background-color 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.2s, transform 0.2s, opacity 0.2s',
                   }}
                 >
                   Elo theo môn
@@ -1697,7 +1364,7 @@ export default function Profile() {
                     fontWeight: 700,
                     cursor: 'pointer',
                     boxShadow: '0 3px 10px rgba(21, 128, 61, 0.25)',
-                    transition: 'all 0.2s',
+                    transition: 'background-color 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.2s, transform 0.2s, opacity 0.2s',
                   }}
                   onMouseEnter={(e) => {
                     e.currentTarget.style.transform = 'translateY(-1px)'
@@ -1719,7 +1386,7 @@ export default function Profile() {
               style={{
                 background: '#F0FDF4',
                 border: '1px solid #BBF7D0',
-                borderRadius: '16px',
+                borderRadius: '20px',
                 padding: '12px 16px',
                 display: 'flex',
                 alignItems: 'flex-start',
@@ -1753,7 +1420,7 @@ export default function Profile() {
                   style={{
                     textAlign: 'center',
                     padding: '24px 16px',
-                    borderRadius: '18px',
+                    borderRadius: '20px',
                     background: '#F9FAFB',
                     border: '1.5px dashed #86EFAC',
                     color: '#6B7280',
@@ -1783,11 +1450,11 @@ export default function Profile() {
                         flexWrap: 'wrap',
                         gap: '12px',
                         padding: '16px 20px',
-                        borderRadius: '18px',
+                        borderRadius: '20px',
                         background: '#FFFFFF',
                         border: '1px solid rgba(45, 95, 63, 0.12)',
                         boxShadow: '0 2px 8px rgba(0,0,0,0.02)',
-                        transition: 'all 0.2s',
+                        transition: 'background-color 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.2s, transform 0.2s, opacity 0.2s',
                       }}
                     >
                       {/* Left: Sport Icon + Name & Level */}
@@ -1796,7 +1463,7 @@ export default function Profile() {
                           style={{
                             width: '46px',
                             height: '46px',
-                            borderRadius: '14px',
+                            borderRadius: '12px',
                             background: sport.bgColor,
                             display: 'flex',
                             alignItems: 'center',
@@ -1829,7 +1496,7 @@ export default function Profile() {
                                   border: '1px solid #86EFAC',
                                   borderRadius: '12px',
                                   padding: '2px 8px',
-                                  fontSize: '11px',
+                                  fontSize: '13px',
                                   fontWeight: 800,
                                 }}
                               >
@@ -1843,7 +1510,7 @@ export default function Profile() {
                                   border: '1px solid #FDE68A',
                                   borderRadius: '12px',
                                   padding: '2px 8px',
-                                  fontSize: '11px',
+                                  fontSize: '13px',
                                   fontWeight: 700,
                                 }}
                               >
@@ -1858,7 +1525,7 @@ export default function Profile() {
                               {sport.field}: <strong style={{ color: hasElo ? '#1F2937' : '#6B7280' }}>{displayLevel}</strong>
                             </span>
                             <span style={{ color: '#D1D5DB' }}>•</span>
-                            <span style={{ background: '#F3F4F6', color: '#374151', padding: '1px 8px', borderRadius: '8px', fontSize: '12px', fontWeight: 600 }}>
+                            <span style={{ background: '#F3F4F6', color: '#374151', padding: '1px 8px', borderRadius: '8px', fontSize: '13px', fontWeight: 600 }}>
                               {ratedMatchesCount} trận tính Elo
                             </span>
                             {elo && (
@@ -1889,7 +1556,7 @@ export default function Profile() {
                             fontWeight: 700,
                             whiteSpace: 'nowrap',
                             cursor: 'pointer',
-                            transition: 'all 0.2s',
+                            transition: 'background-color 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.2s, transform 0.2s, opacity 0.2s',
                           }}
                           onMouseEnter={(e) => {
                             e.currentTarget.style.background = '#DCFCE7'
@@ -1917,7 +1584,7 @@ export default function Profile() {
                             alignItems: 'center',
                             justifyContent: 'center',
                             cursor: 'pointer',
-                            transition: 'all 0.2s',
+                            transition: 'background-color 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.2s, transform 0.2s, opacity 0.2s',
                           }}
                           onMouseEnter={(e) => {
                             e.currentTarget.style.background = '#FEE2E2'
@@ -1944,7 +1611,7 @@ export default function Profile() {
           <div
             style={{
               background: '#FFFFFF',
-              borderRadius: '24px',
+              borderRadius: '20px',
               padding: '24px',
               border: '1px solid rgba(45, 95, 63, 0.14)',
               boxShadow: '0 8px 24px rgba(45, 95, 63, 0.05)',
@@ -1989,14 +1656,14 @@ export default function Profile() {
                     border: 'none',
                     borderRadius: '12px',
                     padding: '8px 14px',
-                    fontSize: '12.5px',
+                    fontSize: '13px',
                     fontWeight: 700,
                     cursor: 'pointer',
                     display: 'flex',
                     alignItems: 'center',
                     gap: '6px',
                     boxShadow: '0 3px 10px rgba(21, 128, 61, 0.25)',
-                    transition: 'all 0.2s',
+                    transition: 'background-color 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.2s, transform 0.2s, opacity 0.2s',
                   }}
                   onMouseEnter={(e) => {
                     e.currentTarget.style.transform = 'translateY(-1px)'
@@ -2019,7 +1686,7 @@ export default function Profile() {
                     color: '#15803D',
                     borderRadius: '12px',
                     padding: '7px 12px',
-                    fontSize: '12.5px',
+                    fontSize: '13px',
                     fontWeight: 700,
                     cursor: 'pointer',
                     display: 'flex',
@@ -2040,13 +1707,13 @@ export default function Profile() {
               style={{
                 background: '#F8FAFC',
                 border: '1px solid #E2E8F0',
-                borderRadius: '14px',
+                borderRadius: '12px',
                 padding: '10px 14px',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
                 marginBottom: '16px',
-                fontSize: '12px',
+                fontSize: '13px',
                 color: '#475569',
                 flexWrap: 'wrap',
                 gap: '8px',
@@ -2065,9 +1732,9 @@ export default function Profile() {
                   background: '#DCFCE7',
                   color: '#15803D',
                   padding: '2px 8px',
-                  borderRadius: '10px',
+                  borderRadius: '12px',
                   fontWeight: 800,
-                  fontSize: '11px',
+                  fontSize: '13px',
                   border: '1px solid #86EFAC',
                 }}
               >
@@ -2078,7 +1745,7 @@ export default function Profile() {
             {/* Lịch sử điểm Fair Play gần nhất */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
               {fairPlayHistory.length === 0 ? (
-                <div style={{ textAlign: 'center', padding: '24px', background: '#F9FAFB', borderRadius: '16px', fontSize: '13px', color: '#6B7280' }}>
+                <div style={{ textAlign: 'center', padding: '24px', background: '#F9FAFB', borderRadius: '20px', fontSize: '13px', color: '#6B7280' }}>
                   Chưa có biến động điểm Fair Play nào.
                 </div>
               ) : (
@@ -2109,7 +1776,7 @@ export default function Profile() {
           <div
             style={{
               background: '#FFFFFF',
-              borderRadius: '24px',
+              borderRadius: '20px',
               maxWidth: '520px',
               width: '100%',
               padding: '24px',
@@ -2186,7 +1853,7 @@ export default function Profile() {
                     cursor: 'not-allowed',
                   }}
                 />
-                <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#6B7280' }}>
+                <p style={{ margin: '4px 0 0', fontSize: '13px', color: '#6B7280' }}>
                   Tên đăng nhập không thể thay đổi.
                 </p>
               </div>
@@ -2208,7 +1875,7 @@ export default function Profile() {
                 >
                   {profile.phone || 'Chưa có số điện thoại'}
                 </div>
-                <p style={{ margin: '4px 0 0', fontSize: '12px', color: '#6B7280' }}>
+                <p style={{ margin: '4px 0 0', fontSize: '13px', color: '#6B7280' }}>
                   Đổi số trong mục "Bảo mật tài khoản" (cần xác thực mã OTP gửi tới số mới).
                 </p>
               </div>
@@ -2287,7 +1954,7 @@ export default function Profile() {
           <div
             style={{
               background: '#FFFFFF',
-              borderRadius: '24px',
+              borderRadius: '20px',
               maxWidth: '520px',
               width: '100%',
               padding: '26px',
@@ -2322,13 +1989,13 @@ export default function Profile() {
                     fontSize: '20px',
                   }}
                 >
-                  🏅
+                  
                 </div>
                 <div>
                   <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 800, color: '#1C3524' }}>
                     Thêm môn thể thao
                   </h3>
-                  <p style={{ margin: 0, fontSize: '12px', color: '#6B7280' }}>
+                  <p style={{ margin: 0, fontSize: '13px', color: '#6B7280' }}>
                     Danh sách môn lấy trực tiếp từ danh mục hệ thống SportNexus
                   </p>
                 </div>
@@ -2392,8 +2059,8 @@ export default function Profile() {
                     )
                   })}
                 </select>
-                <p style={{ margin: '10px 0 0 0', fontSize: '12px', color: '#6B7280', lineHeight: 1.45 }}>
-                  💡 Trình độ và điểm Elo hiển thị trên hồ sơ được xác định từ bài <strong>Khảo sát toàn diện theo môn</strong> (không tự sửa thủ công; có thể làm lại khảo sát sau 90 ngày).
+                <p style={{ margin: '10px 0 0 0', fontSize: '13px', color: '#6B7280', lineHeight: 1.45 }}>
+                  Trình độ và điểm Elo hiển thị trên hồ sơ được xác định từ bài <strong>Khảo sát toàn diện theo môn</strong> (không tự sửa thủ công; có thể làm lại khảo sát sau 90 ngày).
                 </p>
               </div>
             </div>
@@ -2452,7 +2119,7 @@ export default function Profile() {
           <div
             style={{
               background: '#FFFFFF',
-              borderRadius: '24px',
+              borderRadius: '20px',
               maxWidth: '680px',
               width: '100%',
               padding: '24px',
@@ -2485,19 +2152,7 @@ export default function Profile() {
                         setShowAllReviewsModal(false)
                         navigate('/post-match-rating')
                       }}
-                      style={{
-                        background: '#15803D',
-                        color: '#fff',
-                        border: 'none',
-                        borderRadius: '10px',
-                        padding: '5px 12px',
-                        fontSize: '12px',
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '4px',
-                      }}
+                      className="snx-btn snx-btn--primary snx-btn--sm"
                     >
                       <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>
                         rate_review
@@ -2506,7 +2161,7 @@ export default function Profile() {
                     </button>
                   )}
                 </div>
-                <p style={{ margin: '4px 0 0 0', fontSize: '12px', color: '#6B7280' }}>
+                <p style={{ margin: '4px 0 0 0', fontSize: '13px', color: '#6B7280' }}>
                   {reviewTab === 'fairplay'
                     ? 'Lịch sử cộng / trừ điểm Fair Play của bạn (đánh giá, đến muộn, vắng mặt, huỷ muộn, hồi điểm)'
                     : 'Các nhận xét & đánh giá chất lượng cơ sở sân đấu bạn đã trải nghiệm'}
@@ -2556,7 +2211,7 @@ export default function Profile() {
                   background: reviewTab === 'fairplay' ? '#FFFFFF' : 'transparent',
                   color: reviewTab === 'fairplay' ? '#15803D' : '#6B7280',
                   boxShadow: reviewTab === 'fairplay' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
-                  transition: 'all 0.2s',
+                  transition: 'background-color 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.2s, transform 0.2s, opacity 0.2s',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -2586,7 +2241,7 @@ export default function Profile() {
                   background: reviewTab === 'facility' ? '#FFFFFF' : 'transparent',
                   color: reviewTab === 'facility' ? '#15803D' : '#6B7280',
                   boxShadow: reviewTab === 'facility' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
-                  transition: 'all 0.2s',
+                  transition: 'background-color 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.2s, transform 0.2s, opacity 0.2s',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -2604,7 +2259,7 @@ export default function Profile() {
             {reviewTab === 'fairplay' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                 {fairPlayHistory.length === 0 ? (
-                  <div style={{ textAlign: 'center', padding: '30px 20px', background: '#F9FAFB', borderRadius: '16px', fontSize: '13px', color: '#6B7280' }}>
+                  <div style={{ textAlign: 'center', padding: '30px 20px', background: '#F9FAFB', borderRadius: '20px', fontSize: '13px', color: '#6B7280' }}>
                     Chưa có biến động điểm Fair Play nào.
                   </div>
                 ) : (
@@ -2624,14 +2279,14 @@ export default function Profile() {
                     <p style={{ marginTop: '8px', fontSize: '13px' }}>Đang tải đánh giá cơ sở...</p>
                   </div>
                 ) : myFacilityReviews.length === 0 ? (
-                  <div style={{ textAlign: 'center', padding: '30px 20px', background: '#F9FAFB', borderRadius: '16px' }}>
+                  <div style={{ textAlign: 'center', padding: '30px 20px', background: '#F9FAFB', borderRadius: '20px' }}>
                     <span className="material-symbols-outlined" style={{ fontSize: '42px', color: '#9CA3AF' }}>
                       rate_review
                     </span>
                     <h4 style={{ margin: '8px 0 4px', fontSize: '15px', color: '#374151' }}>
                       Chưa có đánh giá cơ sở sân nào
                     </h4>
-                    <p style={{ margin: 0, fontSize: '12.5px', color: '#6B7280', maxWidth: '360px', marginLeft: 'auto', marginRight: 'auto' }}>
+                    <p style={{ margin: 0, fontSize: '13px', color: '#6B7280', maxWidth: '360px', marginLeft: 'auto', marginRight: 'auto' }}>
                       Sau khi hoàn thành buổi chơi tại sân, bạn có thể gửi đánh giá chất lượng mặt sân, ánh sáng và tiện ích tại mục Đánh giá sau trận.
                     </p>
                   </div>
@@ -2650,7 +2305,7 @@ export default function Profile() {
                       <div
                         key={rId}
                         style={{
-                          borderRadius: '16px',
+                          borderRadius: '20px',
                           padding: '14px 16px',
                           background: '#FFFFFF',
                           border: '1px solid #E5E7EB',
@@ -2672,7 +2327,7 @@ export default function Profile() {
                               style={{
                                 width: '36px',
                                 height: '36px',
-                                borderRadius: '10px',
+                                borderRadius: '12px',
                                 background: '#E0F2FE',
                                 color: '#0284C7',
                                 display: 'flex',
@@ -2690,9 +2345,9 @@ export default function Profile() {
                               </div>
                               {/* Lượt chơi được đánh giá: "Sân 2 · 19:00 05/12" / tên giải; đánh giá cũ không có thì bỏ trống */}
                               {reviewPlayLine(rev) && (
-                                <div style={{ fontSize: '11.5px', color: '#475569', fontWeight: 600 }}>{reviewPlayLine(rev)}</div>
+                                <div style={{ fontSize: '13px', color: '#475569', fontWeight: 600 }}>{reviewPlayLine(rev)}</div>
                               )}
-                              <div style={{ fontSize: '11px', color: '#6B7280' }}>
+                              <div style={{ fontSize: '13px', color: '#6B7280' }}>
                                 Ngày đánh giá: {reviewDate}
                               </div>
                             </div>
@@ -2706,18 +2361,18 @@ export default function Profile() {
                                 </span>
                               ))}
                             </div>
-                            <span style={{ fontSize: '12px', fontWeight: 700, color: '#1F2937' }}>
+                            <span style={{ fontSize: '13px', fontWeight: 700, color: '#1F2937' }}>
                               {ratingScore || '—'}/5
                             </span>
                           </div>
                         </div>
 
-                        <div style={{ fontSize: '13px', color: '#374151', padding: '8px 12px', background: '#F9FAFB', borderRadius: '10px', marginBottom: '10px' }}>
+                        <div style={{ fontSize: '13px', color: '#374151', padding: '8px 12px', background: '#F9FAFB', borderRadius: '12px', marginBottom: '10px' }}>
                           {commentText ? `“${commentText}”` : <em style={{ color: '#9CA3AF' }}>Không có nhận xét.</em>}
                         </div>
 
                         {ownerReplyText && (
-                          <div style={{ fontSize: '12px', color: '#15803D', background: '#F0FDF4', padding: '8px 12px', borderRadius: '8px', marginBottom: '10px', borderLeft: '3px solid #15803D' }}>
+                          <div style={{ fontSize: '13px', color: '#15803D', background: '#F0FDF4', padding: '8px 12px', borderRadius: '8px', marginBottom: '10px', borderLeft: '3px solid #15803D' }}>
                             <strong>Phản hồi từ chủ sân:</strong> {ownerReplyText}
                           </div>
                         )}
@@ -2732,7 +2387,7 @@ export default function Profile() {
                               border: '1px solid #D1D5DB',
                               background: '#FFFFFF',
                               color: '#374151',
-                              fontSize: '11.5px',
+                              fontSize: '13px',
                               fontWeight: 600,
                               cursor: 'pointer',
                               display: 'flex',
@@ -2761,7 +2416,7 @@ export default function Profile() {
                               border: '1px solid #93C5FD',
                               background: '#EFF6FF',
                               color: '#2563EB',
-                              fontSize: '11.5px',
+                              fontSize: '13px',
                               fontWeight: 600,
                               cursor: 'pointer',
                               display: 'flex',
@@ -2775,7 +2430,7 @@ export default function Profile() {
                             Chỉnh sửa
                           </button>
                           ) : (
-                            <span style={{ alignSelf: 'center', fontSize: '11px', color: '#94A3B8' }}>Đã hết lượt sửa</span>
+                            <span style={{ alignSelf: 'center', fontSize: '13px', color: '#94A3B8' }}>Đã hết lượt sửa</span>
                           )}
 
                           <button
@@ -2787,7 +2442,7 @@ export default function Profile() {
                               border: '1px solid #FECACA',
                               background: '#FEF2F2',
                               color: '#DC2626',
-                              fontSize: '11.5px',
+                              fontSize: '13px',
                               fontWeight: 600,
                               cursor: 'pointer',
                               display: 'flex',
@@ -2814,7 +2469,7 @@ export default function Profile() {
                 style={{
                   marginTop: '16px',
                   padding: '16px',
-                  borderRadius: '16px',
+                  borderRadius: '20px',
                   background: '#F0FDF4',
                   border: '1px solid #86EFAC',
                 }}
@@ -2834,9 +2489,9 @@ export default function Profile() {
                     <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>close</span>
                   </button>
                 </div>
-                <div style={{ fontSize: '12.5px', color: '#374151', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                <div style={{ fontSize: '13px', color: '#374151', display: 'flex', flexDirection: 'column', gap: '6px' }}>
                   <div><strong>Mã đánh giá:</strong> #{selectedFacilityReviewDetail.id || selectedFacilityReviewDetail.reviewId}</div>
-                  <div><strong>Điểm sao:</strong> {selectedFacilityReviewDetail.rating || '—'}/5 ⭐</div>
+                  <div><strong>Điểm sao:</strong> {selectedFacilityReviewDetail.rating || '—'}/5 </div>
                   <div><strong>Nội dung:</strong> {selectedFacilityReviewDetail.comment || selectedFacilityReviewDetail.content ? `“${selectedFacilityReviewDetail.comment || selectedFacilityReviewDetail.content}”` : 'Không có nhận xét.'}</div>
                   {(selectedFacilityReviewDetail.ownerReply || selectedFacilityReviewDetail.response) && (
                     <div><strong>Phản hồi từ chủ sân:</strong> {selectedFacilityReviewDetail.ownerReply || selectedFacilityReviewDetail.response}</div>
@@ -2844,7 +2499,7 @@ export default function Profile() {
                   {selectedFacilityReviewDetail.tags && (
                     <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '4px' }}>
                       {(Array.isArray(selectedFacilityReviewDetail.tags) ? selectedFacilityReviewDetail.tags : [selectedFacilityReviewDetail.tags]).map((t, idx) => (
-                        <span key={idx} style={{ fontSize: '11px', background: '#DCFCE7', color: '#15803D', padding: '2px 8px', borderRadius: '6px', fontWeight: 600 }}>
+                        <span key={idx} style={{ fontSize: '13px', background: '#DCFCE7', color: '#15803D', padding: '2px 8px', borderRadius: '8px', fontWeight: 600 }}>
                           #{t}
                         </span>
                       ))}
@@ -2860,7 +2515,7 @@ export default function Profile() {
                 style={{
                   marginTop: '16px',
                   padding: '16px',
-                  borderRadius: '16px',
+                  borderRadius: '20px',
                   background: '#EFF6FF',
                   border: '1px solid #93C5FD',
                 }}
@@ -2868,10 +2523,10 @@ export default function Profile() {
                 <h4 style={{ margin: '0 0 10px', fontSize: '14px', fontWeight: 800, color: '#1D4ED8' }}>
                   Chỉnh sửa đánh giá cơ sở #{editingFacilityReview.id || editingFacilityReview.reviewId}
                 </h4>
-                <p style={{ margin: '0 0 10px', fontSize: '12px', fontWeight: 600, color: '#B45309' }}>{REVIEW_EDIT_ONCE_NOTE}</p>
+                <p style={{ margin: '0 0 10px', fontSize: '13px', fontWeight: 600, color: '#B45309' }}>{REVIEW_EDIT_ONCE_NOTE}</p>
 
                 <div style={{ marginBottom: '10px' }}>
-                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#374151', marginBottom: '4px' }}>
+                  <label style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#374151', marginBottom: '4px' }}>
                     Chọn số sao:
                   </label>
                   <div style={{ display: 'flex', gap: '6px' }}>
@@ -2895,7 +2550,7 @@ export default function Profile() {
                 </div>
 
                 <div style={{ marginBottom: '12px' }}>
-                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#374151', marginBottom: '4px' }}>
+                  <label style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#374151', marginBottom: '4px' }}>
                     Nội dung nhận xét (tối thiểu 10 ký tự):
                   </label>
                   <textarea
@@ -2925,7 +2580,7 @@ export default function Profile() {
                       border: '1px solid #D1D5DB',
                       background: '#FFFFFF',
                       color: '#4B5563',
-                      fontSize: '12px',
+                      fontSize: '13px',
                       fontWeight: 600,
                       cursor: 'pointer',
                     }}
@@ -2941,7 +2596,7 @@ export default function Profile() {
                       border: 'none',
                       background: '#2563EB',
                       color: '#FFFFFF',
-                      fontSize: '12px',
+                      fontSize: '13px',
                       fontWeight: 700,
                       cursor: 'pointer',
                     }}
@@ -2955,16 +2610,7 @@ export default function Profile() {
             <div style={{ marginTop: '20px', textAlign: 'center' }}>
               <button
                 onClick={() => setShowAllReviewsModal(false)}
-                style={{
-                  padding: '9px 24px',
-                  borderRadius: '12px',
-                  background: '#15803D',
-                  color: '#fff',
-                  border: 'none',
-                  fontWeight: 700,
-                  fontSize: '13px',
-                  cursor: 'pointer',
-                }}
+                className="snx-btn snx-btn--primary snx-btn--sm"
               >
                 Đóng
               </button>
@@ -2991,7 +2637,7 @@ export default function Profile() {
           <div
             style={{
               background: '#FFFFFF',
-              borderRadius: '24px',
+              borderRadius: '20px',
               maxWidth: '620px',
               width: '100%',
               padding: '24px',
@@ -3015,7 +2661,7 @@ export default function Profile() {
                 <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 800, color: '#1C3524' }}>
                   Lịch sử đặt sân ({myBookings.length} đơn)
                 </h3>
-                <p style={{ margin: '2px 0 0 0', fontSize: '12px', color: '#6B7280' }}>
+                <p style={{ margin: '2px 0 0 0', fontSize: '13px', color: '#6B7280' }}>
                   Danh sách các đơn đặt sân của bạn • Đã check-in: {profile.matchesPlayed} trận
                 </p>
               </div>
@@ -3052,7 +2698,7 @@ export default function Profile() {
                       alignItems: 'center',
                       justifyContent: 'space-between',
                       padding: '14px 16px',
-                      borderRadius: '16px',
+                      borderRadius: '20px',
                       background: '#F9FAFB',
                       border: '1px solid #E5E7EB',
                     }}
@@ -3066,7 +2712,7 @@ export default function Profile() {
                             ...(['CONFIRMED', 'COMPLETED', 'PAID', 'CHECKED_IN'].includes(String(b.bookingStatus || b.status || '').toUpperCase())
                               ? { background: '#DCFCE7', color: '#15803D' }
                               : {}),
-                            fontSize: '11px',
+                            fontSize: '13px',
                             fontWeight: 800,
                             padding: '2px 8px',
                             borderRadius: '8px',
@@ -3078,7 +2724,7 @@ export default function Profile() {
                           {b.courtName || b.facilityName || 'Sân thể thao SportNexus'}
                         </strong>
                       </div>
-                      <div style={{ fontSize: '12px', color: '#6B7280', marginTop: '4px' }}>
+                      <div style={{ fontSize: '13px', color: '#6B7280', marginTop: '4px' }}>
                         {b.playDate || b.bookingDate || b.date || 'Hôm nay'} • {b.displayTimeRange || `${b.startTime || '08:00'} - ${b.endTime || '09:00'}`}
                         {b.orderCode && <span className="font-mono"> • #{b.orderCode}</span>}
                       </div>
@@ -3090,7 +2736,7 @@ export default function Profile() {
                       </div>
                       {/* Đơn đã chơi được hoàn do khiếu nại vẫn giữ trạng thái CHECKED_IN / PAID */}
                       {String(b.bookingStatus || b.status || '').toUpperCase() !== 'CANCELLED' && Number(b.refundedAmount) > 0 && (
-                        <div style={{ fontSize: '11.5px', fontWeight: 700, color: '#B45309' }}>
+                        <div style={{ fontSize: '13px', fontWeight: 700, color: '#B45309' }}>
                           Đã hoàn {Number(b.refundedAmount).toLocaleString('vi-VN')} Điểm do khiếu nại
                         </div>
                       )}
@@ -3103,11 +2749,11 @@ export default function Profile() {
                         style={{
                           marginTop: '4px',
                           padding: '3px 8px',
-                          borderRadius: '6px',
+                          borderRadius: '8px',
                           border: '1px solid #BBF7D0',
                           background: '#F0FDF4',
                           color: '#15803D',
-                          fontSize: '11px',
+                          fontSize: '13px',
                           fontWeight: 700,
                           cursor: 'pointer',
                         }}
@@ -3124,7 +2770,7 @@ export default function Profile() {
                   </div>
                 ))
               ) : (
-                <div style={{ textAlign: 'center', padding: '24px', background: '#F9FAFB', borderRadius: '16px', fontSize: '13.5px', color: '#6B7280' }}>
+                <div style={{ textAlign: 'center', padding: '24px', background: '#F9FAFB', borderRadius: '20px', fontSize: '13.5px', color: '#6B7280' }}>
                   Bạn chưa có đơn đặt sân nào.
                 </div>
               )}
@@ -3133,16 +2779,7 @@ export default function Profile() {
             <div style={{ marginTop: '20px', textAlign: 'center' }}>
               <button
                 onClick={() => setShowMatchesModal(false)}
-                style={{
-                  padding: '9px 24px',
-                  borderRadius: '12px',
-                  background: '#15803D',
-                  color: '#fff',
-                  border: 'none',
-                  fontWeight: 700,
-                  fontSize: '13px',
-                  cursor: 'pointer',
-                }}
+                className="snx-btn snx-btn--primary snx-btn--sm"
               >
                 Đóng
               </button>
@@ -3169,7 +2806,7 @@ export default function Profile() {
           <div
             style={{
               background: '#FFFFFF',
-              borderRadius: '24px',
+              borderRadius: '20px',
               maxWidth: '520px',
               width: '100%',
               padding: '24px',
@@ -3194,7 +2831,7 @@ export default function Profile() {
                   style={{
                     width: '38px',
                     height: '38px',
-                    borderRadius: '10px',
+                    borderRadius: '12px',
                     background: '#DCFCE7',
                     color: '#15803D',
                     display: 'flex',
@@ -3210,7 +2847,7 @@ export default function Profile() {
                   <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 800, color: '#1C3524' }}>
                     Cài đặt thông báo SportNexus
                   </h3>
-                  <p style={{ margin: '2px 0 0', fontSize: '12px', color: '#6B7280' }}>
+                  <p style={{ margin: '2px 0 0', fontSize: '13px', color: '#6B7280' }}>
                     Đồng bộ trực tiếp với hệ thống thông báo SportNexus
                   </p>
                 </div>
@@ -3255,12 +2892,12 @@ export default function Profile() {
                         alignItems: 'flex-start',
                         gap: '12px',
                         padding: '12px 14px',
-                        borderRadius: '14px',
+                        borderRadius: '12px',
                         border: '1px solid',
                         borderColor: isEnabled ? '#BBF7D0' : '#E5E7EB',
                         background: isEnabled ? '#F0FDF4' : '#F9FAFB',
                         cursor: item.mandatory ? 'not-allowed' : 'pointer',
-                        transition: 'all 0.2s',
+                        transition: 'background-color 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.2s, transform 0.2s, opacity 0.2s',
                       }}
                     >
                       <input
@@ -3284,7 +2921,7 @@ export default function Profile() {
                           {item.label}
                         </div>
                         {item.mandatory && (
-                          <div style={{ fontSize: '12px', color: '#6B7280', marginTop: '2px', lineHeight: 1.4 }}>
+                          <div style={{ fontSize: '13px', color: '#6B7280', marginTop: '2px', lineHeight: 1.4 }}>
                             Bắt buộc, không tắt được
                           </div>
                         )}
@@ -3299,7 +2936,7 @@ export default function Profile() {
                     onClick={() => setShowNotificationModal(false)}
                     style={{
                       padding: '9px 16px',
-                      borderRadius: '10px',
+                      borderRadius: '12px',
                       border: '1px solid #D1D5DB',
                       background: '#FFFFFF',
                       color: '#4B5563',
@@ -3316,7 +2953,7 @@ export default function Profile() {
                     onClick={handleSaveNotificationSettings}
                     style={{
                       padding: '9px 20px',
-                      borderRadius: '10px',
+                      borderRadius: '12px',
                       border: 'none',
                       background: savingNotifSettings || notifSettingTypes.length === 0 ? '#9CA3AF' : '#15803D',
                       color: '#FFFFFF',
@@ -3364,7 +3001,7 @@ export default function Profile() {
           <div
             style={{
               background: '#FFFFFF',
-              borderRadius: '24px',
+              borderRadius: '20px',
               maxWidth: '620px',
               width: '100%',
               padding: '24px',
@@ -3388,7 +3025,7 @@ export default function Profile() {
                 <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 800, color: '#1C3524' }}>
                   Trung tâm Trợ giúp &amp; Khiếu nại
                 </h3>
-                <p style={{ margin: '2px 0 0', fontSize: '12px', color: '#6B7280' }}>
+                <p style={{ margin: '2px 0 0', fontSize: '13px', color: '#6B7280' }}>
                   Tiếp nhận phản ánh, hỗ trợ sự cố đặt sân và giải quyết tranh chấp người chơi
                 </p>
               </div>
@@ -3424,7 +3061,7 @@ export default function Profile() {
                   padding: '8px 10px',
                   borderRadius: '8px',
                   border: 'none',
-                  fontSize: '12.5px',
+                  fontSize: '13px',
                   fontWeight: 700,
                   cursor: 'pointer',
                   background: supportTab === 'info' ? '#FFFFFF' : 'transparent',
@@ -3443,7 +3080,7 @@ export default function Profile() {
                   padding: '8px 10px',
                   borderRadius: '8px',
                   border: 'none',
-                  fontSize: '12.5px',
+                  fontSize: '13px',
                   fontWeight: 700,
                   cursor: 'pointer',
                   background: supportTab === 'create_report' ? '#FFFFFF' : 'transparent',
@@ -3465,7 +3102,7 @@ export default function Profile() {
                   padding: '8px 10px',
                   borderRadius: '8px',
                   border: 'none',
-                  fontSize: '12.5px',
+                  fontSize: '13px',
                   fontWeight: 700,
                   cursor: 'pointer',
                   background: supportTab === 'my_reports' ? '#FFFFFF' : 'transparent',
@@ -3480,34 +3117,34 @@ export default function Profile() {
             {/* TAB 1: THÔNG TIN HỖ TRỢ & HOTLINE */}
             {supportTab === 'info' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', fontSize: '13.5px', color: '#374151' }}>
-                <div style={{ padding: '14px', background: '#F0FDF4', borderRadius: '14px', border: '1px solid #DCFCE7' }}>
+                <div style={{ padding: '14px', background: '#F0FDF4', borderRadius: '12px', border: '1px solid #DCFCE7' }}>
                   <div style={{ fontWeight: 800, color: '#15803D', marginBottom: '4px', display: 'flex', alignItems: 'center', gap: '6px' }}>
                     <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>call</span>
                     Hotline hỗ trợ
                   </div>
                   <div style={{ fontSize: '16px', fontWeight: 800, color: '#111827', margin: '4px 0' }}>0981 838 889</div>
-                  <div style={{ fontSize: '12px', color: '#6B7280' }}>
+                  <div style={{ fontSize: '13px', color: '#6B7280' }}>
                     Thời gian tiếp nhận: 07:00 – 23:00 tất cả các ngày trong tuần. Hỗ trợ giải quyết tranh chấp slot, sự cố thanh toán cọc hoặc trục trặc vé QR.
                   </div>
                 </div>
 
-                <div style={{ padding: '14px', background: '#EFF6FF', borderRadius: '14px', border: '1px solid #DBEAFE' }}>
+                <div style={{ padding: '14px', background: '#EFF6FF', borderRadius: '12px', border: '1px solid #DBEAFE' }}>
                   <div style={{ fontWeight: 800, color: '#2563EB', marginBottom: '4px', display: 'flex', alignItems: 'center', gap: '6px' }}>
                     <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>smart_toy</span>
                     Trợ lý AI SportNexus Concierge (24/7)
                   </div>
-                  <div style={{ fontSize: '12.5px', color: '#4B5563' }}>
+                  <div style={{ fontSize: '13px', color: '#4B5563' }}>
                     Nhấn biểu tượng trợ lý AI ở góc màn hình để được hỗ trợ tức thì về quy tắc ghép trận, chính sách hoàn hủy cọc và vị trí sân trống gần nhất.
                   </div>
                 </div>
 
-                <div style={{ padding: '14px', background: '#FAF5FF', borderRadius: '14px', border: '1px solid #F3E8FF' }}>
+                <div style={{ padding: '14px', background: '#EFF6FF', borderRadius: '12px', border: '1px solid #DBEAFE' }}>
                   <div style={{ fontWeight: 800, color: '#7E22CE', marginBottom: '4px', display: 'flex', alignItems: 'center', gap: '6px' }}>
                     <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>mail</span>
                     Email khiếu nại và hợp tác
                   </div>
                   <div style={{ fontSize: '13px', color: '#1F2937', fontWeight: 600 }}>support@sportnexus.vn</div>
-                  <div style={{ fontSize: '12px', color: '#6B7280' }}>Phản hồi văn bản chính thức từ ban quản trị trong vòng 4 – 8 giờ làm việc.</div>
+                  <div style={{ fontSize: '13px', color: '#6B7280' }}>Phản hồi văn bản chính thức từ ban quản trị trong vòng 4 – 8 giờ làm việc.</div>
                 </div>
               </div>
             )}
@@ -3516,7 +3153,7 @@ export default function Profile() {
             {supportTab === 'create_report' && (
               <form onSubmit={handleCreateReport} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
                 <div>
-                  <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, color: '#374151', marginBottom: '6px' }}>
+                  <label style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#374151', marginBottom: '6px' }}>
                     Lý do / Loại khiếu nại:
                   </label>
                   <select
@@ -3525,7 +3162,7 @@ export default function Profile() {
                     style={{
                       width: '100%',
                       padding: '9px 12px',
-                      borderRadius: '10px',
+                      borderRadius: '12px',
                       border: '1px solid #D1D5DB',
                       fontSize: '13px',
                       outline: 'none',
@@ -3544,7 +3181,7 @@ export default function Profile() {
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, color: '#374151', marginBottom: '6px' }}>
+                  <label style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#374151', marginBottom: '6px' }}>
                     Mã đặt sân liên quan (nếu có):
                   </label>
                   {myBookings.length > 0 ? (
@@ -3554,7 +3191,7 @@ export default function Profile() {
                       style={{
                         width: '100%',
                         padding: '9px 12px',
-                        borderRadius: '10px',
+                        borderRadius: '12px',
                         border: '1px solid #D1D5DB',
                         fontSize: '13px',
                         outline: 'none',
@@ -3577,7 +3214,7 @@ export default function Profile() {
                       style={{
                         width: '100%',
                         padding: '9px 12px',
-                        borderRadius: '10px',
+                        borderRadius: '12px',
                         border: '1px solid #D1D5DB',
                         fontSize: '13px',
                         outline: 'none',
@@ -3588,7 +3225,7 @@ export default function Profile() {
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, color: '#374151', marginBottom: '6px' }}>
+                  <label style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#374151', marginBottom: '6px' }}>
                     Nội dung mô tả chi tiết sự việc (tối thiểu 10 ký tự):
                   </label>
                   <textarea
@@ -3600,7 +3237,7 @@ export default function Profile() {
                     style={{
                       width: '100%',
                       padding: '10px 12px',
-                      borderRadius: '10px',
+                      borderRadius: '12px',
                       border: '1px solid #D1D5DB',
                       fontSize: '13px',
                       outline: 'none',
@@ -3611,7 +3248,7 @@ export default function Profile() {
 
                 {/* Ảnh bằng chứng: POST /api/v1/uploads/images?purpose=report */}
                 <div>
-                  <span style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, color: '#374151', marginBottom: '6px' }}>
+                  <span style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#374151', marginBottom: '6px' }}>
                     Ảnh bằng chứng (không bắt buộc, tối đa 5 ảnh):
                   </span>
                   <div className="snx-row">
@@ -3641,7 +3278,7 @@ export default function Profile() {
                               const url = await uploadImage(file, 'report')
                               if (url) setNewReportForm((f) => ({ ...f, evidence: [...f.evidence, url] }))
                             } catch (err) {
-                              triggerToast(`⚠️ ${err?.message || 'Không tải được ảnh'}`)
+                              triggerToast(`${err?.message || 'Không tải được ảnh'}`)
                             } finally {
                               setUploadingEvidence(false)
                             }
@@ -3658,7 +3295,7 @@ export default function Profile() {
                     onClick={() => setSupportTab('info')}
                     style={{
                       padding: '9px 16px',
-                      borderRadius: '10px',
+                      borderRadius: '12px',
                       border: '1px solid #D1D5DB',
                       background: '#FFFFFF',
                       color: '#4B5563',
@@ -3674,7 +3311,7 @@ export default function Profile() {
                     disabled={submittingReport}
                     style={{
                       padding: '9px 20px',
-                      borderRadius: '10px',
+                      borderRadius: '12px',
                       border: 'none',
                       background: submittingReport ? '#9CA3AF' : '#15803D',
                       color: '#FFFFFF',
@@ -3717,14 +3354,14 @@ export default function Profile() {
                     <p style={{ marginTop: '8px', fontSize: '13px' }}>Đang tải danh sách khiếu nại...</p>
                   </div>
                 ) : myReports.length === 0 ? (
-                  <div style={{ textAlign: 'center', padding: '30px 20px', background: '#F9FAFB', borderRadius: '16px' }}>
+                  <div style={{ textAlign: 'center', padding: '30px 20px', background: '#F9FAFB', borderRadius: '20px' }}>
                     <span className="material-symbols-outlined" style={{ fontSize: '42px', color: '#9CA3AF' }}>
                       verified_user
                     </span>
                     <h4 style={{ margin: '8px 0 4px', fontSize: '15px', color: '#374151' }}>
                       Bạn chưa có khiếu nại nào
                     </h4>
-                    <p style={{ margin: 0, fontSize: '12.5px', color: '#6B7280' }}>
+                    <p style={{ margin: 0, fontSize: '13px', color: '#6B7280' }}>
                       Tất cả các lượt trải nghiệm đặt sân của bạn đều diễn ra thuận lợi.
                     </p>
                   </div>
@@ -3746,7 +3383,7 @@ export default function Profile() {
                       <div
                         key={rId}
                         style={{
-                          borderRadius: '16px',
+                          borderRadius: '20px',
                           padding: '14px 16px',
                           background: '#FFFFFF',
                           border: '1px solid #E5E7EB',
@@ -3759,17 +3396,17 @@ export default function Profile() {
                               Khiếu nại #{rId}
                             </span>
                             {rpt.createdAt && (
-                              <span style={{ fontSize: '11px', color: '#9CA3AF', marginLeft: '8px' }}>
+                              <span style={{ fontSize: '13px', color: '#9CA3AF', marginLeft: '8px' }}>
                                 {new Date(rpt.createdAt).toLocaleDateString('vi-VN')}
                               </span>
                             )}
                           </div>
                           <span
                             style={{
-                              fontSize: '11px',
+                              fontSize: '13px',
                               fontWeight: 700,
                               padding: '2px 8px',
-                              borderRadius: '6px',
+                              borderRadius: '8px',
                               background: st.bg,
                               color: st.color,
                             }}
@@ -3778,49 +3415,49 @@ export default function Profile() {
                           </span>
                         </div>
 
-                        <div style={{ fontSize: '12.5px', color: '#4B5563', marginBottom: '8px' }}>
+                        <div style={{ fontSize: '13px', color: '#4B5563', marginBottom: '8px' }}>
                           <strong>Lý do:</strong> {rpt.reasonName || rpt.reasonId || rpt.category || 'Khiếu nại dịch vụ'}
                           {rpt.bookingId && <span> • <strong>Mã sân:</strong> #{rpt.bookingId}</span>}
                         </div>
 
-                        <div style={{ fontSize: '13px', color: '#374151', padding: '8px 12px', background: '#F9FAFB', borderRadius: '10px', marginBottom: '8px' }}>
+                        <div style={{ fontSize: '13px', color: '#374151', padding: '8px 12px', background: '#F9FAFB', borderRadius: '12px', marginBottom: '8px' }}>
                           “{rpt.description || rpt.content}”
                         </div>
 
                         {rpt.resolution && (
-                          <div style={{ fontSize: '12px', color: '#15803D', background: '#F0FDF4', padding: '8px 12px', borderRadius: '8px', marginBottom: '8px' }}>
+                          <div style={{ fontSize: '13px', color: '#15803D', background: '#F0FDF4', padding: '8px 12px', borderRadius: '8px', marginBottom: '8px' }}>
                             <strong>Kết quả xử lý từ BQT:</strong> {rpt.resolution}
                           </div>
                         )}
 
                         {/* Khiếu nại kết quả trận giải: biên bản trọng tài, quyết định BTC, chuyển Admin */}
                         {rpt.refereeNote && (
-                          <div style={{ fontSize: '12px', color: '#1E40AF', background: '#EFF6FF', padding: '8px 12px', borderRadius: '8px', marginBottom: '8px' }}>
+                          <div style={{ fontSize: '13px', color: '#1E40AF', background: '#EFF6FF', padding: '8px 12px', borderRadius: '8px', marginBottom: '8px' }}>
                             <strong>Biên bản trọng tài:</strong> {rpt.refereeNote}
                           </div>
                         )}
                         {rpt.organizerDecisionNote && (
-                          <div style={{ fontSize: '12px', color: '#92400E', background: '#FFFBEB', padding: '8px 12px', borderRadius: '8px', marginBottom: '8px' }}>
+                          <div style={{ fontSize: '13px', color: '#92400E', background: '#FFFBEB', padding: '8px 12px', borderRadius: '8px', marginBottom: '8px' }}>
                             <strong>Quyết định của Ban tổ chức:</strong> {rpt.organizerDecisionNote}
                           </div>
                         )}
                         {rpt.isEscalatedToAdmin && (
-                          <div style={{ fontSize: '12px', color: '#5B21B6', background: '#F5F3FF', padding: '8px 12px', borderRadius: '8px', marginBottom: '8px' }}>
+                          <div style={{ fontSize: '13px', color: '#1E40AF', background: '#EFF6FF', padding: '8px 12px', borderRadius: '8px', marginBottom: '8px' }}>
                             {rpt.escalationClosedAt ? 'Admin đã phân xử' : 'Đã chuyển Admin, đang chờ phân xử'}{rpt.adminNote ? `: ${rpt.adminNote}` : '.'}
                           </div>
                         )}
                         {canEscalateComplaint(rpt) && (escalating?.id === rId ? (
                           <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginBottom: '8px' }}>
                             <textarea rows={2} maxLength={1000} value={escalating.reason} onChange={(e) => setEscalating({ id: rId, reason: e.target.value })}
-                              placeholder="Vì sao bạn không đồng ý với Ban tổ chức?" style={{ padding: '8px 10px', borderRadius: '8px', border: '1px solid #D1D5DB', fontSize: '12.5px' }} />
+                              placeholder="Vì sao bạn không đồng ý với Ban tổ chức?" style={{ padding: '8px 10px', borderRadius: '8px', border: '1px solid #D1D5DB', fontSize: '13px' }} />
                             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '6px' }}>
-                              <button type="button" onClick={() => setEscalating(null)} style={{ padding: '5px 12px', borderRadius: '8px', border: '1px solid #D1D5DB', background: '#FFFFFF', color: '#6B7280', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}>Thôi</button>
-                              <button type="button" onClick={handleEscalateReport} style={{ padding: '5px 12px', borderRadius: '8px', border: 'none', background: '#7C3AED', color: '#FFFFFF', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}>Gửi Admin</button>
+                              <button type="button" onClick={() => setEscalating(null)} style={{ padding: '5px 12px', borderRadius: '8px', border: '1px solid #D1D5DB', background: '#FFFFFF', color: '#6B7280', fontSize: '13px', fontWeight: 600, cursor: 'pointer' }}>Thôi</button>
+                              <button type="button" onClick={handleEscalateReport} style={{ padding: '5px 12px', borderRadius: '8px', border: 'none', background: '#2563EB', color: '#FFFFFF', fontSize: '13px', fontWeight: 600, cursor: 'pointer' }}>Gửi Admin</button>
                             </div>
                           </div>
                         ) : (
                           <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '6px' }}>
-                            <button type="button" onClick={() => setEscalating({ id: rId, reason: '' })} title="Chỉ chuyển được 1 lần, trong 24 giờ sau quyết định của Ban tổ chức" style={{ padding: '5px 12px', borderRadius: '8px', border: '1px solid #C4B5FD', background: '#FFFFFF', color: '#6D28D9', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}>
+                            <button type="button" onClick={() => setEscalating({ id: rId, reason: '' })} title="Chỉ chuyển được 1 lần, trong 24 giờ sau quyết định của Ban tổ chức" style={{ padding: '5px 12px', borderRadius: '8px', border: '1px solid #93C5FD', background: '#FFFFFF', color: '#1D4ED8', fontSize: '13px', fontWeight: 600, cursor: 'pointer' }}>
                               Không đồng ý, chuyển Admin
                             </button>
                           </div>
@@ -3837,7 +3474,7 @@ export default function Profile() {
                                 border: '1px solid #D1D5DB',
                                 background: '#FFFFFF',
                                 color: '#6B7280',
-                                fontSize: '12px',
+                                fontSize: '13px',
                                 fontWeight: 600,
                                 cursor: 'pointer',
                                 display: 'flex',
@@ -3862,15 +3499,7 @@ export default function Profile() {
             <div style={{ marginTop: '20px', textAlign: 'right' }}>
               <button
                 onClick={() => setShowHelpModal(false)}
-                style={{
-                  padding: '9px 20px',
-                  borderRadius: '12px',
-                  background: '#15803D',
-                  color: '#FFFFFF',
-                  fontWeight: 700,
-                  border: 'none',
-                  cursor: 'pointer',
-                }}
+                className="snx-btn snx-btn--primary"
               >
                 Đóng
               </button>
@@ -3897,7 +3526,7 @@ export default function Profile() {
           <div
             style={{
               background: '#FFFFFF',
-              borderRadius: '24px',
+              borderRadius: '20px',
               maxWidth: '560px',
               width: '100%',
               padding: '24px',
@@ -3922,7 +3551,7 @@ export default function Profile() {
                   style={{
                     width: '38px',
                     height: '38px',
-                    borderRadius: '10px',
+                    borderRadius: '12px',
                     background: '#DCFCE7',
                     color: '#15803D',
                     display: 'flex',
@@ -3938,7 +3567,7 @@ export default function Profile() {
                   <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 800, color: '#1C3524' }}>
                     Bảo mật &amp; Quản lý tài khoản
                   </h3>
-                  <p style={{ margin: '2px 0 0', fontSize: '12px', color: '#6B7280' }}>
+                  <p style={{ margin: '2px 0 0', fontSize: '13px', color: '#6B7280' }}>
                     Quản lý mật khẩu, số điện thoại, xác thực OTP email và an toàn tài khoản
                   </p>
                 </div>
@@ -3986,7 +3615,7 @@ export default function Profile() {
                     padding: '8px 10px',
                     borderRadius: '8px',
                     border: 'none',
-                    fontSize: '12px',
+                    fontSize: '13px',
                     fontWeight: 700,
                     cursor: 'pointer',
                     background: securityTab === tab.id ? '#FFFFFF' : 'transparent',
@@ -4011,7 +3640,7 @@ export default function Profile() {
             {securityTab === 'password' && (
               <form onSubmit={handleChangePassword} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
                 <div>
-                  <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, color: '#374151', marginBottom: '6px' }}>
+                  <label style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#374151', marginBottom: '6px' }}>
                     Mật khẩu hiện tại:
                   </label>
                   <input
@@ -4025,7 +3654,7 @@ export default function Profile() {
                     style={{
                       width: '100%',
                       padding: '9px 12px',
-                      borderRadius: '10px',
+                      borderRadius: '12px',
                       border: `1px solid ${passwordErrors.oldPassword ? '#EF4444' : '#D1D5DB'}`,
                       fontSize: '13px',
                       outline: 'none',
@@ -4033,14 +3662,14 @@ export default function Profile() {
                     }}
                   />
                   {passwordErrors.oldPassword && (
-                    <p style={{ color: '#DC2626', fontSize: '12px', margin: '4px 0 0 0', fontWeight: 500 }}>
+                    <p style={{ color: '#DC2626', fontSize: '13px', margin: '4px 0 0 0', fontWeight: 500 }}>
                       {passwordErrors.oldPassword}
                     </p>
                   )}
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, color: '#374151', marginBottom: '6px' }}>
+                  <label style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#374151', marginBottom: '6px' }}>
                     Mật khẩu mới (tối thiểu 6 ký tự):
                   </label>
                   <input
@@ -4054,7 +3683,7 @@ export default function Profile() {
                     style={{
                       width: '100%',
                       padding: '9px 12px',
-                      borderRadius: '10px',
+                      borderRadius: '12px',
                       border: `1px solid ${passwordErrors.newPassword ? '#EF4444' : '#D1D5DB'}`,
                       fontSize: '13px',
                       outline: 'none',
@@ -4062,14 +3691,14 @@ export default function Profile() {
                     }}
                   />
                   {passwordErrors.newPassword && (
-                    <p style={{ color: '#DC2626', fontSize: '12px', margin: '4px 0 0 0', fontWeight: 500 }}>
+                    <p style={{ color: '#DC2626', fontSize: '13px', margin: '4px 0 0 0', fontWeight: 500 }}>
                       {passwordErrors.newPassword}
                     </p>
                   )}
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, color: '#374151', marginBottom: '6px' }}>
+                  <label style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#374151', marginBottom: '6px' }}>
                     Xác nhận mật khẩu mới:
                   </label>
                   <input
@@ -4083,7 +3712,7 @@ export default function Profile() {
                     style={{
                       width: '100%',
                       padding: '9px 12px',
-                      borderRadius: '10px',
+                      borderRadius: '12px',
                       border: `1px solid ${passwordErrors.confirmPassword ? '#EF4444' : '#D1D5DB'}`,
                       fontSize: '13px',
                       outline: 'none',
@@ -4091,15 +3720,15 @@ export default function Profile() {
                     }}
                   />
                   {passwordErrors.confirmPassword && (
-                    <p style={{ color: '#DC2626', fontSize: '12px', margin: '4px 0 0 0', fontWeight: 500 }}>
+                    <p style={{ color: '#DC2626', fontSize: '13px', margin: '4px 0 0 0', fontWeight: 500 }}>
                       {passwordErrors.confirmPassword}
                     </p>
                   )}
                 </div>
 
                 {passwordErrors.general && (
-                  <p style={{ color: '#DC2626', fontSize: '12px', margin: '2px 0 0 0', fontWeight: 600 }}>
-                    ⚠️ {passwordErrors.general}
+                  <p style={{ color: '#DC2626', fontSize: '13px', margin: '2px 0 0 0', fontWeight: 600 }}>
+                    {passwordErrors.general}
                   </p>
                 )}
 
@@ -4108,7 +3737,7 @@ export default function Profile() {
                   disabled={submittingPassword}
                   style={{
                     padding: '10px',
-                    borderRadius: '10px',
+                    borderRadius: '12px',
                     border: 'none',
                     background: submittingPassword ? '#9CA3AF' : '#15803D',
                     color: '#FFFFFF',
@@ -4130,7 +3759,7 @@ export default function Profile() {
                   Số điện thoại được sử dụng để nhận mã OTP nhận diện tại quầy check-in sân bóng và thông báo chia tiền ví Escrow.
                 </p>
                 <div>
-                  <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, color: '#374151', marginBottom: '6px' }}>
+                  <label style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#374151', marginBottom: '6px' }}>
                     Số điện thoại di động:
                   </label>
                   <input
@@ -4141,7 +3770,7 @@ export default function Profile() {
                     style={{
                       width: '100%',
                       padding: '9px 12px',
-                      borderRadius: '10px',
+                      borderRadius: '12px',
                       border: '1px solid #D1D5DB',
                       fontSize: '13px',
                       outline: 'none',
@@ -4151,7 +3780,7 @@ export default function Profile() {
                 </div>
                 {phoneCodeSent && (
                   <div>
-                    <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, color: '#374151', marginBottom: '6px' }}>
+                    <label style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#374151', marginBottom: '6px' }}>
                       Mã OTP gửi tới số mới:
                     </label>
                     <input
@@ -4163,7 +3792,7 @@ export default function Profile() {
                       style={{
                         width: '100%',
                         padding: '9px 12px',
-                        borderRadius: '10px',
+                        borderRadius: '12px',
                         border: '1px solid #D1D5DB',
                         fontSize: '13px',
                         outline: 'none',
@@ -4176,17 +3805,7 @@ export default function Profile() {
                   type="button"
                   disabled={phoneBusy}
                   onClick={phoneCodeSent ? handleUpdatePhone : handleSendPhoneCode}
-                  style={{
-                    padding: '10px',
-                    borderRadius: '10px',
-                    border: 'none',
-                    background: '#15803D',
-                    color: '#FFFFFF',
-                    fontWeight: 700,
-                    fontSize: '13px',
-                    cursor: phoneBusy ? 'not-allowed' : 'pointer',
-                    opacity: phoneBusy ? 0.7 : 1,
-                  }}
+                  className="snx-btn snx-btn--primary snx-btn--sm"
                 >
                   {phoneBusy ? 'Đang xử lý...' : phoneCodeSent ? 'Xác nhận và lưu số mới' : 'Gửi mã OTP tới số mới'}
                 </button>
@@ -4195,7 +3814,7 @@ export default function Profile() {
                     type="button"
                     disabled={phoneBusy}
                     onClick={handleSendPhoneCode}
-                    style={{ background: 'none', border: 'none', color: '#15803D', fontSize: '12.5px', fontWeight: 700, cursor: 'pointer' }}
+                    style={{ background: 'none', border: 'none', color: '#15803D', fontSize: '13px', fontWeight: 700, cursor: 'pointer' }}
                   >
                     Gửi lại mã
                   </button>
@@ -4220,7 +3839,7 @@ export default function Profile() {
                       onClick={handleSendEmailOtp}
                       style={{
                         padding: '10px 16px',
-                        borderRadius: '10px',
+                        borderRadius: '12px',
                         border: 'none',
                         background: '#2563EB',
                         color: '#FFFFFF',
@@ -4240,7 +3859,7 @@ export default function Profile() {
                   </div>
                 ) : (
                   <div>
-                    <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, color: '#374151', marginBottom: '6px' }}>
+                    <label style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#374151', marginBottom: '6px' }}>
                       Nhập mã OTP 6 số nhận được trong email:
                     </label>
                     <div style={{ display: 'flex', gap: '8px' }}>
@@ -4253,11 +3872,10 @@ export default function Profile() {
                         style={{
                           flex: 1,
                           padding: '9px 12px',
-                          borderRadius: '10px',
+                          borderRadius: '12px',
                           border: '1px solid #D1D5DB',
                           fontSize: '14px',
                           fontWeight: 700,
-                          letterSpacing: '2px',
                           textAlign: 'center',
                           outline: 'none',
                         }}
@@ -4265,16 +3883,7 @@ export default function Profile() {
                       <button
                         type="button"
                         onClick={handleVerifyEmail}
-                        style={{
-                          padding: '9px 16px',
-                          borderRadius: '10px',
-                          border: 'none',
-                          background: '#15803D',
-                          color: '#FFFFFF',
-                          fontWeight: 700,
-                          fontSize: '13px',
-                          cursor: 'pointer',
-                        }}
+                        className="snx-btn snx-btn--primary snx-btn--sm"
                       >
                         Xác nhận
                       </button>
@@ -4286,7 +3895,7 @@ export default function Profile() {
                         background: 'none',
                         border: 'none',
                         color: '#2563EB',
-                        fontSize: '12px',
+                        fontSize: '13px',
                         fontWeight: 600,
                         cursor: 'pointer',
                         marginTop: '8px',
@@ -4307,7 +3916,7 @@ export default function Profile() {
                   Sử dụng khi tài khoản được tạo qua liên kết Google/Facebook và muốn tạo mật khẩu trực tiếp cho SportNexus.
                 </p>
                 <div>
-                  <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, color: '#374151', marginBottom: '6px' }}>
+                  <label style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#374151', marginBottom: '6px' }}>
                     Mật khẩu mới (tối thiểu 6 ký tự):
                   </label>
                   <input
@@ -4321,7 +3930,7 @@ export default function Profile() {
                     style={{
                       width: '100%',
                       padding: '9px 12px',
-                      borderRadius: '10px',
+                      borderRadius: '12px',
                       border: `1px solid ${setPwdErrors.newPassword ? '#EF4444' : '#D1D5DB'}`,
                       fontSize: '13px',
                       outline: 'none',
@@ -4329,13 +3938,13 @@ export default function Profile() {
                     }}
                   />
                   {setPwdErrors.newPassword && (
-                    <p style={{ color: '#DC2626', fontSize: '12px', margin: '4px 0 0 0', fontWeight: 500 }}>
+                    <p style={{ color: '#DC2626', fontSize: '13px', margin: '4px 0 0 0', fontWeight: 500 }}>
                       {setPwdErrors.newPassword}
                     </p>
                   )}
                 </div>
                 <div>
-                  <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 700, color: '#374151', marginBottom: '6px' }}>
+                  <label style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#374151', marginBottom: '6px' }}>
                     Nhập lại mật khẩu mới:
                   </label>
                   <input
@@ -4349,7 +3958,7 @@ export default function Profile() {
                     style={{
                       width: '100%',
                       padding: '9px 12px',
-                      borderRadius: '10px',
+                      borderRadius: '12px',
                       border: `1px solid ${setPwdErrors.confirmPassword ? '#EF4444' : '#D1D5DB'}`,
                       fontSize: '13px',
                       outline: 'none',
@@ -4357,15 +3966,15 @@ export default function Profile() {
                     }}
                   />
                   {setPwdErrors.confirmPassword && (
-                    <p style={{ color: '#DC2626', fontSize: '12px', margin: '4px 0 0 0', fontWeight: 500 }}>
+                    <p style={{ color: '#DC2626', fontSize: '13px', margin: '4px 0 0 0', fontWeight: 500 }}>
                       {setPwdErrors.confirmPassword}
                     </p>
                   )}
                 </div>
 
                 {setPwdErrors.general && (
-                  <p style={{ color: '#DC2626', fontSize: '12px', margin: '2px 0 0 0', fontWeight: 600 }}>
-                    ⚠️ {setPwdErrors.general}
+                  <p style={{ color: '#DC2626', fontSize: '13px', margin: '2px 0 0 0', fontWeight: 600 }}>
+                    {setPwdErrors.general}
                   </p>
                 )}
 
@@ -4374,7 +3983,7 @@ export default function Profile() {
                   disabled={submittingSetPassword}
                   style={{
                     padding: '10px',
-                    borderRadius: '10px',
+                    borderRadius: '12px',
                     border: 'none',
                     background: submittingSetPassword ? '#9CA3AF' : '#15803D',
                     color: '#FFFFFF',
@@ -4392,12 +4001,12 @@ export default function Profile() {
             {/* SUB-TAB 5: XÓA TÀI KHOẢN VĨNH VIỄN (DELETE /api/auth/me) */}
             {securityTab === 'delete' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                <div style={{ padding: '14px', background: '#FEF2F2', borderRadius: '14px', border: '1px solid #FECACA', color: '#991B1B' }}>
+                <div style={{ padding: '14px', background: '#FEF2F2', borderRadius: '12px', border: '1px solid #FECACA', color: '#991B1B' }}>
                   <div style={{ fontWeight: 800, marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '6px' }}>
                     <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>warning</span>
                     Vùng nguy hiểm: Xóa tài khoản vĩnh viễn
                   </div>
-                  <p style={{ margin: 0, fontSize: '12.5px', lineHeight: 1.5 }}>
+                  <p style={{ margin: 0, fontSize: '13px', lineHeight: 1.5 }}>
                     Hành động này sẽ xóa toàn bộ lịch sử đấu, số dư ví SportNexus, thông tin môn thể thao và các đánh giá uy tín của bạn. Bạn sẽ không thể khôi phục tài khoản này sau khi xác nhận.
                   </p>
                 </div>
@@ -4410,7 +4019,7 @@ export default function Profile() {
                   onClick={handleDeleteAccount}
                   style={{
                     padding: '11px 16px',
-                    borderRadius: '10px',
+                    borderRadius: '12px',
                     border: 'none',
                     background: '#DC2626',
                     color: '#FFFFFF',
@@ -4469,7 +4078,7 @@ export default function Profile() {
           <div
             style={{
               background: '#FFFFFF',
-              borderRadius: '24px',
+              borderRadius: '20px',
               maxWidth: '400px',
               width: '100%',
               padding: '24px',

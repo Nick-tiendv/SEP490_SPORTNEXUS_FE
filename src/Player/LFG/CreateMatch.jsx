@@ -177,6 +177,7 @@ function CreateMatch() {
   const [radiusInput, setRadiusInput] = useState('8.5')
   // Tìm cơ sở theo tên ở mục 03 (lọc ngay, không cần bấm "Áp dụng")
   const [facilityNameQuery, setFacilityNameQuery] = useState('')
+  const [showAllFacilities, setShowAllFacilities] = useState(false)
   // Vị trí người chơi đồng bộ từ điểm xuất phát ở Đặt sân, hồ sơ cá nhân và khảo sát (không gán cứng tỉnh/quận mặc định)
   const [bookingOrigin, setBookingOrigin] = useState(() => readSavedBookingOrigin())
   const [profileOrigin, setProfileOrigin] = useState(() => readProfileLocation())
@@ -420,6 +421,13 @@ function CreateMatch() {
   const selectedFacility = useMemo(() => {
     return facilities.find((f) => f.id === selectedFacilityId) || null
   }, [facilities, selectedFacilityId])
+
+  // Chọn cơ sở: chọn luôn sân con đang hoạt động đầu tiên
+  const pickFacility = (fac) => {
+    setSelectedFacilityId(fac.id)
+    const firstCourt = fac.courts?.find((c) => c.status === 'ACTIVE') || fac.courts?.[0]
+    if (firstCourt) setSelectedSubCourtId(firstCourt.id)
+  }
 
   // Bấm "Áp dụng": chốt bộ lọc tạm rồi tải lại danh sách cơ sở
   const applyFilters = () => {
@@ -878,11 +886,11 @@ function CreateMatch() {
     <div className="w-full min-h-screen text-[#1E293B] pb-16">
       <div className="snx-page">
         {/* Main Large White Card Container */}
-        <div className="bg-white rounded-3xl border border-gray-200/90 p-6 sm:p-8 md:p-10 shadow-sm">
+        <div className="bg-white rounded-[20px] border border-gray-200/90 p-6 sm:p-8 md:p-10 shadow-sm">
           {/* Header Section */}
           <div className="flex flex-col gap-3 pb-6 border-b border-gray-100">
             <div className="flex items-center gap-3.5">
-              <div className="w-11 h-11 rounded-2xl bg-[#166534] flex items-center justify-center text-white shadow-md shadow-[#166534]/30 shrink-0">
+              <div className="w-11 h-11 rounded-[20px] bg-[#166534] flex items-center justify-center text-white shadow-md shadow-[#166534]/30 shrink-0">
                 <span className="material-symbols-outlined text-[24px]">bolt</span>
               </div>
               <div className="flex flex-col">
@@ -891,7 +899,7 @@ function CreateMatch() {
                     {isEditMode ? 'Sửa kèo ghép' : 'Tạo kèo ghép'}
                   </h1>
                 </div>
-                <p className="text-xs text-gray-500 mt-0.5">
+                <p className="text-[13px] text-gray-500 mt-0.5">
                   Chọn môn, khu vực và ca sân, đặt tiêu chí người chơi rồi đăng kèo.
                 </p>
               </div>
@@ -899,7 +907,7 @@ function CreateMatch() {
 
             {/* Escrow Reassurance Badge */}
             {showEscrowPill && (
-              <div className="inline-flex items-center gap-2 self-start px-3.5 py-1.5 rounded-full bg-[#EAF7EE] border border-[#C6E7BE] text-[#15803D] text-xs font-bold shadow-2xs mt-1">
+              <div className="inline-flex items-center gap-2 self-start px-3.5 py-1.5 rounded-full bg-[#EAF7EE] border border-[#C6E7BE] text-[#15803D] text-[13px] font-bold shadow-2xs mt-1">
                 <span className="material-symbols-outlined text-[16px]">verified_user</span>
                 <span>Tiền cọc được giữ ở ví Escrow, hạn chế bùng kèo</span>
                 <button
@@ -927,50 +935,45 @@ function CreateMatch() {
 
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
                   {sportOptions.map((s) => (
-                    <div
+                    // Chỉ hiện tên môn; luật thi đấu (rulesDescription) xem khi rê chuột
+                    <button
+                      type="button"
                       key={s.key}
                       onClick={() => handleSelectSport(s.key)}
+                      title={s.rulesDescription || undefined}
+                      aria-pressed={sport === s.key}
                       style={sportStyle(s.key)}
-                      className={`relative p-3 rounded-2xl cursor-pointer transition-colors flex flex-col items-center text-center gap-2 border-2 ${
+                      className={`relative px-3 py-3 rounded-[20px] cursor-pointer transition-colors flex items-center justify-center gap-1 border-2 ${
                         sport === s.key
                           ? 'bg-[var(--sport)] border-[var(--sport)] text-white'
                           : 'bg-[var(--sport-bg)] border-[var(--sport-bg)] text-[var(--sport)] hover:border-[var(--sport)]'
                       }`}
                     >
-                      <div className="w-full">
-                        <div className="flex items-center justify-center gap-1">
-                          <h3 className="font-extrabold text-[13px] truncate">{s.name}</h3>
-                          {sport === s.key && (
-                            <span className="w-2 h-2 rounded-full bg-[#34D399] shadow-[0_0_6px_#34D399] shrink-0"></span>
-                          )}
-                        </div>
-                        {s.rulesDescription && (
-                          <p title={s.rulesDescription} className={`text-[11px] leading-snug mt-0.5 line-clamp-2 ${sport === s.key ? 'text-green-100' : 'text-gray-500'}`}>
-                            {s.rulesDescription}
-                          </p>
-                        )}
-                      </div>
-                    </div>
+                      <span className="font-extrabold text-[13px] truncate">{s.name}</span>
+                      {sport === s.key && (
+                        <span className="w-2 h-2 rounded-full bg-[#34D399] shadow-[0_0_6px_#34D399] shrink-0"></span>
+                      )}
+                    </button>
                   ))}
                 </div>
-                {sportOptionsError && <p className="text-xs text-rose-600 mt-2">{sportOptionsError}</p>}
+                {sportOptionsError && <p className="text-[13px] text-rose-600 mt-2">{sportOptionsError}</p>}
               </div>
 
-              {/* 02. BÁN KÍNH & KHU VỰC MUỐN CHƠI */}
-              <div className="bg-[#FAFBF9] rounded-2xl p-5 border border-gray-200/80">
+              {/* 02. BÁN KÍNH & KHU VỰC MUỐN CHƠI (các bước 2-5 không khung, ngăn bằng đường kẻ) */}
+              <div className="border-t border-[#cfe0d5] pt-6">
                 <div className="flex items-center justify-between mb-3">
                   <label className="text-[16px] font-bold text-[#16201d]">
                     2. Khu vực muốn chơi
                   </label>
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-gray-200 text-xs font-bold text-[#111827] shadow-2xs">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-gray-200 text-[13px] font-bold text-[#111827] shadow-2xs">
                     <span className="w-2 h-2 rounded-full bg-[#16A34A]"></span>
                     Bán kính: {radius} km
                   </span>
                 </div>
 
-                {/* Tìm sân theo tên (lọc ngay danh sách cơ sở ở mục 03, không cần bấm "Áp dụng") */}
+                {/* Chọn cơ sở: danh sách cơ sở trong khu vực hiện ngay dưới ô tìm (gõ tên để lọc); chọn một sân thì nhảy xuống mục 3 để chọn sân con và ca */}
                 <div className="mb-4 pb-3.5 border-b border-gray-200/80">
-                  <span className="text-[11.5px] font-bold text-gray-700 flex items-center gap-1.5 mb-2">
+                  <span className="text-[13px] font-bold text-gray-700 flex items-center gap-1.5 mb-2">
                     <span className="material-symbols-outlined text-[16px] text-[#166534]">stadium</span>
                     Tìm sân theo tên:
                   </span>
@@ -983,30 +986,99 @@ function CreateMatch() {
                       placeholder="Nhập tên sân / cơ sở..."
                       value={facilityNameQuery}
                       onChange={(e) => setFacilityNameQuery(e.target.value)}
-                      className="w-full bg-white border border-gray-200 hover:border-gray-300 focus:border-[#166534] focus:ring-2 focus:ring-[#166534]/20 rounded-xl pl-10 pr-9 py-2.5 text-xs text-gray-800 font-medium transition-all outline-none shadow-2xs"
+                      className="w-full bg-white border border-gray-200 hover:border-gray-300 focus:border-[#166534] focus:ring-2 focus:ring-[#166534]/20 rounded-xl pl-10 pr-9 py-2.5 text-[13px] text-gray-800 font-medium transition-[color,background-color,border-color,box-shadow,transform,opacity] outline-none shadow-2xs"
                     />
                     {facilityNameQuery && (
                       <button
                         type="button"
                         onClick={() => setFacilityNameQuery('')}
-                        className="absolute right-3 w-4 h-4 rounded-full bg-gray-200 hover:bg-gray-300 text-gray-600 flex items-center justify-center text-[11px] cursor-pointer"
+                        className="absolute right-3 w-4 h-4 rounded-full bg-gray-200 hover:bg-gray-300 text-gray-600 flex items-center justify-center text-[13px] cursor-pointer"
                         title="Xóa tìm kiếm"
                       >
                         ✕
                       </button>
                     )}
                   </div>
-                  {facilityNameQuery.trim() && (
-                    <p className="mt-1.5 text-[11px] text-gray-600">
-                      Tìm thấy <strong className="text-[#15803D]">{sortedFacilities.length}</strong> cơ sở. Xem và chọn ở mục 3 bên dưới.
+                  {facilitiesStatus === 'loading' ? (
+                    <p className="mt-1.5 text-[13px] text-gray-500">Đang tải danh sách cơ sở…</p>
+                  ) : facilitiesStatus === 'error' ? (
+                    <div className="mt-2 p-3 rounded-xl bg-red-50 border border-red-200 text-[13px] text-red-700 flex items-center justify-between gap-3">
+                      <span>Không tải được danh sách cơ sở. Vui lòng thử lại.</span>
+                      <button
+                        type="button"
+                        className="snx-btn snx-btn--secondary snx-btn--sm"
+                        onClick={() => {
+                          setFacilitiesStatus('loading')
+                          setFacilitiesReload((n) => n + 1)
+                        }}
+                      >
+                        Thử lại
+                      </button>
+                    </div>
+                  ) : sortedFacilities.length === 0 ? (
+                    <p className="mt-1.5 text-[13px] text-gray-600">
+                      {facilityNameQuery.trim()
+                        ? `Không tìm thấy cơ sở nào có tên chứa "${facilityNameQuery.trim()}"${applied.sport ? ' cho môn này' : ''}.`
+                        : areaFacilityIds.size > 0
+                        ? `Khu vực ${districtData[appliedDistrict]?.name || 'đã chọn'} chưa có cơ sở ${applied.sport ? 'cho môn này' : 'nào'}. Chọn khu vực khác bên dưới rồi bấm "Áp dụng".`
+                        : applied.sport ? 'Hiện chưa có cơ sở nào trên hệ thống cho môn này.' : 'Hiện chưa có cơ sở nào trên hệ thống.'}
                     </p>
+                  ) : (
+                    <div className="mt-2">
+                      <p className="text-[13px] text-gray-600 mb-1">
+                        {facilityNameQuery.trim() ? 'Tìm thấy' : 'Khu vực đang chọn có'} <strong className="text-[#15803D]">{sortedFacilities.length}</strong> cơ sở. Chọn một sân để xem ca trống.
+                      </p>
+                      <ul className="bg-white border border-gray-200 rounded-xl divide-y divide-gray-100 overflow-hidden">
+                        {(showAllFacilities ? sortedFacilities : sortedFacilities.slice(0, 5)).map((fac) => {
+                          const isFacSelected = fac.id === selectedFacilityId
+                          return (
+                            <li key={fac.id}>
+                              <button
+                                type="button"
+                                aria-pressed={isFacSelected}
+                                onClick={() => {
+                                  pickFacility(fac)
+                                  document.getElementById('section-court-slots')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                                }}
+                                className={`w-full text-left px-3.5 py-2.5 flex items-center gap-3 cursor-pointer transition-colors ${
+                                  isFacSelected ? 'bg-[#EAF7EE]' : 'hover:bg-[#F0FDF4]'
+                                }`}
+                              >
+                                <span className="material-symbols-outlined text-[18px] text-[#166534] shrink-0" aria-hidden="true">
+                                  {isFacSelected ? 'check_circle' : 'stadium'}
+                                </span>
+                                <span className="flex-1 min-w-0">
+                                  <span className="block font-extrabold text-[13px] text-gray-900 truncate">{fac.name}</span>
+                                  <span className="block text-[13px] text-gray-500 truncate">{fac.address}</span>
+                                </span>
+                                <span className="text-right shrink-0 text-[13px]">
+                                  <span className="block font-semibold text-gray-500">{fac.courts?.length || 0} sân đấu</span>
+                                  <span className="block font-extrabold text-[#15803D]">
+                                    {Number(fac.price) > 0 ? `từ ${new Intl.NumberFormat('vi-VN').format(fac.price)} Điểm/h` : 'Liên hệ'}
+                                  </span>
+                                </span>
+                              </button>
+                            </li>
+                          )
+                        })}
+                      </ul>
+                      {sortedFacilities.length > 5 && (
+                        <button
+                          type="button"
+                          onClick={() => setShowAllFacilities((v) => !v)}
+                          className="mt-1.5 text-[13px] font-bold text-[#15803D] hover:underline cursor-pointer"
+                        >
+                          {showAllFacilities ? 'Thu gọn' : `Xem thêm ${sortedFacilities.length - 5} cơ sở`}
+                        </button>
+                      )}
+                    </div>
                   )}
                 </div>
 
                 {/* Ô tìm khu vực sân + ô nhập bán kính bên phải */}
                 <div>
                   <div className="flex items-center justify-between flex-wrap gap-2 mb-2">
-                    <span className="text-[12px] font-bold text-gray-700 flex items-center gap-1.5">
+                    <span className="text-[13px] font-bold text-gray-700 flex items-center gap-1.5">
                       <span className="material-symbols-outlined text-[16px] text-[#166534]">
                         search_insights
                       </span>
@@ -1014,12 +1086,12 @@ function CreateMatch() {
                     </span>
                     {/* Active Selected Area Pill */}
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="inline-flex items-center gap-1 text-[11px] text-[#15803D] font-extrabold bg-[#EAF7EE] border border-[#C6E7BE] px-2.5 py-0.5 rounded-lg">
+                      <span className="inline-flex items-center gap-1 text-[13px] text-[#15803D] font-extrabold bg-[#EAF7EE] border border-[#C6E7BE] px-2.5 py-0.5 rounded-lg">
                         <span className="w-1.5 h-1.5 rounded-full bg-[#16A34A]"></span>
                         Đang chọn: {currentDistrictData.name} ({currentDistrictData.courts.length} sân)
                       </span>
                       {userProfileLocation && (
-                        <span className="inline-flex items-center gap-1 text-[11px] text-[#15803D] font-extrabold bg-[#DCFCE7] border border-[#86EFAC] px-2 py-0.5 rounded-lg">
+                        <span className="inline-flex items-center gap-1 text-[13px] text-[#15803D] font-extrabold bg-[#DCFCE7] border border-[#86EFAC] px-2 py-0.5 rounded-lg">
                           <span className="material-symbols-outlined text-[13px] text-[#16A34A]">person_pin_circle</span>
                           Đồng bộ hồ sơ: {userProfileLocation}
                         </span>
@@ -1043,7 +1115,7 @@ function CreateMatch() {
                           setIsDistrictDropdownOpen(true)
                         }}
                         onFocus={() => setIsDistrictDropdownOpen(true)}
-                        className="w-full bg-white border border-gray-200 hover:border-gray-300 focus:border-[#166534] focus:ring-2 focus:ring-[#166534]/20 rounded-xl pl-10 pr-9 py-2.5 text-xs text-gray-800 font-medium transition-all outline-none shadow-2xs"
+                        className="w-full bg-white border border-gray-200 hover:border-gray-300 focus:border-[#166534] focus:ring-2 focus:ring-[#166534]/20 rounded-xl pl-10 pr-9 py-2.5 text-[13px] text-gray-800 font-medium transition-[color,background-color,border-color,box-shadow,transform,opacity] outline-none shadow-2xs"
                       />
                       {districtSearchQuery && (
                         <button
@@ -1052,7 +1124,7 @@ function CreateMatch() {
                             setDistrictSearchQuery('')
                             setIsDistrictDropdownOpen(false)
                           }}
-                          className="absolute right-3 w-4 h-4 rounded-full bg-gray-200 hover:bg-gray-300 text-gray-600 flex items-center justify-center text-[11px] cursor-pointer"
+                          className="absolute right-3 w-4 h-4 rounded-full bg-gray-200 hover:bg-gray-300 text-gray-600 flex items-center justify-center text-[13px] cursor-pointer"
                           title="Xóa tìm kiếm"
                         >
                           ✕
@@ -1069,8 +1141,8 @@ function CreateMatch() {
                           onClick={() => setIsDistrictDropdownOpen(false)}
                         />
 
-                        <div className="absolute left-0 right-0 top-full mt-1.5 bg-white rounded-2xl border border-gray-200 shadow-xl z-30 max-h-72 overflow-y-auto divide-y divide-gray-100">
-                          <div className="p-2.5 bg-gray-50/90 text-[11px] font-bold text-gray-500 flex items-center justify-between">
+                        <div className="absolute left-0 right-0 top-full mt-1.5 bg-white rounded-[20px] border border-gray-200 shadow-xl z-30 max-h-72 overflow-y-auto divide-y divide-gray-100">
+                          <div className="p-2.5 bg-gray-50/90 text-[13px] font-bold text-gray-500 flex items-center justify-between">
                             <span>
                               {districtSearchQuery.trim()
                                 ? `Kết quả tìm kiếm (${filteredDistricts.length} khu vực)`
@@ -1108,19 +1180,19 @@ function CreateMatch() {
                                     <div className="min-w-0">
                                       <div className="flex items-center gap-2">
                                         <h4
-                                          className={`text-xs font-bold ${
+                                          className={`text-[13px] font-bold ${
                                             isSelected ? 'text-[#15803D]' : 'text-gray-900'
                                           }`}
                                         >
                                           {item.name}
                                         </h4>
                                         {isSelected && (
-                                          <span className="px-1.5 py-0.2 rounded bg-[#15803D] text-white text-[11px] font-extrabold">
+                                          <span className="px-1.5 py-0.2 rounded-lg bg-[#15803D] text-white text-[13px] font-extrabold">
                                             Đang Chọn
                                           </span>
                                         )}
                                       </div>
-                                      <p className="text-[11px] text-gray-500 truncate mt-0.5">
+                                      <p className="text-[13px] text-gray-500 truncate mt-0.5">
                                         {item.courts.map((c) => c.name).join(' • ')}
                                       </p>
                                     </div>
@@ -1128,7 +1200,7 @@ function CreateMatch() {
 
                                   <div className="text-right shrink-0">
                                     <span
-                                      className={`text-[11px] font-extrabold px-2 py-0.5 rounded-md ${
+                                      className={`text-[13px] font-extrabold px-2 py-0.5 rounded-lg ${
                                         isSelected
                                           ? 'bg-[#166534] text-white'
                                           : 'bg-gray-100 text-gray-700'
@@ -1141,12 +1213,12 @@ function CreateMatch() {
                               )
                             })
                           ) : (
-                            <div className="p-4 text-center text-xs text-gray-500">
+                            <div className="p-4 text-center text-[13px] text-gray-500">
                               <span className="material-symbols-outlined text-[24px] text-gray-400 block mb-1">
                                 search_off
                               </span>
                               Không tìm thấy khu vực phù hợp với &quot;{districtSearchQuery}&quot;
-                              <p className="text-[11px] text-gray-400 mt-1">
+                              <p className="text-[13px] text-gray-400 mt-1">
                                 Hãy thử tìm theo tên đường, phường, tỉnh hoặc tên sân...
                               </p>
                             </div>
@@ -1159,7 +1231,7 @@ function CreateMatch() {
                     {/* Ô nhập bán kính quanh khu vực (1 - 25 km) */}
                     <label className="shrink-0 flex items-center gap-1.5 bg-white border border-gray-200 focus-within:border-[#166534] focus-within:ring-2 focus-within:ring-[#166534]/20 rounded-xl pl-3 pr-2.5 py-1.5 shadow-2xs">
                       <span className="material-symbols-outlined text-[16px] text-[#166534]">radar</span>
-                      <span className="text-[11px] font-bold text-gray-600 whitespace-nowrap">Bán kính</span>
+                      <span className="text-[13px] font-bold text-gray-600 whitespace-nowrap">Bán kính</span>
                       <input
                         type="number"
                         min="1"
@@ -1172,16 +1244,16 @@ function CreateMatch() {
                           if (e.target.value !== '' && Number.isFinite(value) && value >= 1 && value <= 25) setRadius(value)
                         }}
                         onBlur={() => setRadiusInput(String(radius))}
-                        className="w-14 text-right text-xs font-bold text-gray-800 outline-none bg-transparent"
+                        className="w-14 text-right text-[13px] font-bold text-gray-800 outline-none bg-transparent"
                         title="Bán kính từ 1 đến 25 km"
                       />
-                      <span className="text-[11px] font-bold text-gray-500">km</span>
+                      <span className="text-[13px] font-bold text-gray-500">km</span>
                     </label>
                   </div>
 
                   {/* Active selected tag and shortcut trigger */}
-                  <div className="mt-2.5 flex items-center justify-between text-xs">
-                    <div className="flex items-center gap-1.5 text-gray-600 text-[11px]">
+                  <div className="mt-2.5 flex items-center justify-between text-[13px]">
+                    <div className="flex items-center gap-1.5 text-gray-600 text-[13px]">
                       <span className="material-symbols-outlined text-[14px] text-[#15803D]">
                         check_circle
                       </span>
@@ -1195,7 +1267,7 @@ function CreateMatch() {
                     <button
                       type="button"
                       onClick={() => setIsDistrictDropdownOpen((prev) => !prev)}
-                      className="text-[11px] font-bold text-[#15803D] hover:underline cursor-pointer"
+                      className="text-[13px] font-bold text-[#15803D] hover:underline cursor-pointer"
                     >
                       {isDistrictDropdownOpen ? 'Đóng danh sách' : 'Xem tất cả khu vực ▾'}
                     </button>
@@ -1205,7 +1277,7 @@ function CreateMatch() {
                 {/* Áp dụng bộ lọc môn / khu vực / bán kính → tải lại danh sách cơ sở */}
                 <div className="mt-4 pt-3.5 border-t border-gray-200/80 flex items-center justify-end gap-3 flex-wrap">
                   {filtersDirty && (
-                    <span className="inline-flex items-center gap-1.5 text-[11.5px] font-bold text-amber-700">
+                    <span className="inline-flex items-center gap-1.5 text-[13px] font-bold text-amber-700">
                       <span className="w-2 h-2 rounded-full bg-amber-500"></span>
                       Bộ lọc chưa áp dụng
                     </span>
@@ -1214,7 +1286,7 @@ function CreateMatch() {
                     type="button"
                     onClick={applyFilters}
                     disabled={!filtersDirty}
-                    className="px-5 py-2 rounded-xl bg-[#166534] hover:bg-[#234A31] text-white text-xs font-black disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                    className="snx-btn snx-btn--primary snx-btn--sm"
                   >
                     Áp dụng
                   </button>
@@ -1225,7 +1297,7 @@ function CreateMatch() {
               <div
                 id="section-court-slots"
                 style={{ scrollMarginTop: 80 }}
-                className="relative rounded-2xl bg-[#FAFBF9] border border-gray-200/80 p-5"
+                className="relative border-t border-[#cfe0d5] pt-6"
               >
                 {/* Section Header & Date Selector */}
                 <div className="flex flex-col gap-3 mb-5">
@@ -1240,27 +1312,27 @@ function CreateMatch() {
                             3. Chọn sân và ca trống
                           </label>
                         </div>
-                        <p className="text-[12px] text-gray-500 mt-0.5">
+                        <p className="text-[13px] text-gray-500 mt-0.5">
                           Chọn cơ sở, sân đấu rồi bấm vào một ca còn trống để giữ chỗ
                         </p>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2 bg-[#EAF7EE] px-3 py-1 rounded-xl border border-[#C6E7BE] text-xs font-bold text-[#15803D]">
+                    <div className="flex items-center gap-2 bg-[#EAF7EE] px-3 py-1 rounded-xl border border-[#C6E7BE] text-[13px] font-bold text-[#15803D]">
                       <span className="material-symbols-outlined text-[16px]">schedule</span>
                       <span>Độ dài ca theo cấu hình của sân</span>
                     </div>
                   </div>
 
                   {/* Bộ Chọn Ngày Thi Đấu - Calendar Strip & Picker */}
-                  <div className="bg-white/85 p-3.5 sm:p-4 rounded-2xl border border-gray-200/90 shadow-2xs">
+                  <div className="bg-white/85 p-3.5 sm:p-4 rounded-[20px] border border-gray-200/90 shadow-2xs">
                     <div className="flex items-center justify-between flex-wrap gap-2 mb-3">
                       <div className="flex items-center gap-2">
-                        <span className="text-xs font-black text-gray-800 flex items-center gap-1.5">
+                        <span className="text-[13px] font-black text-gray-800 flex items-center gap-1.5">
                           <span className="material-symbols-outlined text-[18px] text-[#166534]">calendar_month</span>
                           Chọn ngày thi đấu:
                         </span>
-                        <span className="px-2.5 py-0.5 rounded-lg bg-[#EAF7EE] text-[#15803D] text-xs font-extrabold border border-[#C6E7BE]">
+                        <span className="px-2.5 py-0.5 rounded-lg bg-[#EAF7EE] text-[#15803D] text-[13px] font-extrabold border border-[#C6E7BE]">
                           {formattedDateLabel}
                         </span>
                       </div>
@@ -1270,7 +1342,7 @@ function CreateMatch() {
                         value={currentDateStr}
                         minDate={firstEligibleDayStr}
                         label="Mở lịch tháng"
-                        triggerClassName="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gray-50 hover:bg-[#EAF7EE] border border-gray-300 hover:border-[#166534] text-gray-700 hover:text-[#15803D] text-xs font-bold transition-all cursor-pointer shadow-2xs"
+                        triggerClassName="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gray-50 hover:bg-[#EAF7EE] border border-gray-300 hover:border-[#166534] text-gray-700 hover:text-[#15803D] text-[13px] font-bold transition-[color,background-color,border-color,box-shadow,transform,opacity] cursor-pointer shadow-2xs"
                         onChange={(dateStr) => {
                           setSelectedDate(dateStr)
                           setCourtSlotId(null)
@@ -1292,14 +1364,14 @@ function CreateMatch() {
                               setSelectedDate(item.dateStr)
                               setCourtSlotId(null)
                             }}
-                            className={`min-w-[82px] sm:min-w-[88px] py-2.5 px-2 rounded-2xl text-center transition-all cursor-pointer flex flex-col items-center justify-between gap-1 shrink-0 disabled:opacity-40 disabled:cursor-not-allowed ${
+                            className={`min-w-[82px] sm:min-w-[88px] py-2.5 px-2 rounded-[20px] text-center transition-[color,background-color,border-color,box-shadow,transform,opacity] cursor-pointer flex flex-col items-center justify-between gap-1 shrink-0 disabled:opacity-40 disabled:cursor-not-allowed ${
                               isSelected
                                 ? 'bg-[#166534] text-white shadow-md shadow-[#166534]/25 ring-2 ring-[#166534]/40 scale-[1.02]'
                                 : 'bg-white border border-gray-200 hover:border-[#166534] hover:bg-[#F0FDF4] text-gray-700 shadow-2xs'
                             }`}
                           >
                             {/* Thứ */}
-                            <span className={`text-[11.5px] font-bold ${isSelected ? 'text-emerald-100' : 'text-gray-500'}`}>
+                            <span className={`text-[13px] font-bold ${isSelected ? 'text-emerald-100' : 'text-gray-500'}`}>
                               {item.shortDay}
                             </span>
 
@@ -1309,7 +1381,7 @@ function CreateMatch() {
                             </span>
 
                             {/* Tháng / Năm */}
-                            <span className={`text-[11px] font-extrabold ${isSelected ? 'text-emerald-200' : 'text-gray-500'}`}>
+                            <span className={`text-[13px] font-extrabold ${isSelected ? 'text-emerald-200' : 'text-gray-500'}`}>
                               {item.monthNum}/{item.year}
                             </span>
                           </button>
@@ -1319,91 +1391,15 @@ function CreateMatch() {
                   </div>
                 </div>
 
-                {/* Bước 1: Chọn Cơ Sở Thể Thao */}
-                <div className="mb-4">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-[11.5px] font-black text-gray-700 flex items-center gap-1">
-                      <span className="material-symbols-outlined text-[15px] text-[#166534]">location_on</span>
-                      Cơ sở thể thao
-                    </span>
-                    <span className="text-[11px] font-bold text-gray-500">
-                      Hiển thị {sortedFacilities.length} cơ sở {facilityNameQuery.trim() ? 'khớp tên' : 'trong khu vực'}
-                    </span>
-                  </div>
-                  {facilitiesStatus === 'loading' && (
-                    <p className="text-xs text-gray-500 py-3">Đang tải danh sách cơ sở…</p>
-                  )}
-                  {facilitiesStatus === 'error' && (
-                    <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 flex items-center justify-between gap-3">
-                      <span>Không tải được danh sách cơ sở. Vui lòng thử lại.</span>
-                      <button
-                        type="button"
-                        className="px-3 py-1.5 rounded-lg bg-white border border-red-200 font-bold cursor-pointer"
-                        onClick={() => {
-                          setFacilitiesStatus('loading')
-                          setFacilitiesReload((n) => n + 1)
-                        }}
-                      >
-                        Thử lại
-                      </button>
-                    </div>
-                  )}
-                  {facilitiesStatus === 'ready' && sortedFacilities.length === 0 && (
-                    <p className="text-xs text-gray-500 py-3">
-                      {facilityNameQuery.trim()
-                        ? `Không tìm thấy cơ sở nào có tên chứa "${facilityNameQuery.trim()}"${applied.sport ? ' cho môn này' : ''}.`
-                        : areaFacilityIds.size > 0
-                        ? `Khu vực ${districtData[appliedDistrict]?.name || 'đã chọn'} chưa có cơ sở ${applied.sport ? 'cho môn này' : 'nào'}. Chọn khu vực khác ở mục 02 rồi bấm "Áp dụng".`
-                        : applied.sport ? 'Hiện chưa có cơ sở nào trên hệ thống cho môn này.' : 'Hiện chưa có cơ sở nào trên hệ thống.'}
-                    </p>
-                  )}
-                  {facilitiesStatus === 'ready' && sortedFacilities.length > 0 && !selectedFacility && (
-                    <p className="text-xs text-amber-700 pb-2">Chọn một cơ sở bên dưới để xem sân con và ca trống.</p>
-                  )}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                    {sortedFacilities.map((fac) => {
-                      const isFacSelected = fac.id === selectedFacilityId
-                      const facCourtsCount = fac.courts?.length || 0
-                      return (
-                        <button
-                          key={fac.id}
-                          type="button"
-                          onClick={() => {
-                            setSelectedFacilityId(fac.id)
-                            const firstCourt = fac.courts?.find((c) => c.status === 'ACTIVE') || fac.courts?.[0]
-                            if (firstCourt) setSelectedSubCourtId(firstCourt.id)
-                          }}
-                          className={`p-3 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-1 ${
-                            isFacSelected
-                              ? 'border-[#166534] bg-[#EAF7EE] text-[#15803D] shadow-sm ring-2 ring-[#166534]/20'
-                              : 'border-gray-200 bg-white hover:border-gray-300 text-gray-800'
-                          }`}
-                        >
-                          <div className="flex items-start justify-between gap-1 w-full">
-                            <h4 className="font-extrabold text-xs line-clamp-1 text-gray-900">{fac.name}</h4>
-                            {isFacSelected && (
-                              <span className="w-2 h-2 rounded-full bg-[#16A34A] shadow-[0_0_6px_#16A34A] shrink-0 mt-1" />
-                            )}
-                          </div>
-                          <p className="text-[11px] text-gray-500 line-clamp-1">{fac.address}</p>
-                          <div className="mt-1.5 pt-1.5 border-t border-gray-100 flex items-center justify-between text-[11px] w-full">
-                            <span className="font-semibold text-gray-500">{facCourtsCount} sân đấu</span>
-                            <span className="font-extrabold text-[#15803D]">
-                              {Number(fac.price) > 0
-                                ? `từ ${new Intl.NumberFormat('vi-VN').format(fac.price)} Điểm/h`
-                                : 'Liên hệ'}
-                            </span>
-                          </div>
-                        </button>
-                      )
-                    })}
-                  </div>
-                </div>
+                {/* Cơ sở chọn ở ô "Tìm sân theo tên" (mục 2); ở đây chỉ nhắc khi chưa chọn */}
+                {!selectedFacility && (
+                  <p className="text-[13px] text-amber-700 mb-4">Chọn một cơ sở ở ô "Tìm sân theo tên" phía trên để xem sân con và ca trống.</p>
+                )}
 
                 {/* Bước 2: Chọn Sân Con trong cơ sở */}
                 {availableSubCourts.length > 0 && (
                   <div className="mb-4">
-                    <span className="text-[11.5px] font-black text-gray-700 block mb-2 flex items-center gap-1">
+                    <span className="text-[13px] font-black text-gray-700 block mb-2 flex items-center gap-1">
                       <span className="material-symbols-outlined text-[15px] text-[#166534]">sports_tennis</span>
                       Sân đấu
                     </span>
@@ -1417,7 +1413,7 @@ function CreateMatch() {
                             type="button"
                             disabled={!isCourtActive}
                             onClick={() => setSelectedSubCourtId(court.id)}
-                            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
+                            className={`px-3.5 py-2 rounded-xl text-[13px] font-bold transition-[color,background-color,border-color,box-shadow,transform,opacity] flex items-center gap-2 cursor-pointer ${
                               isCourtSelected
                                 ? 'bg-[#166534] text-white shadow-xs'
                                 : isCourtActive
@@ -1430,7 +1426,7 @@ function CreateMatch() {
                             </span>
                             <span>{court.name}</span>
                             <span
-                              className={`text-[11px] px-1.5 py-0.2 rounded font-extrabold ${
+                              className={`text-[13px] px-1.5 py-0.2 rounded-lg font-extrabold ${
                                 isCourtSelected ? 'bg-white/20 text-white' : 'bg-gray-100 text-gray-600'
                               }`}
                             >
@@ -1448,19 +1444,19 @@ function CreateMatch() {
                 {/* Bước 3: Lưới Ca Trống Khả Dụng */}
                 <div>
                   <div className="flex items-center justify-between mb-2.5">
-                    <span className="text-[11.5px] font-black text-gray-700 flex items-center gap-1">
+                    <span className="text-[13px] font-black text-gray-700 flex items-center gap-1">
                       <span className="material-symbols-outlined text-[15px] text-[#166534]">calendar_month</span>
                       Ca trống ngày {formattedDateLabel}
                     </span>
-                    <span className="text-[11px] font-bold text-[#15803D]">
+                    <span className="text-[13px] font-bold text-[#15803D]">
                       {courtSlots.filter((s) => s.isAvailable).length} ca trống khả dụng
                     </span>
                   </div>
 
                   {isLoadingSlots ? (
-                    <div className="py-8 flex flex-col items-center justify-center gap-2 bg-white/70 rounded-2xl border border-gray-200/80">
+                    <div className="py-8 flex flex-col items-center justify-center gap-2 bg-white/70 rounded-[20px] border border-gray-200/80">
                       <div className="w-7 h-7 border-3 border-[#166534] border-t-transparent rounded-full animate-spin" />
-                      <p className="text-xs text-gray-500 font-medium">Đang kiểm tra ca trống thời gian thực...</p>
+                      <p className="text-[13px] text-gray-500 font-medium">Đang kiểm tra ca trống thời gian thực...</p>
                     </div>
                   ) : courtSlots.length > 0 ? (
                     <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-4 lg:grid-cols-4 gap-2.5">
@@ -1472,7 +1468,7 @@ function CreateMatch() {
                             type="button"
                             disabled={!slot.isAvailable}
                             onClick={() => handleSelectSlot(slot)}
-                            className={`p-3 rounded-2xl border text-left transition-all flex flex-col justify-between gap-1.5 ${
+                            className={`p-3 rounded-[20px] border text-left transition-[color,background-color,border-color,box-shadow,transform,opacity] flex flex-col justify-between gap-1.5 ${
                               isSlotSelected
                                 ? 'bg-[#166534] text-white border-2 border-[#166534] shadow-md shadow-[#166534]/30 scale-[1.02]'
                                 : slot.isAvailable
@@ -1485,7 +1481,7 @@ function CreateMatch() {
                                 {slot.start} - {slot.end}
                               </span>
                               <div className="flex items-center gap-1">
-                                <span className={`px-1.5 py-0.2 rounded text-[11px] font-black ${
+                                <span className={`px-1.5 py-0.2 rounded-lg text-[13px] font-black ${
                                   isSlotSelected ? 'bg-white/20 text-white' : 'bg-blue-50 text-blue-700 border border-blue-200'
                                 }`}>
                                   {Number.isInteger(slot.durationHours) ? slot.durationHours : slot.durationHours.toFixed(1)} TIẾNG
@@ -1496,12 +1492,12 @@ function CreateMatch() {
                               </div>
                             </div>
 
-                            <div className="flex items-center justify-between text-[11px] w-full pt-1 border-t border-black/5">
+                            <div className="flex items-center justify-between text-[13px] w-full pt-1 border-t border-black/5">
                               <span className={`font-black ${isSlotSelected ? 'text-green-100' : 'text-[#15803D]'}`}>
                                 {new Intl.NumberFormat('vi-VN').format(slot.price)} Điểm
                               </span>
                               <span
-                                className={`px-1.5 py-0.2 rounded text-[11px] font-bold ${
+                                className={`px-1.5 py-0.2 rounded-lg text-[13px] font-bold ${
                                   isSlotSelected
                                     ? 'bg-white text-[#166534]'
                                     : slot.isAvailable
@@ -1517,7 +1513,7 @@ function CreateMatch() {
                       })}
                     </div>
                   ) : (
-                    <div className="py-6 px-4 bg-white/70 rounded-2xl border border-dashed border-gray-300 text-center text-xs text-gray-500">
+                    <div className="py-6 px-4 bg-white/70 rounded-[20px] border border-dashed border-gray-300 text-center text-[13px] text-gray-500">
                       <span className="material-symbols-outlined text-[28px] text-gray-400 block mb-1">event_busy</span>
                       Chưa có ca trống cho sân này vào ngày {formattedDateLabel}.
                       <div className="mt-2 flex items-center justify-center gap-3">
@@ -1533,35 +1529,35 @@ function CreateMatch() {
 
                 {/* Banner Xác Nhận Ca Sân Đã Chọn */}
                 {courtSlotId ? (
-                  <div className="mt-4 p-4 rounded-2xl bg-gradient-to-r from-[#EAF7EE] to-[#DCFCE7] border border-[#86EFAC] flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+                  <div className="mt-4 p-4 rounded-[20px] bg-gradient-to-r from-[#EAF7EE] to-[#DCFCE7] border border-[#86EFAC] flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
                     <div className="flex items-center gap-3">
                       <div className="w-10 h-10 rounded-xl bg-[#166534] text-white flex items-center justify-center font-black shadow-sm shrink-0">
                         <span className="material-symbols-outlined text-[20px]">check</span>
                       </div>
                       <div>
                         <div className="flex items-center gap-2">
-                          <span className="text-[11px] font-black text-[#15803D]">
+                          <span className="text-[13px] font-black text-[#15803D]">
                             Đã chọn ca sân
                           </span>
-                          <span className="px-2 py-0.5 rounded-full bg-[#15803D] text-white text-[11px] font-black">
+                          <span className="px-2 py-0.5 rounded-full bg-[#15803D] text-white text-[13px] font-black">
                             Sẵn sàng đăng kèo
                           </span>
                         </div>
                         <p className="font-extrabold text-sm text-[#111827] mt-0.5">
                           {selectedFacility?.name} • {selectedSubCourt?.name || 'Sân tiêu chuẩn'}
                         </p>
-                        <p className="text-xs text-gray-600">
+                        <p className="text-[13px] text-gray-600">
                           Khung giờ: <strong>{preferredTimeRange}</strong> ({preferredDurationHours} giờ) • Giá sân: <strong className="text-[#15803D]">{new Intl.NumberFormat('vi-VN').format(courtFee)} Điểm</strong>
                         </p>
                         {!isEditMode && consecutiveRun.length > 1 && (
                           <div className="flex flex-wrap items-center gap-1.5 mt-2">
-                            <span className="text-[11px] font-bold text-gray-700">Số ca liên tiếp:</span>
+                            <span className="text-[13px] font-bold text-gray-700">Số ca liên tiếp:</span>
                             {consecutiveRun.map((s, i) => (
                               <button
                                 key={s.id}
                                 type="button"
                                 onClick={() => applySlotCount(i + 1)}
-                                className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold cursor-pointer ${slotCount === i + 1 ? 'bg-[#15803D] text-white border-[#15803D]' : 'bg-white text-gray-700 border-gray-300 hover:border-[#15803D]'}`}
+                                className={`px-2.5 py-1 rounded-lg border text-[13px] font-bold cursor-pointer ${slotCount === i + 1 ? 'bg-[#15803D] text-white border-[#15803D]' : 'bg-white text-gray-700 border-gray-300 hover:border-[#15803D]'}`}
                               >
                                 {i + 1} ca (đến {s.end})
                               </button>
@@ -1571,12 +1567,12 @@ function CreateMatch() {
                       </div>
                     </div>
                     <div className="text-left sm:text-right shrink-0">
-                      <span className="text-[11px] text-[#15803D] font-bold block">100% Tiền sân trừ từ ví Escrow</span>
+                      <span className="text-[13px] text-[#15803D] font-bold block">100% Tiền sân trừ từ ví Escrow</span>
                       <span className="text-base font-black text-[#111827]">{new Intl.NumberFormat('vi-VN').format(courtFee)} Điểm</span>
                     </div>
                   </div>
                 ) : (
-                  <div className="mt-4 p-3.5 rounded-2xl bg-amber-50/90 border border-amber-200 text-amber-900 flex items-center gap-3 text-xs">
+                  <div className="mt-4 p-3.5 rounded-[20px] bg-amber-50/90 border border-amber-200 text-amber-900 flex items-center gap-3 text-[13px]">
                     <span className="material-symbols-outlined text-amber-600 text-[22px] shrink-0">touch_app</span>
                     <span>
                       <strong>Chưa chọn ca sân:</strong> Chọn 1 ca còn trống ở bảng trên để đăng kèo.
@@ -1586,7 +1582,7 @@ function CreateMatch() {
               </div>
 
               {/* 04. TIÊU CHÍ GHÉP TRẬN & CẤU HÌNH KÈO */}
-              <div>
+              <div className="border-t border-[#cfe0d5] pt-6">
                 <div className="flex items-center justify-between mb-3">
                   <label className="text-[16px] font-bold text-[#16201d]">
                     4. Tiêu chí ghép trận
@@ -1596,7 +1592,7 @@ function CreateMatch() {
                 {/* Thể thức thi đấu: sideSize của BE (số người mỗi phe). Bỏ trống = giao lưu, không chia phe A/B.
                     BE không có trường giới tính (Đôi Nam / Nữ / Nam Nữ) nên không cho chọn. */}
                 <div className="mb-4">
-                  <p className="text-xs font-bold text-gray-700 mb-2">Thể thức thi đấu:</p>
+                  <p className="text-[13px] font-bold text-gray-700 mb-2">Thể thức thi đấu:</p>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                     {sideSizeOptions.map((fmt) => (
                       <button
@@ -1609,20 +1605,20 @@ function CreateMatch() {
                           // Thể thức nhỏ hơn: bớt người đi cùng để còn ít nhất 1 suất cần tìm
                           if (fmt.value) setCompanions((prev) => prev.slice(0, Math.max(0, fmt.value * 2 - 2)))
                         }}
-                        className={`p-2.5 rounded-xl border text-xs font-bold text-center flex flex-col items-center justify-center gap-0.5 transition-all ${isEditMode ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'} ${
+                        className={`p-2.5 rounded-xl border text-[13px] font-bold text-center flex flex-col items-center justify-center gap-0.5 transition-[color,background-color,border-color,box-shadow,transform,opacity] ${isEditMode ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'} ${
                           validSideSize === fmt.value
                             ? 'border-[#166534] bg-[#EAF7EE] text-[#15803D] shadow-2xs'
                             : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300'
                         }`}
                       >
                         <span>{fmt.label}</span>
-                        <span className="text-[11px] font-medium text-gray-500">{fmt.hint}</span>
+                        <span className="text-[13px] font-medium text-gray-500">{fmt.hint}</span>
                       </button>
                     ))}
                   </div>
-                  {isEditMode && <p className="text-[11px] text-gray-500 mt-1">Không đổi được thể thức sau khi đã tạo kèo.</p>}
+                  {isEditMode && <p className="text-[13px] text-gray-500 mt-1">Không đổi được thể thức sau khi đã tạo kèo.</p>}
                   {!isEditMode && isTeamSport && (
-                    <p className="text-[11px] text-[#166534] mt-1">
+                    <p className="text-[13px] text-[#166534] mt-1">
                       Môn đồng đội: bắt buộc ghép kèo Đội vs Đội.
                       {!(Number(selectedSubCourt?.teamSize) > 0) && ' Sân này chưa khai báo số người mỗi đội.'}
                     </p>
@@ -1632,18 +1628,18 @@ function CreateMatch() {
                 {/* Kèo đội (Team vs Team): bắt buộc với môn đồng đội; đánh đôi 2 vs 2 được chọn đội (không bắt buộc).
                     Chủ kèo phải là đội trưởng của một đội cùng môn. */}
                 {!isEditMode && canPickTeam && (
-                  <div id="section-host-team" className="mb-4 p-4 rounded-2xl bg-[#F0FDF4] border border-[#86EFAC]">
-                    <label htmlFor="create-match-host-team" className="text-xs font-extrabold text-[#14532D] flex items-center gap-1.5 mb-2">
+                  <div id="section-host-team" className="mb-4 p-4 rounded-[20px] bg-[#F0FDF4] border border-[#86EFAC]">
+                    <label htmlFor="create-match-host-team" className="text-[13px] font-extrabold text-[#14532D] flex items-center gap-1.5 mb-2">
                       <span className="material-symbols-outlined text-[17px] text-[#15803D]">groups</span>
                       <span>{isTeamSport ? 'Chọn đội đại diện (bắt buộc với môn đồng đội)' : 'Chọn đội đại diện cho kèo đôi (không bắt buộc)'}</span>
                     </label>
                     {sportTeams.length === 0 && !isTeamSport ? (
-                      <p className="text-[11px] text-gray-600 leading-relaxed m-0">
+                      <p className="text-[13px] text-gray-600 leading-relaxed m-0">
                         Bạn chưa là đội trưởng của đội nào cùng môn, kèo sẽ tìm người lẻ.{' '}
                         <Link to="/tournament" className="font-bold text-[#15803D] underline">Tạo đội tại Giải đấu &amp; Đội</Link> để ghép kèo đôi theo đội.
                       </p>
                     ) : sportTeams.length === 0 ? (
-                      <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-2.5 leading-relaxed m-0">
+                      <p className="text-[13px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-2.5 leading-relaxed m-0">
                         Môn đồng đội chỉ ghép kèo theo đội. Bạn cần là <strong>đội trưởng</strong> của một đội cùng môn để tạo kèo.{' '}
                         <Link to="/tournament" className="font-bold text-[#15803D] underline">Tạo / quản lý đội tại Giải đấu &amp; Đội</Link>
                       </p>
@@ -1653,7 +1649,7 @@ function CreateMatch() {
                           id="create-match-host-team"
                           value={hostTeam?.id || ''}
                           onChange={(e) => setHostTeamId(e.target.value)}
-                          className="w-full h-11 px-3.5 rounded-xl border border-[#86EFAC] bg-white text-xs font-bold text-[#111827] outline-none focus:ring-2 focus:ring-[#15803D]/25 cursor-pointer"
+                          className="w-full h-11 px-3.5 rounded-xl border border-[#86EFAC] bg-white text-[13px] font-bold text-[#111827] outline-none focus:ring-2 focus:ring-[#15803D]/25 cursor-pointer"
                         >
                           <option value="">{isTeamSport ? '-- Chọn đội của bạn --' : 'Không chọn đội (tìm người lẻ)'}</option>
                           {sportTeams.map((team) => (
@@ -1664,7 +1660,7 @@ function CreateMatch() {
                             </option>
                           ))}
                         </select>
-                        <p className="text-[11px] text-[#166534] mt-1.5 leading-relaxed m-0">
+                        <p className="text-[13px] text-[#166534] mt-1.5 leading-relaxed m-0">
                           Đội khác nhận kèo bằng đội (do đội trưởng nhận); <strong>toàn bộ thành viên đội</strong> được thông báo và tính vào kèo.
                         </p>
                       </>
@@ -1674,7 +1670,7 @@ function CreateMatch() {
 
                 {/* Yêu cầu Trình độ Người chơi */}
                 <div className="mb-4">
-                  <p className="text-xs font-bold text-gray-700 mb-2">Trình độ mong muốn:</p>
+                  <p className="text-[13px] font-bold text-gray-700 mb-2">Trình độ mong muốn:</p>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     {SKILL_LEVEL_CARDS.map((card) => {
                       const isSelected = skillLevel === card.key
@@ -1684,19 +1680,19 @@ function CreateMatch() {
                           key={card.key}
                           aria-pressed={isSelected}
                           onClick={() => setSkillLevel((prev) => (prev === card.key ? '' : card.key))}
-                          className={`text-left p-3.5 rounded-2xl border cursor-pointer transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#15803D] ${
+                          className={`text-left p-3.5 rounded-[20px] border cursor-pointer transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#15803D] ${
                             isSelected
                               ? 'border-[#166534] bg-[#EAF7EE] text-[#15803D] shadow-2xs'
                               : 'border-gray-200 bg-white text-gray-700 hover:border-gray-300'
                           }`}
                         >
-                          <div className="flex items-center gap-1.5 font-black text-xs">
+                          <div className="flex items-center gap-1.5 font-black text-[13px]">
                             <span className="material-symbols-outlined text-[16px]">
                               {isSelected ? 'radio_button_checked' : 'radio_button_unchecked'}
                             </span>
                             <span>{card.label}</span>
                           </div>
-                          <p className="text-[12px] text-gray-500 mt-1 pl-5">{card.desc}</p>
+                          <p className="text-[13px] text-gray-500 mt-1 pl-5">{card.desc}</p>
                         </button>
                       )
                     })}
@@ -1706,7 +1702,7 @@ function CreateMatch() {
               </div>
 
               {/* 05. CẤU HÌNH SUẤT & DUYỆT NGƯỜI THAM GIA (LFG SPEC) */}
-              <div className="bg-[#FAFBF9] rounded-2xl p-5 border border-gray-200/80 flex flex-col gap-4">
+              <div className="border-t border-[#cfe0d5] pt-6 flex flex-col gap-4">
                 <div className="flex items-center justify-between">
                   <label className="text-[16px] font-bold text-[#16201d] flex items-center gap-1.5">
                     <span className="material-symbols-outlined text-[16px] text-[#166534]">group_add</span>
@@ -1716,7 +1712,7 @@ function CreateMatch() {
 
                 {/* Kèo đội: 1 đội nhận kèo; tiền sân chia đôi cho 2 đội trưởng, không chia tiền trong đội */}
                 {isTeamMatch && !isEditMode && (
-                  <div className="p-3.5 rounded-xl bg-white border border-[#86EFAC] text-xs text-[#14532D] leading-relaxed">
+                  <div className="p-3.5 rounded-xl bg-white border border-[#86EFAC] text-[13px] text-[#14532D] leading-relaxed">
                     <p className="font-extrabold m-0 mb-1">Tiền sân kèo đội</p>
                     <p className="m-0">
                       Chia đôi cho 2 đội trưởng: mỗi đội trưởng trả <strong>{courtFee > 0 ? `${new Intl.NumberFormat('vi-VN').format(Math.round(courtFee / 2))} Điểm` : '½ tiền sân'}</strong>.
@@ -1730,7 +1726,7 @@ function CreateMatch() {
                   {/* Tạo kèo: thêm tài khoản đi cùng (friendIds) → hệ thống tự tính số suất còn thiếu (slotsNeeded gửi BE) */}
                   {!isEditMode && (
                   <div>
-                    <label className="block text-xs font-bold text-gray-700 mb-1.5">
+                    <label className="block text-[13px] font-bold text-gray-700 mb-1.5">
                       Người đi cùng bạn (tài khoản SportNexus, không bắt buộc):
                     </label>
                     <div className="flex items-center gap-2">
@@ -1741,22 +1737,22 @@ function CreateMatch() {
                         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleAddCompanion() } }}
                         placeholder={totalPlayers ? 'Số điện thoại tài khoản, vd 0912345678' : 'Chọn thể thức trước'}
                         disabled={!totalPlayers || companions.length >= maxCompanions || companionLookup.loading}
-                        className="flex-1 h-10 px-3 bg-white border border-gray-300 rounded-xl text-xs text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#166534] disabled:bg-gray-100"
+                        className="flex-1 h-10 px-3 bg-white border border-gray-300 rounded-xl text-[13px] text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#166534] disabled:bg-gray-100"
                       />
                       <button
                         type="button"
                         onClick={handleAddCompanion}
                         disabled={!totalPlayers || companions.length >= maxCompanions || companionLookup.loading || !companionPhone.trim()}
-                        className="h-10 px-3 rounded-xl bg-[#166534] text-white text-xs font-bold disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
+                        className="h-10 px-3 rounded-xl bg-[#166534] text-white text-[13px] font-bold disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
                       >
                         {companionLookup.loading ? 'Đang tìm…' : 'Thêm'}
                       </button>
                     </div>
-                    {companionLookup.error && <span className="text-[11px] text-red-600 mt-1 block">{companionLookup.error}</span>}
+                    {companionLookup.error && <span className="text-[13px] text-red-600 mt-1 block">{companionLookup.error}</span>}
                     {companions.length > 0 && (
                       <div className="flex flex-wrap gap-1.5 mt-2">
                         {companions.map((c) => (
-                          <span key={c.id} className="inline-flex items-center gap-1 pl-2.5 pr-1 py-1 rounded-full bg-[#EAF7EE] border border-[#BBF7D0] text-[11px] font-bold text-[#15803D]">
+                          <span key={c.id} className="inline-flex items-center gap-1 pl-2.5 pr-1 py-1 rounded-full bg-[#EAF7EE] border border-[#BBF7D0] text-[13px] font-bold text-[#15803D]">
                             {c.fullName}{c.phone ? ` · ${c.phone}` : ''}
                             <button
                               type="button"
@@ -1770,7 +1766,7 @@ function CreateMatch() {
                         ))}
                       </div>
                     )}
-                    <span className="text-[11px] text-gray-500 mt-1 block">
+                    <span className="text-[13px] text-gray-500 mt-1 block">
                       {totalPlayers
                         ? <>Thể thức cần <strong>{totalPlayers} người</strong> · bạn đã có {havePlayers} (gồm bạn) · <strong className="text-[#15803D]">cần tìm thêm {slotsNeeded} suất</strong></>
                         : 'Chọn thể thức (đơn / đôi) ở mục 4 để hệ thống tính số suất còn thiếu.'}
@@ -1781,14 +1777,14 @@ function CreateMatch() {
                   {/* Sửa kèo: số người đã có → số suất cần tìm (totalSlots gửi BE) */}
                   {isEditMode && (
                   <div>
-                    <label className="block text-xs font-bold text-gray-700 mb-1.5">
+                    <label className="block text-[13px] font-bold text-gray-700 mb-1.5">
                       Số người bạn đã có (tính cả bạn):
                     </label>
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
                         onClick={() => setHavePlayers((prev) => Math.max(1, prev - 1))}
-                        className="w-10 h-10 rounded-xl bg-white border border-gray-300 font-black text-gray-700 hover:bg-gray-100 flex items-center justify-center transition-all cursor-pointer"
+                        className="w-10 h-10 rounded-xl bg-white border border-gray-300 font-black text-gray-700 hover:bg-gray-100 flex items-center justify-center transition-[color,background-color,border-color,box-shadow,transform,opacity] cursor-pointer"
                       >
                         -
                       </button>
@@ -1803,12 +1799,12 @@ function CreateMatch() {
                       <button
                         type="button"
                         onClick={() => setHavePlayers((prev) => Math.min(totalPlayers ? totalPlayers - 1 : 20, prev + 1))}
-                        className="w-10 h-10 rounded-xl bg-white border border-gray-300 font-black text-gray-700 hover:bg-gray-100 flex items-center justify-center transition-all cursor-pointer"
+                        className="w-10 h-10 rounded-xl bg-white border border-gray-300 font-black text-gray-700 hover:bg-gray-100 flex items-center justify-center transition-[color,background-color,border-color,box-shadow,transform,opacity] cursor-pointer"
                       >
                         +
                       </button>
                     </div>
-                    <span className="text-[11px] text-gray-500 mt-1 block">
+                    <span className="text-[13px] text-gray-500 mt-1 block">
                       {totalPlayers
                         ? <>Thể thức cần <strong>{totalPlayers} người</strong> · bạn đã có {havePlayers} · <strong className="text-[#15803D]">cần tìm thêm {slotsNeeded} suất</strong></>
                         : 'Chọn thể thức (đơn / đôi) ở mục 4 để hệ thống tính số suất còn thiếu.'}
@@ -1818,15 +1814,15 @@ function CreateMatch() {
 
                   {/* Giá mỗi người: chủ kèo không tự đặt, hệ thống tự chia đều tiền sân (BE tính pricePerPerson) */}
                   <div>
-                    <span className="block text-xs font-bold text-gray-700 mb-1.5">Tiền mỗi người đóng:</span>
-                    <div className="w-full min-h-10 px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-bold text-[#111827] flex items-center">
+                    <span className="block text-[13px] font-bold text-gray-700 mb-1.5">Tiền mỗi người đóng:</span>
+                    <div className="w-full min-h-10 px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-[13px] font-bold text-[#111827] flex items-center">
                       {isEditMode && pricePerPerson
                         ? `${new Intl.NumberFormat('vi-VN').format(Number(pricePerPerson))} Điểm / người`
                         : courtFee > 0 && slotsNeeded > 0
                           ? `≈ ${new Intl.NumberFormat('vi-VN').format(Math.round(courtFee / (slotsNeeded + havePlayers)))} Điểm / người`
                           : 'Hệ thống tự chia đều tiền sân'}
                     </div>
-                    <span className="text-[11px] text-gray-500 mt-1 block">
+                    <span className="text-[13px] text-gray-500 mt-1 block">
                       Hệ thống chia đều tiền sân cho mọi người trong kèo. Giá chính xác hiển thị trên kèo sau khi tạo.
                       {havePlayers > 1 && <strong className="block text-amber-700 mt-0.5">Lưu ý: phần tiền của {havePlayers - 1} người đi cùng do bạn trả.</strong>}
                     </span>
@@ -1837,11 +1833,11 @@ function CreateMatch() {
                 {isEditMode && <div className="p-3.5 rounded-xl bg-white border border-gray-200">
                   <label className="flex items-start justify-between gap-3 cursor-pointer">
                     <div className="flex flex-col">
-                      <span className="font-extrabold text-xs text-[#111827] flex items-center gap-1.5">
+                      <span className="font-extrabold text-[13px] text-[#111827] flex items-center gap-1.5">
                         <span className="material-symbols-outlined text-[16px] text-amber-600">verified</span>
                         Chế độ duyệt người tham gia
                       </span>
-                      <span className="text-[11px] text-gray-500 mt-0.5 leading-relaxed">
+                      <span className="text-[13px] text-gray-500 mt-0.5 leading-relaxed">
                         {requireApproval
                           ? 'BẬT: Người tham gia gửi yêu cầu, tiền cọc được giữ trong ví họ và bạn có quyền Duyệt (Approve) hoặc Từ chối (Reject).'
                           : 'TẮT: Người tham gia chọn slot là trừ tiền và vào kèo ngay (Kèo công khai trực tiếp).'}
@@ -1851,14 +1847,14 @@ function CreateMatch() {
                       type="checkbox"
                       checked={requireApproval}
                       onChange={(e) => setRequireApproval(e.target.checked)}
-                      className="w-5 h-5 mt-0.5 rounded accent-[#166534] cursor-pointer shrink-0"
+                      className="w-5 h-5 mt-0.5 rounded-lg accent-[#166534] cursor-pointer shrink-0"
                     />
                   </label>
                 </div>}
 
                 {/* Description */}
                 <div>
-                  <label className="block text-xs font-bold text-gray-700 mb-1.5">
+                  <label className="block text-[13px] font-bold text-gray-700 mb-1.5">
                     Ghi chú mô tả trận đấu:
                   </label>
                   <textarea
@@ -1866,7 +1862,7 @@ function CreateMatch() {
                     placeholder="Ví dụ: Giao lưu 2-3 set vui vẻ, đề nghị đến đúng giờ, nước uống tự chuẩn bị..."
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
-                    className="w-full p-2.5 bg-white border border-gray-300 rounded-xl text-xs text-gray-800 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#166534]"
+                    className="w-full p-2.5 bg-white border border-gray-300 rounded-xl text-[13px] text-gray-800 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#166534]"
                   />
                 </div>
 
@@ -1876,21 +1872,21 @@ function CreateMatch() {
             {/* ================= RIGHT COLUMN: DYNAMIC MAP & SUMMARY ================= */}
             <div className="lg:col-span-4 flex flex-col gap-5">
               {/* Card 1: CỤM SÂN TRONG BÁN KÍNH (DYNAMIC MAP PREVIEW) */}
-              <div className="bg-white rounded-2xl border border-gray-200 p-4 shadow-sm">
-                <div className="flex items-center justify-between mb-3 text-xs">
+              <div className="bg-white rounded-[20px] border border-gray-200 p-4 shadow-sm">
+                <div className="flex items-center justify-between mb-3 text-[13px]">
                   <div className="flex items-center gap-1.5 font-black text-gray-800">
                     <span className="material-symbols-outlined text-[16px] text-[#166534]">
                       map
                     </span>
                     <span>Cụm sân trong bán kính</span>
                   </div>
-                  <span className="text-[11px] font-extrabold text-[#15803D]">
+                  <span className="text-[13px] font-extrabold text-[#15803D]">
                     {currentDistrictData.courts.length} cơ sở trong khu vực
                   </span>
                 </div>
 
                 {/* Dynamic Leaflet Map Frame with Selected Location */}
-                <div className="rounded-2xl overflow-hidden bg-white border border-gray-200 shadow-inner">
+                <div className="rounded-[20px] overflow-hidden bg-white border border-gray-200 shadow-inner">
                   <div className="relative h-56 bg-slate-100">
                     <FacilityAreaMap
                       facilities={mapFacilities}
@@ -1903,7 +1899,7 @@ function CreateMatch() {
 
                     {/* Radius Overlay Indicator */}
                     <div className="absolute top-2.5 left-2.5 z-10 pointer-events-none max-w-[65%]">
-                      <span className="px-2.5 py-1 rounded-lg bg-white/95 backdrop-blur-md text-[11px] font-extrabold text-gray-800 shadow-xs border border-gray-200 flex items-center gap-1 truncate">
+                      <span className="px-2.5 py-1 rounded-lg bg-white/95 backdrop-blur-md text-[13px] font-extrabold text-gray-800 shadow-xs border border-gray-200 flex items-center gap-1 truncate">
                         <span className="w-2 h-2 rounded-full bg-[#16A34A] animate-pulse shrink-0"></span>
                         <span className="truncate">{selectedFacility?.name || currentDistrictData.name} • {radius}km</span>
                       </span>
@@ -1914,16 +1910,16 @@ function CreateMatch() {
                   {/* Selected Court Summary Bar (below map so OSM attribution stays unobstructed) */}
                   <div className="p-2.5 bg-white border-t border-gray-200 flex items-center justify-between gap-2">
                     <div className="min-w-0 pr-2">
-                      <p className="font-extrabold text-xs text-[#111827] flex items-center gap-1 truncate">
+                      <p className="font-extrabold text-[13px] text-[#111827] flex items-center gap-1 truncate">
                         <span className="w-1.5 h-1.5 rounded-full bg-[#16A34A] shrink-0"></span>
                         <span className="truncate">{selectedFacility?.name || currentCourt.name}</span>
                       </p>
-                      <p className="text-[11px] text-gray-500 mt-0.5 truncate">
+                      <p className="text-[13px] text-gray-500 mt-0.5 truncate">
                         {selectedFacility?.address || currentCourt.address || 'Chưa chọn cơ sở'} •{' '}
                         {selectedFacility ? `${selectedFacility.courts?.length || 0} sân` : currentCourt.courtCount || '0 sân'}
                       </p>
                     </div>
-                    <span className="px-2 py-0.5 rounded-md bg-[#EAF7EE] text-[#15803D] font-black text-xs shrink-0">
+                    <span className="px-2 py-0.5 rounded-lg bg-[#EAF7EE] text-[#15803D] font-black text-[13px] shrink-0">
                       {Number(selectedFacility?.price) > 0
                         ? `từ ${new Intl.NumberFormat('vi-VN').format(selectedFacility.price)} Điểm`
                         : 'Chưa có giá'}
@@ -1933,16 +1929,16 @@ function CreateMatch() {
               </div>
 
               {/* Card 2: Host Info Card (SYNCHRONIZED WITH ESCROW WALLET) */}
-              <div className="bg-[#FAFBF9] rounded-2xl border border-gray-200 p-4 shadow-2xs flex items-center justify-between">
+              <div className="pb-4 border-b border-[#cfe0d5] flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-[#166534] flex items-center justify-center text-white font-black text-xs shadow-xs">
+                  <div className="w-10 h-10 rounded-xl bg-[#166534] flex items-center justify-center text-white font-black text-[13px] shadow-xs">
                     {initialsOf(currentUser.name)}
                   </div>
                   <div>
-                    <h4 className="font-extrabold text-xs text-[#111827]">
+                    <h4 className="font-extrabold text-[13px] text-[#111827]">
                       {currentUser.name || 'Bạn'} (chủ kèo)
                     </h4>
-                    <p className="text-[11px] text-gray-500">
+                    <p className="text-[13px] text-gray-500">
                       {sport
                         ? `${eloText(standing.forSport(sport), { badminton: 'Cầu lông', pickleball: 'Pickleball', football: 'Bóng đá', basketball: 'Bóng rổ', tennis: 'Tennis' }[sport] || '')} • `
                         : ''}
@@ -1951,8 +1947,8 @@ function CreateMatch() {
                   </div>
                 </div>
                 <div className="text-right">
-                  <span className="text-[11px] text-gray-400 block font-semibold">Ví Escrow</span>
-                  <span className="text-xs font-black text-[#15803D]">
+                  <span className="text-[13px] text-gray-400 block font-semibold">Ví Escrow</span>
+                  <span className="text-[13px] font-black text-[#15803D]">
                     {new Intl.NumberFormat('vi-VN').format(walletBalance)} Điểm
                   </span>
                 </div>
@@ -1960,23 +1956,23 @@ function CreateMatch() {
 
               {/* Card 4: Thông tin ca sân đã chọn / Nhắc nhở chọn ca */}
               {courtSlotId ? (
-                <div className="bg-[#EAF7EE] border border-[#86EFAC] rounded-2xl p-4 shadow-2xs">
+                <div className="bg-[#EAF7EE] border border-[#86EFAC] rounded-[20px] p-4 shadow-2xs">
                   <div className="flex items-center justify-between">
-                    <span className="font-extrabold text-[#15803D] text-[11px] flex items-center gap-1.5">
+                    <span className="font-extrabold text-[#15803D] text-[13px] flex items-center gap-1.5">
                       <span className="material-symbols-outlined text-[16px]">verified</span>
                       Ca sân đã chọn
                     </span>
-                    <span className="px-2 py-0.5 rounded-full bg-[#15803D] text-white text-[11px] font-black">
+                    <span className="px-2 py-0.5 rounded-full bg-[#15803D] text-white text-[13px] font-black">
                       Khả dụng
                     </span>
                   </div>
-                  <p className="font-black text-gray-900 mt-2 text-xs">
+                  <p className="font-black text-gray-900 mt-2 text-[13px]">
                     {selectedFacility?.name}
                   </p>
-                  <p className="text-[11px] text-gray-500 mt-0.5">
+                  <p className="text-[13px] text-gray-500 mt-0.5">
                     {selectedSubCourt?.name || 'Sân tiêu chuẩn'} • {selectedFacility?.address}
                   </p>
-                  <div className="mt-2.5 pt-2 border-t border-green-200/80 flex items-center justify-between text-xs">
+                  <div className="mt-2.5 pt-2 border-t border-green-200/80 flex items-center justify-between text-[13px]">
                     <span className="text-gray-700 font-bold flex items-center gap-1">
                       <span className="material-symbols-outlined text-[15px] text-[#166534]">schedule</span>
                       {preferredTimeRange} ({preferredDurationHours}h)
@@ -1987,13 +1983,13 @@ function CreateMatch() {
                   </div>
                 </div>
               ) : (
-                <div className="bg-amber-50/90 border border-amber-200 rounded-2xl p-3.5 shadow-2xs flex items-start gap-2.5">
+                <div className="bg-amber-50/90 border border-amber-200 rounded-[20px] p-3.5 shadow-2xs flex items-start gap-2.5">
                   <span className="material-symbols-outlined text-amber-600 text-[20px] shrink-0 mt-0.5">
                     info
                   </span>
                   <div>
-                    <span className="font-black block text-xs text-amber-950">Chưa chọn ca sân &amp; giờ chơi</span>
-                    <p className="text-[11px] text-amber-800 mt-0.5 leading-relaxed">
+                    <span className="font-black block text-[13px] text-amber-950">Chưa chọn ca sân &amp; giờ chơi</span>
+                    <p className="text-[13px] text-amber-800 mt-0.5 leading-relaxed">
                       Chọn 1 ca trống ở mục 3 bên trái trước khi đăng kèo.
                     </p>
                   </div>
@@ -2002,7 +1998,7 @@ function CreateMatch() {
 
               {/* Error banner if any */}
               {createError && (
-                <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-medium flex items-start gap-2">
+                <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-[13px] text-red-700 font-medium flex items-start gap-2">
                   <span className="material-symbols-outlined text-red-600 text-[16px] shrink-0 mt-0.5">error</span>
                   <span>{createError}</span>
                 </div>
@@ -2010,7 +2006,7 @@ function CreateMatch() {
 
               {/* Card 6: Action Buttons */}
               <div className="flex items-center justify-between gap-3 pt-2">
-                <div className="flex items-center gap-3 text-xs font-bold">
+                <div className="flex items-center gap-3 text-[13px] font-bold">
                   <button
                     type="button"
                     onClick={() => navigate('/community')}
@@ -2033,7 +2029,7 @@ function CreateMatch() {
                   type="button"
                   disabled={submitting}
                   onClick={handlePublishMatch}
-                  className="px-6 py-3.5 rounded-2xl bg-[#166534] hover:bg-[#234A31] text-white font-black text-sm shadow-md shadow-[#166534]/35 transition-all flex items-center gap-2 active:scale-95 disabled:opacity-60 cursor-pointer"
+                  className="snx-btn snx-btn--primary"
                 >
                   <span className="material-symbols-outlined text-[18px]">bolt</span>
                   <span>{submitting ? 'Đang xử lý...' : isEditMode ? 'Lưu thay đổi' : 'Đăng kèo'}</span>
@@ -2070,19 +2066,19 @@ function CreateMatch() {
               role="dialog"
               aria-modal="true"
               aria-labelledby="lfg-pay-title"
-              className="w-full max-w-md bg-white rounded-2xl shadow-2xl p-5 sm:p-6 max-h-[90vh] overflow-y-auto"
+              className="w-full max-w-md bg-white rounded-[20px] shadow-2xl p-5 sm:p-6 max-h-[90vh] overflow-y-auto"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center gap-2 mb-1">
                 <span className="material-symbols-outlined text-[#15803D]">account_balance_wallet</span>
                 <h3 id="lfg-pay-title" className="font-black text-[17px] text-[#0F172A]">Xác nhận đặt sân &amp; thanh toán</h3>
               </div>
-              <p className="text-xs text-gray-500 mb-4">
+              <p className="text-[13px] text-gray-500 mb-4">
                 Khi xác nhận, hệ thống đặt ca sân và trừ 100% tiền sân từ ví của bạn. Người tham gia sẽ trả lại phần của họ khi nhận suất.
               </p>
 
               {hostTeam && (
-                <p className="mb-3 p-3 rounded-xl bg-[#F0FDF4] border border-[#BBF7D0] text-[11.5px] text-[#14532D] leading-relaxed">
+                <p className="mb-3 p-3 rounded-xl bg-[#F0FDF4] border border-[#BBF7D0] text-[13px] text-[#14532D] leading-relaxed">
                   Kèo đội <strong>{hostTeam.name}</strong>: khi đội đối thủ nhận kèo, đội trưởng đội đó trả ½ tiền sân; tiền không chia cho thành viên trong đội.
                 </p>
               )}
@@ -2105,7 +2101,7 @@ function CreateMatch() {
                   <dt className="text-gray-500">Phần mỗi người (dự kiến)</dt>
                   <dd className="font-bold text-[#111827] text-right">
                     ≈ {vnd(courtFee / players)}
-                    <span className="block text-[11px] font-medium text-gray-500">chia đều cho {players} người (gồm bạn)</span>
+                    <span className="block text-[13px] font-medium text-gray-500">chia đều cho {players} người (gồm bạn)</span>
                   </dd>
                 </div>
               </dl>
@@ -2124,14 +2120,14 @@ function CreateMatch() {
               </dl>
 
               {paymentConfirm.walletError && (
-                <p role="alert" className="text-xs text-red-600 mb-3">{paymentConfirm.walletError}</p>
+                <p role="alert" className="text-[13px] text-red-600 mb-3">{paymentConfirm.walletError}</p>
               )}
               {notEnough && (
-                <p role="alert" className="text-xs text-red-600 mb-3">
+                <p role="alert" className="text-[13px] text-red-600 mb-3">
                   Số dư ví không đủ để trả tiền sân (thiếu {vnd(-after)}). Bấm xác nhận để nạp phần thiếu hoặc thanh toán toàn bộ bằng chuyển khoản.
                 </p>
               )}
-              <p className="text-[11px] text-gray-500 mb-4">
+              <p className="text-[13px] text-gray-500 mb-4">
                 Phần mỗi người là ước tính; số tiền chính xác do hệ thống tính và hiển thị trên kèo sau khi tạo.
               </p>
 
@@ -2148,7 +2144,7 @@ function CreateMatch() {
                   type="button"
                   onClick={confirmCreateLfg}
                   disabled={submitting || available == null}
-                  className="px-4 py-2.5 rounded-xl bg-[#166534] hover:bg-[#234A31] text-white text-sm font-black disabled:opacity-60 cursor-pointer"
+                  className="snx-btn snx-btn--primary"
                 >
                   {submitting ? 'Đang xử lý...' : notEnough ? 'Xác nhận & nạp tiền' : 'Xác nhận & thanh toán'}
                 </button>

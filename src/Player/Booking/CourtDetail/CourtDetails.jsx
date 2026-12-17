@@ -486,14 +486,14 @@ function CourtDetails() {
   const handleCheckout = async () => {
     if (checkingOut) return
     if (selectedSlots.length === 0) {
-      toast.warning('Vui lòng chọn ít nhất 1 ca sân còn trống trước khi tiếp tục!')
+      toast.warning('Vui lòng chọn ít nhất 1 ca sân còn trống trước khi tiếp tục.')
       return
     }
 
     const GUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
     const validSlots = selectedSlots.filter((s) => GUID_REGEX.test(s.id))
     if (validSlots.length === 0) {
-      toast.error('Ca sân được chọn không có mã định danh (GUID) hợp lệ từ máy chủ. Vui lòng chọn ca sân trong danh sách ca trống!')
+      toast.error('Ca sân được chọn không còn hợp lệ. Vui lòng chọn ca sân trong danh sách ca trống.')
       return
     }
 
@@ -816,7 +816,7 @@ function CourtDetails() {
 
           {/* Chi tiết sân con từ GET /api/v1/facilities/{facilityId}/courts/{courtId} */}
           {activeCourt && (
-            <section className="cd-panel">
+            <section className="cd-panel cd-panel--flat">
               <div className="cd-panel-head">
                 <h3>Thông tin sân · {activeCourtDetail?.name || activeCourt.name}</h3>
                 <span className="cd-panel-badge">{(activeCourtDetail?.status || activeCourt.status || 'ACTIVE') === 'ACTIVE' ? 'Đang hoạt động' : 'Tạm ngưng'}</span>
@@ -853,7 +853,7 @@ function CourtDetails() {
 
           {/* Giải đấu tại cơ sở này */}
           {facilityTournaments.length > 0 && (
-            <section className="cd-panel">
+            <section className="cd-panel cd-panel--flat">
               <div className="cd-panel-head">
                 <h2>Giải đấu tại sân này ({facilityTournaments.length})</h2>
               </div>
@@ -873,7 +873,7 @@ function CourtDetails() {
           )}
 
           {/* Đánh giá cơ sở thể thao từ GET /api/v1/facilities/{facilityId}/reviews */}
-          <section className="cd-panel">
+          <section className="cd-panel cd-panel--flat">
             <div className="cd-panel-head">
               <h2>Đánh giá ({reviewsList.length})</h2>
               <div className="cd-chips" role="group" aria-label="Lọc theo số sao">

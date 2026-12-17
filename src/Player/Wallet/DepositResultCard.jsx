@@ -52,13 +52,13 @@ export default function DepositResultCard({
   return (
     <div className="w-full min-h-screen text-[#1E293B] pb-16 pt-6">
       <div className="max-w-[720px] mx-auto px-4">
-        <nav aria-label="breadcrumb" className="flex items-center gap-2 text-xs font-bold text-gray-500 mb-6">
+        <nav aria-label="breadcrumb" className="flex items-center gap-2 text-[13px] font-bold text-gray-500 mb-6">
           <Link to="/wallet" className="hover:text-emerald-700 transition">Ví Escrow</Link>
           <span>/</span>
           <span className="text-emerald-800">{breadcrumb}</span>
         </nav>
 
-        <section className="bg-white rounded-3xl border border-gray-200 shadow-xl overflow-hidden">
+        <section className="bg-white rounded-[20px] border border-gray-200 shadow-xl overflow-hidden">
           <div className="h-1.5 bg-gradient-to-r from-emerald-500 via-teal-400 to-sky-400" />
           <div className="p-6 md:p-10 text-center">
             <div className="flex justify-center mb-5">
@@ -75,18 +75,18 @@ export default function DepositResultCard({
             )}
 
             {(rows.length > 0 || statusLabel) && (
-              <dl className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-2xl p-5 max-w-md mx-auto mb-8 text-left space-y-3">
+              <dl className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-[20px] p-5 max-w-md mx-auto mb-8 text-left space-y-3">
                 {rows.map((row) => (
-                  <div key={row.label} className="flex items-center justify-between gap-4 text-xs sm:text-sm">
+                  <div key={row.label} className="flex items-center justify-between gap-4 text-[13px] sm:text-sm">
                     <dt className="text-gray-500 font-medium">{row.label}</dt>
                     <dd className={`text-right ${row.className || 'font-bold text-gray-900'}`}>{row.value}</dd>
                   </div>
                 ))}
                 {statusLabel && (
-                  <div className="flex items-center justify-between text-xs sm:text-sm">
+                  <div className="flex items-center justify-between text-[13px] sm:text-sm">
                     <dt className="text-gray-500 font-medium">Trạng thái</dt>
                     <dd>
-                      <span className={`font-bold px-2.5 py-0.5 rounded-full text-[11px] border ${t.pill}`}>
+                      <span className={`font-bold px-2.5 py-0.5 rounded-full text-[13px] border ${t.pill}`}>
                         {statusLabel}
                       </span>
                     </dd>
@@ -97,7 +97,7 @@ export default function DepositResultCard({
 
             <div className="flex flex-col sm:flex-row items-stretch justify-center gap-3 max-w-md mx-auto">{children}</div>
 
-            {footnote && <p className="mt-6 text-xs text-gray-500 max-w-md mx-auto">{footnote}</p>}
+            {footnote && <p className="mt-6 text-[13px] text-gray-500 max-w-md mx-auto">{footnote}</p>}
           </div>
         </section>
       </div>

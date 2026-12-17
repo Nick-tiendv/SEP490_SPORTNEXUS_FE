@@ -8,7 +8,7 @@ export function BulkDiscountBadge({ percent }) {
   if (!(percent > 0)) return null
   return (
     <span className="snx-bulk-badge" title={`Giảm ${percent}% khi đặt cùng ca, cùng sân ${BULK_MIN_WEEKS} tuần liên tiếp`}>
-      🔥 -{percent}% Đặt Cố Định
+      -{percent}% Đặt Cố Định
     </span>
   )
 }
@@ -18,9 +18,9 @@ export function BulkDiscountBanner({ percent }) {
   if (!(percent > 0)) return null
   return (
     <div className="snx-bulk-banner" role="note">
-      <span aria-hidden="true">🔥</span>
+      <span className="material-symbols-outlined" aria-hidden="true">sell</span>
       <span>
-        Cơ sở này hỗ trợ <strong>giảm {percent}% tổng hóa đơn</strong> khi bạn đặt cố định cùng ca, cùng sân từ {BULK_MIN_WEEKS} tuần liên tiếp (tick "Lặp lại vào giờ này mỗi tuần")!
+        Cơ sở này hỗ trợ <strong>giảm {percent}% tổng hóa đơn</strong> khi bạn đặt cố định cùng ca, cùng sân từ {BULK_MIN_WEEKS} tuần liên tiếp (tick "Lặp lại vào giờ này mỗi tuần").
       </span>
     </div>
   )
@@ -38,16 +38,16 @@ export function BulkDiscountNote({ total, isPackage, percent }) {
             <s>{points(total)}</s>
             <strong>{points(discount.payable)}</strong>
           </div>
-          <span>✅ Đã áp dụng giảm {percent}% Đặt lịch cố định (−{points(discount.amount)})</span>
+          <span>Đã áp dụng giảm {percent}% Đặt lịch cố định (−{points(discount.amount)})</span>
         </div>
       )}
       {percent > 0 && !isPackage && (
         <p className="snx-bulk-hint">
-          💡 Đặt cố định cùng ca, cùng sân <strong>{BULK_MIN_WEEKS} tuần liên tiếp</strong> (tick "Lặp lại vào giờ này mỗi tuần", chọn từ {BULK_MIN_WEEKS} tuần) để được giảm {percent}% toàn bộ đơn!
+          Đặt cố định cùng ca, cùng sân <strong>{BULK_MIN_WEEKS} tuần liên tiếp</strong> (tick "Lặp lại vào giờ này mỗi tuần", chọn từ {BULK_MIN_WEEKS} tuần) để được giảm {percent}% toàn bộ đơn.
         </p>
       )}
       {isPackage && (
-        <p className="snx-bulk-package">📌 Gói định kỳ: thanh toán trước toàn bộ, không áp dụng chia tiền.</p>
+        <p className="snx-bulk-package">Gói định kỳ: thanh toán trước toàn bộ, không áp dụng chia tiền.</p>
       )}
     </>
   )

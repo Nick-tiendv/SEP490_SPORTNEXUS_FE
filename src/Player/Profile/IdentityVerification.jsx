@@ -91,15 +91,15 @@ function VerificationModal({ verification, defaultName, onClose, onSubmitted }) 
             </div>
             <div className="snx-form-grid">
               {IMAGES.map(([key, label]) => (
-                <label key={key} style={{ display: 'block', borderRadius: 14, border: `1.5px dashed ${form[key] ? '#86EFAC' : '#CBD5E1'}`, background: '#F8FAFC', padding: 10, cursor: 'pointer', textAlign: 'center' }}>
+                <label key={key} style={{ display: 'block', borderRadius: 12, border: `1.5px dashed ${form[key] ? '#86EFAC' : '#CBD5E1'}`, background: '#F8FAFC', padding: 10, cursor: 'pointer', textAlign: 'center' }}>
                   <input type="file" accept={IMAGE_TYPES.join(',')} style={{ display: 'none' }} onChange={(event) => { uploadImage(key, event.target.files?.[0]); event.target.value = '' }} />
-                  {form[key] ? <img src={form[key]} alt={label} style={{ width: '100%', height: 120, objectFit: 'cover', borderRadius: 10 }} /> : (
+                  {form[key] ? <img src={form[key]} alt={label} style={{ width: '100%', height: 120, objectFit: 'cover', borderRadius: 12 }} /> : (
                     <div className="snx-muted" style={{ height: 120, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
                       <span className="material-symbols-outlined" style={{ fontSize: 32 }}>{busy === key ? 'hourglass_top' : 'add_a_photo'}</span>
-                      <span style={{ fontSize: 12 }}>{busy === key ? 'Đang tải lên…' : 'Bấm để chọn ảnh'}</span>
+                      <span style={{ fontSize: 13 }}>{busy === key ? 'Đang tải lên…' : 'Bấm để chọn ảnh'}</span>
                     </div>
                   )}
-                  <div style={{ fontSize: 12.5, fontWeight: 600, marginTop: 8 }}>{label} *</div>
+                  <div style={{ fontSize: 13, fontWeight: 600, marginTop: 8 }}>{label} *</div>
                 </label>
               ))}
             </div>
@@ -116,7 +116,7 @@ function VerificationModal({ verification, defaultName, onClose, onSubmitted }) 
             {verification.loading && !data ? <p className="snx-muted">Đang tải hồ sơ xác minh…</p> : data ? (
               <dl className="snx-form-grid" style={{ margin: 0 }}>
                 {[['Họ tên trên CCCD', data.fullName], ['Số CCCD', data.idNumber], ['Ngày sinh', formatDate(data.dateOfBirth)], ['Địa chỉ', data.address || '—'], ['Ngày gửi', formatDate(data.createdAt)], ['Ngày duyệt', formatDate(data.reviewedAt)]].map(([label, value]) => (
-                  <div key={label}><dt className="snx-muted" style={{ fontSize: 12.5 }}>{label}</dt><dd style={{ margin: '2px 0 0', fontWeight: 600 }}>{value || '—'}</dd></div>
+                  <div key={label}><dt className="snx-muted" style={{ fontSize: 13 }}>{label}</dt><dd style={{ margin: '2px 0 0', fontWeight: 600 }}>{value || '—'}</dd></div>
                 ))}
               </dl>
             ) : (
@@ -149,17 +149,13 @@ export default function IdentityVerificationRow({ defaultName }) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 14px', borderRadius: 14, background: '#F9FAFB', cursor: 'pointer', border: '1px solid transparent', width: '100%', textAlign: 'left' }}
+        className="pf-menu-row"
       >
-        <span style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <span style={{ width: 36, height: 36, borderRadius: 10, background: '#DCFCE7', color: '#15803D', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <span className="material-symbols-outlined" style={{ fontSize: 19 }}>badge</span>
-          </span>
-          <span style={{ fontSize: 14, fontWeight: 700, color: '#1F2937' }}>Xác minh danh tính</span>
-        </span>
-        <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+        <span className="material-symbols-outlined pf-menu-icon" aria-hidden="true">badge</span>
+        <span className="pf-menu-label">Xác minh danh tính</span>
+        <span className="pf-menu-end">
           {!verification.loading && !verification.error && <span className={`snx-badge snx-badge--${STATUS[status]?.[1] || 'gray'}`}>{STATUS[status]?.[0] || status}</span>}
-          <span className="material-symbols-outlined" style={{ fontSize: 18, color: '#9CA3AF' }}>chevron_right</span>
+          <span className="material-symbols-outlined pf-menu-chevron" aria-hidden="true">chevron_right</span>
         </span>
       </button>
       {open && <VerificationModal verification={verification} defaultName={defaultName} onClose={close} onSubmitted={verification.refresh} />}

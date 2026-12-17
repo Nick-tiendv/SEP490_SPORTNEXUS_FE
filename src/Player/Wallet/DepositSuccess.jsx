@@ -20,7 +20,7 @@ import { formatVND, resolveReturnTarget } from './depositUtils.js'
  * 3. Nếu vẫn PENDING_PAYMENT (webhook đến chậm) → gọi lại mỗi 2–3 giây, tối đa ~30 giây.
  * 4. Khi SUCCESS → báo thành công, gọi GET /api/v1/wallet cập nhật số dư, rồi quay về màn đặt sân.
  *
- * ⚠️ KHÔNG tin tham số status=PAID trên URL — chỉ tin trạng thái lấy từ API BE.
+ * KHÔNG tin tham số status=PAID trên URL — chỉ tin trạng thái lấy từ API BE.
  */
 const POLL_INTERVAL_MS = 2500
 const MAX_POLL_MS = 30000
@@ -82,7 +82,7 @@ export default function DepositSuccess() {
               icon: 'account_balance_wallet',
               color: '#16A34A',
               bg: '#DCFCE7',
-              title: 'Nạp tiền thành công!',
+              title: 'Nạp tiền thành công.',
               message: `Đã nạp +${formatVND(data?.amount)} Điểm vào Ví Escrow.`,
               details: `Mã lệnh: #${orderCode}`,
               link: '/wallet',
@@ -171,7 +171,7 @@ export default function DepositSuccess() {
       <DepositResultCard
         tone="success"
         breadcrumb="Nạp tiền thành công"
-        title="Nạp tiền thành công!"
+        title="Nạp tiền thành công."
         message="Tiền đã được cộng vào Ví Escrow của bạn."
         statusLabel="SUCCESS"
         rows={rows}

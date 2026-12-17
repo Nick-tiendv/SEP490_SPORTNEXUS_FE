@@ -162,7 +162,7 @@ function TournamentDetailModal({ id, onClose, onRegister }) {
                   : []),
               ].map(([label, value]) => (
                 <div key={label}>
-                  <dt className="snx-muted" style={{ fontSize: 12.5 }}>{label}</dt>
+                  <dt className="snx-muted" style={{ fontSize: 13 }}>{label}</dt>
                   <dd style={{ margin: '2px 0 0', fontSize: 14, fontWeight: 600 }}>{value}</dd>
                 </div>
               ))}
@@ -171,7 +171,7 @@ function TournamentDetailModal({ id, onClose, onRegister }) {
             <SportFormatInfo sportFormat={t.sportFormat} />
 
             <section>
-              <h3 className="snx-card-title" style={{ fontSize: 15, marginBottom: 6 }}>Giải thưởng <span className="snx-muted" style={{ fontSize: 12.5, fontWeight: 500 }}>(Ban tổ chức tự trao ngoài hệ thống)</span></h3>
+              <h3 className="snx-card-title" style={{ fontSize: 15, marginBottom: 6 }}>Giải thưởng <span className="snx-muted" style={{ fontSize: 13, fontWeight: 500 }}>(Ban tổ chức tự trao ngoài hệ thống)</span></h3>
               {t.prizes?.length
                 ? <div className="snx-row" style={{ gap: 6 }}>{t.prizes.map((p) => <span key={p.position} className="snx-badge snx-badge--amber">{p.position}: {money(p.amount)}</span>)}</div>
                 : <p className="snx-muted" style={{ margin: 0 }}>Không có giải thưởng.</p>}
@@ -256,7 +256,7 @@ function RegisterModal({ target, teams, onClose, onDone }) {
       // POST /api/v1/tournaments/{id}/join?teamId= : trừ lệ phí và giữ trong ví. teamId chỉ gửi với giải đội.
       // Cần khảo sát người chơi + Elo môn này (cả đội) + đủ điều kiện Elo của cấp giải.
       await joinTournament(target.id, isTeam ? teamId : undefined, target.sportId)
-      toast.success('Đăng ký giải thành công! Lệ phí được giữ trong ví đến khi giải diễn ra.')
+      toast.success('Đăng ký giải thành công. Lệ phí được giữ trong ví đến khi giải diễn ra.')
       window.dispatchEvent(new Event('escrow_balance_updated'))
       onDone()
     } catch (error) {
@@ -275,8 +275,8 @@ function RegisterModal({ target, teams, onClose, onDone }) {
         </div>
         <div className="snx-stack">
           <dl style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px 16px', margin: 0 }}>
-            <div><dt className="snx-muted" style={{ fontSize: 12.5 }}>Hình thức đăng ký (BTC quy định)</dt><dd style={{ margin: '2px 0 0', fontWeight: 600 }}>{target.categoryTypeName || (isTeam ? 'Theo đội' : 'Cá nhân')}</dd></div>
-            <div><dt className="snx-muted" style={{ fontSize: 12.5 }}>Lệ phí</dt><dd style={{ margin: '2px 0 0', fontWeight: 600 }}>{money(target.entryFee)}</dd></div>
+            <div><dt className="snx-muted" style={{ fontSize: 13 }}>Hình thức đăng ký (BTC quy định)</dt><dd style={{ margin: '2px 0 0', fontWeight: 600 }}>{target.categoryTypeName || (isTeam ? 'Theo đội' : 'Cá nhân')}</dd></div>
+            <div><dt className="snx-muted" style={{ fontSize: 13 }}>Lệ phí</dt><dd style={{ margin: '2px 0 0', fontWeight: 600 }}>{money(target.entryFee)}</dd></div>
           </dl>
           {isTeam ? (
             <>

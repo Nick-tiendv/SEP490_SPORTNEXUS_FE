@@ -1,17 +1,21 @@
 /* =====================================================================
    SportNexus — Giao diện riêng cho role Player (theo trang chủ Dashboard)
    Chỉ áp trong .snx-player (PlayerLayout) để không ảnh hưởng Chủ sân / Admin.
-   Nền xanh lá nhạt, thẻ trắng phẳng, nút xanh đặc, nhãn môn theo màu từng môn.
+   Ảnh nền thể thao phủ lớp trắng xanh mờ, thẻ trắng phẳng, nút xanh đặc, nhãn môn theo màu từng môn.
    ===================================================================== */
 
 .snx-player {
   --snx-player-bg: #e7f3eb;
   --snx-player-line: #e2ece5;
   --snx-player-line-2: #cfe0d5;
-  background: var(--snx-player-bg);
+  /* Lớp phủ trắng xanh trên ảnh nền: ảnh hiện mờ phía sau, chữ đặt thẳng trên nền vẫn đọc rõ */
+  --snx-player-veil: rgba(231, 243, 235, 0.65);
+  background: transparent;
 }
-/* Bỏ ảnh nền thể thao: nền phẳng để thẻ trắng nổi lên */
-.snx-player.sport-animated-bg::before { display: none; }
+/* Ảnh nền thể thao (sports-bg.jpg, cố định) phủ lớp trắng mờ */
+.snx-player.sport-animated-bg::before {
+  background-image: linear-gradient(var(--snx-player-veil), var(--snx-player-veil)), url('/sports-bg.jpg');
+}
 
 /* ---------- Tiêu đề trang: chữ trên nền, không khung, không dòng chữ nhỏ phía trên ---------- */
 .snx-player .snx-page-header {
@@ -57,7 +61,7 @@
   border-radius: 999px;
   background: var(--sport-bg, var(--snx-green-100));
   color: var(--sport, var(--snx-green-800));
-  font: 700 12px var(--snx-font-sans);
+  font: 700 13px var(--snx-font-sans);
   white-space: nowrap;
 }
 /* Chip lọc môn: chưa chọn = nền nhạt chữ màu môn, đang chọn = tô đậm màu môn */
@@ -87,3 +91,10 @@
 }
 /* Chấm màu môn (chỗ quá hẹp cho nhãn chữ) */
 .snx-sport-dot { display: inline-block; width: 10px; height: 10px; border-radius: 999px; background: var(--sport, var(--snx-green-600)); flex-shrink: 0; }
+
+/* Dấu focus khi dùng bàn phím cho mọi điều khiển trong khu Người chơi.
+   Nhiều chỗ tắt outline (kể cả style inline) nên dùng !important để luôn thấy ô đang được chọn. */
+.snx-player :is(a, button, input, select, textarea, summary, [role="button"], [role="radio"], [role="tab"], [tabindex]:not([tabindex="-1"])):not(.snx-btn):not(.snx-sport-pill):focus-visible {
+  outline: 2px solid #15803d !important;
+  outline-offset: 2px;
+}

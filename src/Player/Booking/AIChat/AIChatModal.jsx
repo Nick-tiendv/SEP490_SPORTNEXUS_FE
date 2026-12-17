@@ -231,7 +231,7 @@ function AIChatModal({
             id: uid('bot'),
             sender: 'bot',
             time: vnClock(new Date()),
-            text: `⚠️ ${info.message}`,
+            text: `${info.message}`,
           },
         ])
       }
@@ -274,7 +274,7 @@ function AIChatModal({
 
   // Làm mới đoạn chat & Cập nhật vị trí mới của người chơi ở thời điểm hiện tại
   const handleResetChat = () => {
-    showToast('📍 Đang định vị vị trí hiện tại của bạn...')
+    showToast('Đang định vị vị trí hiện tại của bạn...')
 
     const applyNewLoc = (newLoc) => {
       setUserLocation(newLoc)
@@ -284,7 +284,7 @@ function AIChatModal({
       // Làm mới = bắt đầu phiên mới, tránh tin nhắn sau rơi vào phiên cũ
       storeAiSessionId(null)
       resetHistory()
-      showToast(`📍 Đã cập nhật vị trí: ${newLoc.name} (${newLoc.updatedAt})`)
+      showToast(`Đã cập nhật vị trí: ${newLoc.name} (${newLoc.updatedAt})`)
     }
 
     if ('geolocation' in navigator) {
@@ -313,7 +313,7 @@ function AIChatModal({
             isGps: false,
             updatedAt: nowStr,
           })
-          showToast('⚠️ Chưa lấy được GPS — vui lòng bật quyền vị trí hoặc nhập khu vực trong câu hỏi')
+          showToast('Chưa lấy được GPS — vui lòng bật quyền vị trí hoặc nhập khu vực trong câu hỏi')
         },
         { enableHighAccuracy: false, timeout: 15000, maximumAge: 300000 }
       )
@@ -328,7 +328,7 @@ function AIChatModal({
         isGps: false,
         updatedAt: nowStr,
       })
-      showToast('⚠️ Trình duyệt không hỗ trợ định vị GPS')
+      showToast('Trình duyệt không hỗ trợ định vị GPS')
     }
   }
 
@@ -337,7 +337,7 @@ function AIChatModal({
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition
 
     if (!SpeechRecognition) {
-      showToast('⚠️ Trình duyệt chưa hỗ trợ Web Speech API. Vui lòng sử dụng Google Chrome/Edge!')
+      showToast('Trình duyệt chưa hỗ trợ Web Speech API. Vui lòng sử dụng Google Chrome/Edge.')
       return
     }
 
@@ -355,7 +355,7 @@ function AIChatModal({
 
       recognition.onstart = () => {
         setIsListening(true)
-        showToast('🎙️ Đang nghe... Hãy nói câu hỏi hoặc tiêu chí đặt sân của bạn!')
+        showToast('Đang nghe... Hãy nói câu hỏi hoặc tiêu chí đặt sân của bạn.')
       }
 
       recognition.onresult = (event) => {
@@ -369,9 +369,9 @@ function AIChatModal({
       recognition.onerror = (event) => {
         setIsListening(false)
         if (event.error === 'not-allowed') {
-          showToast('⚠️ Vui lòng cấp quyền truy cập Micro trên trình duyệt để nói câu hỏi.')
+          showToast('Vui lòng cấp quyền truy cập Micro trên trình duyệt để nói câu hỏi.')
         } else if (event.error === 'no-speech') {
-          showToast('Chưa nghe thấy âm thanh. Bạn vui lòng bấm micro và nói lại nhé!')
+          showToast('Chưa nghe thấy âm thanh. Bạn vui lòng bấm micro và nói lại nhé.')
         } else {
           showToast(`Không nhận diện được giọng nói (${event.error})`)
         }
@@ -386,7 +386,7 @@ function AIChatModal({
       recognition.start()
     } catch {
       setIsListening(false)
-      showToast('⚠️ Không thể khởi động Micro. Vui lòng thử lại!')
+      showToast('Không thể khởi động Micro. Vui lòng thử lại.')
     }
   }
 
@@ -421,7 +421,7 @@ function AIChatModal({
             className="snx-ai-bullet-row"
             style={{ display: 'flex', gap: '6px', alignItems: 'flex-start', marginBottom: '3px' }}
           >
-            <span style={{ color: '#10B981', flexShrink: 0, marginTop: '2px', fontSize: '11px' }}>●</span>
+            <span style={{ color: '#10B981', flexShrink: 0, marginTop: '2px', fontSize: '13px' }}>●</span>
             <div style={{ flex: 1, minWidth: 0 }}>{renderedParts}</div>
           </div>
         )
@@ -464,7 +464,7 @@ function AIChatModal({
         <div className="snx-ai-header">
           <div className="snx-ai-header-brand">
             <div className="snx-ai-avatar">
-              🤖
+              
               <span className="snx-ai-avatar-dot" />
             </div>
             <div>
@@ -531,7 +531,7 @@ function AIChatModal({
               Trợ lý đặt sân
             </h3>
             <p className="snx-ai-welcome-text">
-              Bạn có thể gõ hoặc <strong>bấm Micro để nói</strong> bất kỳ tiêu chí nào (VD: <em>"sân gần nhất"</em>, <em>"sân cầu lông dưới 180k"</em>, <em>"sân pickleball có mái che"</em>). AI sẽ trả lời trực diện và giúp bạn chọn, đặt sân nhanh chóng!
+              Bạn có thể gõ hoặc <strong>bấm Micro để nói</strong> bất kỳ tiêu chí nào (VD: <em>"sân gần nhất"</em>, <em>"sân cầu lông dưới 180k"</em>, <em>"sân pickleball có mái che"</em>). AI sẽ trả lời trực diện và giúp bạn chọn, đặt sân nhanh chóng.
             </p>
           </div>
 
@@ -540,7 +540,7 @@ function AIChatModal({
             <div key={msg.id} className={`snx-ai-msg ${msg.sender === 'user' ? 'is-user' : 'is-bot'}`}>
               {msg.sender === 'bot' && (
                 <div className="snx-ai-msg-avatar" title="Trợ lý AI SportNexus">
-                  🤖
+                  
                 </div>
               )}
 
@@ -585,7 +585,7 @@ function AIChatModal({
           {/* Typing Indicator */}
           {isTyping && (
             <div className="snx-ai-msg is-bot">
-              <div className="snx-ai-msg-avatar">🤖</div>
+              <div className="snx-ai-msg-avatar"><span className="material-symbols-outlined" aria-hidden="true">smart_toy</span></div>
               <div className="snx-ai-typing">
                 <div className="snx-ai-dots">
                   <span />

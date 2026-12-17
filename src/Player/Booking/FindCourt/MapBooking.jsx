@@ -1093,7 +1093,7 @@ function MapBooking() {
                   <>
                     <span>{displayPriceText}</span>
                     <span className="mb-price-reset-chip">
-                      <span className="material-symbols-outlined" style={{ fontSize: 12 }}>close</span>
+                      <span className="material-symbols-outlined" style={{ fontSize: 13 }}>close</span>
                       Xóa lọc
                     </span>
                   </>
@@ -1183,7 +1183,7 @@ function MapBooking() {
                 </select>
               </label>
             </div>
-            {timeFilterError && <p role="alert" style={{ color: '#dc2626', fontSize: 12, margin: '6px 0 0' }}>{timeFilterError}</p>}
+            {timeFilterError && <p role="alert" style={{ color: '#dc2626', fontSize: 13, margin: '6px 0 0' }}>{timeFilterError}</p>}
             {/* Tiện ích: lọc phụ, để cuối khung lọc */}
             {amenityOptions.length > 0 && (
               <>
@@ -1320,6 +1320,7 @@ function MapBooking() {
             const courtLink = courtLinkOf(court)
             return (
               <article
+                role="button" tabIndex={0} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click() } }}
                 key={court.id}
                 id={`mb-court-${court.id}`}
                 className={`mb-card mb-court ${active ? 'is-active' : ''}`}

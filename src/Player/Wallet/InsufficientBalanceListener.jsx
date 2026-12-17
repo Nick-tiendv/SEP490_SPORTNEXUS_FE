@@ -125,7 +125,7 @@ export default function InsufficientBalanceListener() {
           Bạn đang thiếu <strong>{vnd(info.shortfall)}</strong> (cần {vnd(info.required)}, đang có {vnd(info.balance)}).
           Bạn muốn nạp thêm phần thiếu hay thanh toán toàn bộ bằng chuyển khoản?
         </p>
-        <p className="snx-muted" style={{ fontSize: 12.5, margin: '8px 0 0' }}>
+        <p className="snx-muted" style={{ fontSize: 13, margin: '8px 0 0' }}>
           Ca / suất không được giữ trong lúc chuyển khoản. Link PayOS hết hạn sau 15 phút; nạp xong hệ thống tự thực hiện lại.
         </p>
         <div className="snx-modal-foot">

@@ -94,8 +94,6 @@
   margin-top: 2px;
   font-size: 10.5px;
   font-weight: 700;
-  letter-spacing: .08em;
-  text-transform: uppercase;
   color: var(--snx-green-700);
   white-space: nowrap;
 }
@@ -108,8 +106,6 @@
   padding: 0 12px 6px;
   font-size: 11px;
   font-weight: 700;
-  letter-spacing: .08em;
-  text-transform: uppercase;
   color: #9aa8a3;
   white-space: nowrap;
 }
@@ -231,7 +227,7 @@
   white-space: nowrap;
 }
 .snx-pill .material-symbols-outlined { font-size: 18px; color: var(--snx-green-600); }
-.snx-pill-label { display: block; font-size: 9.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: var(--snx-green-600); }
+.snx-pill-label { display: block; font-size: 9.5px; font-weight: 800;color: var(--snx-green-600); }
 .snx-pill-value { display: block; font-size: 13px; font-weight: 800; color: var(--snx-green-900); }
 .snx-pill--warning { border-color: #fde68a; background: #fffbeb; }
 .snx-pill--warning .material-symbols-outlined,
@@ -377,8 +373,6 @@
   color: var(--snx-green-700);
   font-size: 11px;
   font-weight: 700;
-  letter-spacing: .08em;
-  text-transform: uppercase;
   white-space: nowrap;
 }
 .snx-page-eyebrow .material-symbols-outlined { font-size: 15px; }
@@ -419,7 +413,7 @@
 
 /* ---------- Ô "Cơ sở đang quản lý" trên sidebar Chủ sân ---------- */
 .snx-owner-facility { padding: 10px 12px; border: 1px solid rgba(45, 95, 63, .16); border-radius: 12px; background: linear-gradient(135deg, #eaf7ee 0%, #e0f5e6 100%); }
-.snx-owner-facility-label { font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--snx-green-600); }
+.snx-owner-facility-label { font-size: 10px; font-weight: 800;color: var(--snx-green-600); }
 .snx-owner-facility-name { margin-top: 2px; font-size: 13px; font-weight: 800; color: var(--snx-green-900); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .snx-owner-facility select { width: 100%; margin-top: 4px; padding: 4px 6px; border: 1px solid rgba(45, 95, 63, .25); border-radius: 8px; background: #fff; font: 800 12.5px var(--snx-font-sans); color: var(--snx-green-900); cursor: pointer; }
 .snx-owner-facility-meta { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 11px; color: #047857; }

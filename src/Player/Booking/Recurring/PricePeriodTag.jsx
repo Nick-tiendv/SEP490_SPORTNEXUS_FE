@@ -10,9 +10,9 @@ export default function PricePeriodTag({ slot }) {
   return (
     <span
       title={`Giá áp dụng cho đợt "${name}" của sân`}
-      style={{ display: 'inline-flex', alignItems: 'center', gap: 4, flexWrap: 'wrap', fontSize: 10.5, fontWeight: 700, color: isSale ? '#b91c1c' : '#b45309' }}
+      style={{ display: 'inline-flex', alignItems: 'center', gap: 4, flexWrap: 'wrap', fontSize: 13, fontWeight: 700, color: isSale ? '#b91c1c' : '#b45309' }}
     >
-      🎉 {name}
+      {name}
       {isSale && <s style={{ fontWeight: 500, color: '#64748b' }}>{points(base)}</s>}
     </span>
   )

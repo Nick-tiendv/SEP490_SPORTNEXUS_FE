@@ -232,7 +232,7 @@ function SplitPayment() {
           setResolvedSlotIds(resolvedMatch.slotIds)
           setResolvedNumberOfSlots(resolvedMatch.numberOfSlots)
           setSlotError('')
-          console.log('[SplitPayment] ✅ Đã đồng bộ khung giờ ca sân:', resolvedMatch.slotData.displayRange, 'SlotIds:', resolvedMatch.slotIds)
+          console.log('[SplitPayment] Đã đồng bộ khung giờ ca sân:', resolvedMatch.slotData.displayRange, 'SlotIds:', resolvedMatch.slotIds)
         } else {
           setSlotError(`Khung giờ ${timeRangeStr || ''} ngày ${targetDate} hiện không còn ca trống. Vui lòng quay lại chọn ca khác.`)
         }
@@ -551,7 +551,7 @@ function SplitPayment() {
         },
       })
     )
-    toast.error(`⏰ Đã hết hạn góp Điểm!\n\nĐơn đặt sân đã tự động hủy do chưa đủ người góp Điểm. Hệ thống đã hoàn trả ${formatVnd(payableAmount)} vào ví Escrow của bạn.`)
+    toast.error(`Đã hết hạn góp Điểm!\n\nĐơn đặt sân đã tự động hủy do chưa đủ người góp Điểm. Hệ thống đã hoàn trả ${formatVnd(payableAmount)} vào ví Escrow của bạn.`)
   }
 
   // BƯỚC 5: Đếm ngược hạn nộp tiền (PaymentDeadline). Quá hạn mà chưa đủ -> Hệ thống tự hủy đơn và hoàn tiền
@@ -617,7 +617,7 @@ function SplitPayment() {
   const handleAddInvitedFriend = async (friend) => {
     if (!friend || !friend.id) return
     if (invitedFriends.some((f) => f.id === friend.id)) {
-      toast.warning('Bạn này đã có trong danh sách cùng thanh toán rồi!')
+      toast.warning('Bạn này đã có trong danh sách cùng thanh toán rồi.')
       return
     }
 
@@ -683,17 +683,17 @@ function SplitPayment() {
   const handlePayRemaining = async () => {
     const unpaid = invitedFriends.filter((f) => f.status !== 'PAID')
     if (unpaid.length === 0) {
-      toast.warning('Tất cả mọi người đã góp đủ Điểm rồi!')
+      toast.warning('Tất cả mọi người đã góp đủ Điểm rồi.')
       return
     }
     const remainingDue = unpaid.length * splitAmount
     if (walletBalance < remainingDue) {
-      toast.error(`Số dư ví (${formatVnd(walletBalance)}) không đủ để trả nốt (${formatVnd(remainingDue)})! Vui lòng nạp thêm tiền.`)
+      toast.error(`Số dư ví (${formatVnd(walletBalance)}) không đủ để trả nốt (${formatVnd(remainingDue)}). Vui lòng nạp thêm tiền.`)
       return
     }
 
     const confirmPay = (await confirmDialog(
-      `👉 Người tạo trả nốt phần của ${unpaid.length} người chưa góp (${formatVnd(remainingDue)}) để xác nhận đơn ngay?\n\nLưu ý: Những người chưa góp sẽ bị loại khỏi đơn theo quy định Bước 4.`
+      `Người tạo trả nốt phần của ${unpaid.length} người chưa góp (${formatVnd(remainingDue)}) để xác nhận đơn ngay?\n\nLưu ý: Những người chưa góp sẽ bị loại khỏi đơn theo quy định Bước 4.`
     ))
     if (!confirmPay) return
 
@@ -732,7 +732,7 @@ function SplitPayment() {
             icon: 'check_circle',
             color: '#15803D',
             bg: '#DCFCE7',
-            title: 'Đã thanh toán nốt phần còn lại (PAID)!',
+            title: 'Đã thanh toán nốt phần còn lại (PAID).',
             message: `Người tạo đã đóng nốt ${formatVnd(remainingDue)}. Đơn đã xác nhận thành công và chuyển sang PAID.`,
             time: 'Vừa xong',
             unread: true,
@@ -750,7 +750,7 @@ function SplitPayment() {
   // HỦY ĐƠN VÀ HOÀN TIỀN (Image 2)
   const handleOpenCancelModal = async () => {
     if (bookingStatus === 'CHECKED_IN') {
-      toast.error('Đơn đã check-in tại sân không thể hủy theo quy định!')
+      toast.error('Đơn đã check-in tại sân không thể hủy theo quy định.')
       return
     }
     setShowCancelModal(true)
@@ -835,8 +835,8 @@ function SplitPayment() {
         `Đã hủy đơn đặt sân thành công!\n\n${
           lfgSummary ? lfgSummary
           : isEligibleRefund
-            ? `💰 Bạn đã được hoàn ${formatVnd(refundAmount)} vào Ví Escrow vì hủy trước giờ chơi từ 48 giờ trở lên.`
-            : `⚠️ Hủy dưới 48 giờ trước giờ chơi: Theo quy định, không được hoàn Điểm.`
+            ? `Bạn đã được hoàn ${formatVnd(refundAmount)} vào Ví Escrow vì hủy trước giờ chơi từ 48 giờ trở lên.`
+            : `Hủy dưới 48 giờ trước giờ chơi: Theo quy định, không được hoàn Điểm.`
         }`
       )
     } catch (err) {
@@ -1136,7 +1136,7 @@ function SplitPayment() {
       const actualCourtId = findSubCourtId(state)
       const bookingPayload = buildBookingPayload()
       if (!bookingPayload || (!bookingPayload.courtSlotId && (!bookingPayload.courtSlotIds || bookingPayload.courtSlotIds.length === 0))) {
-        toast.error('Chưa tìm thấy mã ca sân (GUID) hợp lệ từ hệ thống! Vui lòng quay lại màn hình chọn ca sân để chọn khung giờ còn trống.')
+        toast.error('Chưa tìm thấy ca sân hợp lệ. Vui lòng quay lại màn hình chọn ca sân để chọn khung giờ còn trống.')
         return
       }
       if (bookingPayload.courtSlotId === actualCourtId || bookingPayload.courtSlotId === state.courtId) {
@@ -1167,7 +1167,7 @@ function SplitPayment() {
           .catch(() => {})
         window.dispatchEvent(new Event('escrow_balance_updated'))
         setBookingResult(createdBooking)
-        console.log('[SplitPayment] ✅ Đặt sân thành công! Dữ liệu phản hồi từ máy chủ (Response):', createdBooking)
+        console.log('[SplitPayment] Đặt sân thành công! Dữ liệu phản hồi từ máy chủ (Response):', createdBooking)
 
         const bookingId =
           (typeof createdBooking === 'string' && isValidGuid(createdBooking) ? createdBooking : null) ||
@@ -1202,9 +1202,9 @@ function SplitPayment() {
         // BƯỚC 5: GET /api/v1/bookings/{bookingId}/qr-ticket
         if (isValidGuid(bookingId)) {
           try {
-            console.log(`[SplitPayment] 📡 Đang gọi GET /api/v1/bookings/${bookingId}/qr-ticket...`)
+            console.log(`[SplitPayment] Đang gọi GET /api/v1/bookings/${bookingId}/qr-ticket...`)
             const ticketRes = await getBookingQrTicket(bookingId)
-            console.log('[SplitPayment] ✅ Phản hồi vé QR từ máy chủ:', ticketRes)
+            console.log('[SplitPayment] Phản hồi vé QR từ máy chủ:', ticketRes)
             if (ticketRes) {
               setQrTicketData(ticketRes)
               ticketTokenValue = extractQrToken(ticketRes)
@@ -1245,7 +1245,7 @@ function SplitPayment() {
               color: isSplitBooking ? '#D97706' : '#15803D',
               bg: isSplitBooking ? '#FEF3C7' : '#EAF7EE',
               title: isSplitBooking
-                ? 'Đã tạo đơn cùng thanh toán (Trạng thái: PENDING)!'
+                ? 'Đã tạo đơn cùng thanh toán (Trạng thái: PENDING).'
                 : 'Đặt sân thành công',
               message: `Bạn đã giữ chỗ tại ${courtName} (${subCourt}).`,
               details: isSplitBooking
@@ -1308,7 +1308,7 @@ function SplitPayment() {
   const handleInitiatePayOS = async (amountOverride) => {
     const bookingPayload = buildBookingPayload()
     if (!bookingPayload) {
-      toast.error('Không tìm thấy mã ca sân (GUID) hợp lệ từ hệ thống! Vui lòng quay lại màn hình chọn ca sân để chọn khung giờ còn trống.')
+      toast.error('Không tìm thấy ca sân hợp lệ. Vui lòng quay lại màn hình chọn ca sân để chọn khung giờ còn trống.')
       return
     }
     const targetAmount = Number(amountOverride) > 0 ? Number(amountOverride) : payableAmount
@@ -1401,7 +1401,7 @@ function SplitPayment() {
       }
 
       setBookingResult(createdBooking)
-      console.log('[SplitPayment] ✅ Đặt sân thành công qua PayOS! Phản hồi từ máy chủ:', createdBooking)
+      console.log('[SplitPayment] Đặt sân thành công qua PayOS! Phản hồi từ máy chủ:', createdBooking)
 
       const bookingId =
         (typeof createdBooking === 'string' && isValidGuid(createdBooking) ? createdBooking : null) ||
@@ -1469,8 +1469,8 @@ function SplitPayment() {
             color: paymentMode === 'split' ? '#D97706' : '#15803D',
             bg: paymentMode === 'split' ? '#FEF3C7' : '#EAF7EE',
             title: paymentMode === 'split'
-              ? 'Đặt sân qua PayOS thành công (Trạng thái: PENDING)!'
-              : 'Đặt sân & Thanh toán PayOS thành công (PAID)!',
+              ? 'Đặt sân qua PayOS thành công (Trạng thái: PENDING).'
+              : 'Đặt sân & Thanh toán PayOS thành công (PAID).',
             message: `Bạn đã giữ chỗ tại ${courtName} (${subCourt}).`,
             details: `Khung giờ: ${slotTime} (${displayBookingDate}) • Mã vé: #${ticketTokenValue} • Mã PayOS: #${orderCode || ''}`,
             time: 'Vừa xong',
@@ -1490,7 +1490,7 @@ function SplitPayment() {
             icon: 'receipt_long',
             color: '#0284C7',
             bg: '#E0F2FE',
-            title: 'Thanh toán PayOS khớp lệnh thành công!',
+            title: 'Thanh toán PayOS khớp lệnh thành công.',
             message: `Hệ thống Napas 24/7 đã khớp giao dịch chuyển tiền thật qua cổng PayOS cho cụm sân ${courtName}.`,
             details: `Số Điểm: ${formatVnd(payableAmount)} • Hợp đồng Escrow bảo chứng 100%`,
             time: 'Vừa xong',
@@ -1662,7 +1662,7 @@ Xem vé QR: ${window.location.origin}/qr-pass`
           {/* CỘT TRÁI */}
           <div className="sp-col-left">
             {/* Card 1: Cụm Sân & Lịch Thi Đấu Đã Khóa */}
-            <section className="sp-card" aria-label="Cụm sân và lịch thi đấu đã khóa">
+            <section className="sp-card sp-card--flat" aria-label="Cụm sân và lịch thi đấu đã khóa">
               <div className="sp-card-head">
                 <div className="sp-head-left">
                   <div className="sp-head-icon">
@@ -1720,7 +1720,7 @@ Xem vé QR: ${window.location.origin}/qr-pass`
             </section>
 
             {/* Card 2: Cách thanh toán */}
-            <section className="sp-card" aria-label="Chọn hình thức thanh toán">
+            <section className="sp-card sp-card--flat" aria-label="Chọn hình thức thanh toán">
               <div className="sp-card-head" style={{ marginBottom: 4 }}>
                 <div className="sp-head-left">
                   <div className="sp-head-icon">
@@ -1798,8 +1798,8 @@ Xem vé QR: ${window.location.origin}/qr-pass`
                   </div>
 
                   {invitedFriends.length === 0 && (
-                    <div style={{ padding: '10px 14px', background: '#FEF3C7', border: '1px solid #FCD34D', borderRadius: '10px', color: '#92400E', fontSize: '12.5px', marginBottom: '12px' }}>
-                      ⚠️ <strong>Chưa có bạn bè trong nhóm cùng thanh toán.</strong> Vui lòng nhập số điện thoại của bạn chơi để cùng thanh toán (tối thiểu 2 người).
+                    <div style={{ padding: '10px 14px', background: '#FEF3C7', border: '1px solid #FCD34D', borderRadius: '12px', color: '#92400E', fontSize: '13px', marginBottom: '12px' }}>
+                      <strong>Chưa có bạn bè trong nhóm cùng thanh toán.</strong> Vui lòng nhập số điện thoại của bạn chơi để cùng thanh toán (tối thiểu 2 người).
                     </div>
                   )}
 
@@ -1827,8 +1827,8 @@ Xem vé QR: ${window.location.origin}/qr-pass`
                   </form>
 
                   {lookupError && (
-                    <div style={{ padding: '8px 12px', background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: '8px', color: '#B91C1C', fontSize: '12px', marginBottom: '10px' }}>
-                      ⚠️ {lookupError}
+                    <div style={{ padding: '8px 12px', background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: '8px', color: '#B91C1C', fontSize: '13px', marginBottom: '10px' }}>
+                      {lookupError}
                     </div>
                   )}
 
@@ -1868,7 +1868,7 @@ Xem vé QR: ${window.location.origin}/qr-pass`
                       </div>
                       <div className="sp-friend-item-right">
                         <strong className="sp-friend-share-amt">{formatVnd(splitAmount)}</strong>
-                        <span style={{ fontSize: 11, fontWeight: 700, color: '#15803D', background: '#DCFCE7', padding: '3px 8px', borderRadius: 6 }}>
+                        <span style={{ fontSize: 13, fontWeight: 700, color: '#15803D', background: '#DCFCE7', padding: '3px 8px', borderRadius: 8 }}>
                           Người tạo đơn
                         </span>
                       </div>
@@ -1949,8 +1949,8 @@ Xem vé QR: ${window.location.origin}/qr-pass`
                         Số dư ví: <strong>{formatVnd(walletBalance)}</strong> • Đang ký quỹ: <strong>{formatVnd(frozenBalance)}</strong>
                       </span>
                       {walletBalance < payableAmount && (
-                        <div style={{ marginTop: '8px', padding: '8px 12px', background: '#FEF3C7', border: '1px solid #FCD34D', borderRadius: '10px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-                          <span style={{ fontSize: '12.5px', color: '#92400E', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                        <div style={{ marginTop: '8px', padding: '8px 12px', background: '#FEF3C7', border: '1px solid #FCD34D', borderRadius: '12px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                          <span style={{ fontSize: '13px', color: '#92400E', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                             <span className="material-symbols-outlined" style={{ fontSize: 16 }} aria-hidden="true">warning</span>
                             Số dư ví ({formatVnd(walletBalance)}) không đủ ({formatVnd(payableAmount)})
                           </span>
@@ -1969,20 +1969,7 @@ Xem vé QR: ${window.location.origin}/qr-pass`
                                 },
                               })
                             }}
-                            style={{
-                              padding: '5px 12px',
-                              background: '#15803D',
-                              color: '#fff',
-                              border: 'none',
-                              borderRadius: '8px',
-                              fontSize: '12px',
-                              fontWeight: 700,
-                              cursor: 'pointer',
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: '4px',
-                              whiteSpace: 'nowrap',
-                            }}
+                            className="snx-btn snx-btn--primary snx-btn--sm"
                           >
                             <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>account_balance_wallet</span>
                             <span>Nạp tiền ngay (PayOS)</span>
@@ -2028,7 +2015,7 @@ Xem vé QR: ${window.location.origin}/qr-pass`
             </section>
 
             {/* Card 3: Ghi chú cho quản lý sân (không bắt buộc) */}
-            <section className="sp-card" aria-label="Ghi chú cho quản lý sân">
+            <section className="sp-card sp-card--flat" aria-label="Ghi chú cho quản lý sân">
               <div className="sp-card-head" style={{ marginBottom: 12 }}>
                 <div className="sp-head-left">
                   <span className="material-symbols-outlined" style={{ color: 'var(--sp-green)' }}>
@@ -2050,7 +2037,7 @@ Xem vé QR: ${window.location.origin}/qr-pass`
           {/* CỘT PHẢI */}
           <div className="sp-col-right">
             {/* Card 1: Thông tin người đặt sân */}
-            <section className="sp-card" aria-label="Thông tin người đặt sân">
+            <section className="sp-card sp-card--flat" aria-label="Thông tin người đặt sân">
               <div className="sp-card-head" style={{ marginBottom: 14 }}>
                 <div className="sp-head-left">
                   <span className="material-symbols-outlined" style={{ color: 'var(--sp-green)' }}>
@@ -2249,7 +2236,7 @@ Xem vé QR: ${window.location.origin}/qr-pass`
                   <span className="material-symbols-outlined" style={{ fontSize: '48px', color: '#15803D' }}>
                     open_in_new
                   </span>
-                  <p style={{ fontSize: '12px', fontWeight: 600, color: '#374151', marginTop: '6px' }}>
+                  <p style={{ fontSize: '13px', fontWeight: 600, color: '#374151', marginTop: '6px' }}>
                     Nhấn nút bên dưới để mở trang thanh toán PayOS
                   </p>
                 </div>
@@ -2261,7 +2248,7 @@ Xem vé QR: ${window.location.origin}/qr-pass`
               <strong>{new Intl.NumberFormat('vi-VN').format(payosSession?.amount || payableAmount)} đ</strong>
             </div>
 
-            <p style={{ fontSize: 11.5, color: '#6b7280', marginTop: 12, lineHeight: 1.4 }}>
+            <p style={{ fontSize: 13, color: '#6b7280', marginTop: 12, lineHeight: 1.4 }}>
               Mở ứng dụng ngân hàng bất kỳ để quét mã VietQR. Hệ thống PayOS sẽ tự động khớp lệnh ngay khi nhận được tiền.
             </p>
           </div>
@@ -2489,7 +2476,7 @@ Xem vé QR: ${window.location.origin}/qr-pass`
                   <div className="sp-status-info">
                     <div className="sp-status-head-row">
                       <span className="sp-status-title">PAID • Đã thanh toán đủ, giữ chỗ thành công</span>
-                      <span style={{ fontSize: 11, fontWeight: 700, background: '#DCFCE7', color: '#15803D', padding: '3px 8px', borderRadius: 10 }}>
+                      <span style={{ fontSize: 13, fontWeight: 700, background: '#DCFCE7', color: '#15803D', padding: '3px 8px', borderRadius: 12 }}>
                         Đã giữ sân
                       </span>
                     </div>
@@ -2566,7 +2553,7 @@ Xem vé QR: ${window.location.origin}/qr-pass`
                   >
                     <span className="material-symbols-outlined" style={{ fontSize: 32, color: '#D97706' }}>lock_clock</span>
                     <strong style={{ fontSize: 13, color: '#92400E' }}>Mã QR Tạm Khóa</strong>
-                    <span style={{ fontSize: 11, color: '#78350F' }}>
+                    <span style={{ fontSize: 13, color: '#78350F' }}>
                       Đang chờ bạn bè góp đủ Điểm để kích hoạt mã vé QR check-in cổng sân.
                     </span>
                   </div>
@@ -2591,7 +2578,7 @@ Xem vé QR: ${window.location.origin}/qr-pass`
                   >
                     <span className="material-symbols-outlined" style={{ fontSize: 36, color: '#15803D' }}>verified</span>
                     <strong style={{ fontSize: 13.5, color: '#14532D' }}>Đã check-in, mã QR hết hiệu lực</strong>
-                    <span style={{ fontSize: 11.5, color: '#166534' }}>
+                    <span style={{ fontSize: 13, color: '#166534' }}>
                       Sân đã được check-in, mã QR đã bị vô hiệu hóa và không thể check-in được nữa
                     </span>
                   </div>
@@ -2616,7 +2603,7 @@ Xem vé QR: ${window.location.origin}/qr-pass`
                   >
                     <span className="material-symbols-outlined" style={{ fontSize: 36, color: '#D97706' }}>timer_off</span>
                     <strong style={{ fontSize: 13.5, color: '#92400E' }}>Quá giờ chưa check-in, mã hết hiệu lực</strong>
-                    <span style={{ fontSize: 11.5, color: '#78350F' }}>
+                    <span style={{ fontSize: 13, color: '#78350F' }}>
                       Sân đã vượt quá khung giờ mà không có người chơi nào check-in
                     </span>
                   </div>
@@ -2640,7 +2627,7 @@ Xem vé QR: ${window.location.origin}/qr-pass`
                   >
                     <span className="material-symbols-outlined" style={{ fontSize: 36, color: '#DC2626' }}>cancel</span>
                     <strong style={{ fontSize: 14, color: '#991B1B' }}>Đơn đã hủy</strong>
-                    <span style={{ fontSize: 11.5, color: '#7F1D1D' }}>Vé không còn hiệu lực check-in</span>
+                    <span style={{ fontSize: 13, color: '#7F1D1D' }}>Vé không còn hiệu lực check-in</span>
                   </div>
                 )}
 
@@ -2664,7 +2651,7 @@ Xem vé QR: ${window.location.origin}/qr-pass`
                       style={{ width: '100%', height: '100%' }}
                     />
                   ) : (
-                    <div style={{ display: 'grid', placeItems: 'center', height: '100%', textAlign: 'center', color: '#6b7280', fontSize: 12 }}>Chưa lấy được mã vé. Mở trang Vé check-in QR để xem lại.</div>
+                    <div style={{ display: 'grid', placeItems: 'center', height: '100%', textAlign: 'center', color: '#6b7280', fontSize: 13 }}>Chưa lấy được mã vé. Mở trang Vé check-in QR để xem lại.</div>
                   )}
                 </div>
               </div>
@@ -2710,7 +2697,7 @@ Xem vé QR: ${window.location.origin}/qr-pass`
                   width: '100%',
                   background: '#F8FAFC',
                   border: '1px solid #E2E8F0',
-                  borderRadius: '14px',
+                  borderRadius: '12px',
                   padding: '12px 14px',
                   display: 'flex',
                   flexDirection: 'column',
@@ -2720,7 +2707,7 @@ Xem vé QR: ${window.location.origin}/qr-pass`
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-                  <span style={{ fontSize: '11px', fontWeight: 800, color: '#64748B', letterSpacing: '0.5px', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                  <span style={{ fontSize: '13px', fontWeight: 800, color: '#64748B', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
                     <span className="material-symbols-outlined" style={{ fontSize: '15px', color: isTicketQrDisabled ? '#64748B' : '#15803D' }}>
                       {isTicketQrDisabled ? 'block' : 'confirmation_number'}
                     </span>
@@ -2733,18 +2720,18 @@ Xem vé QR: ${window.location.origin}/qr-pass`
                       onClick={() => {
                         if (isTicketQrDisabled) return
                         navigator.clipboard?.writeText(qrToken)
-                        toast.success('Đã sao chép mã vé check-in!')
+                        toast.success('Đã sao chép mã vé check-in.')
                       }}
                       style={{
                         display: 'inline-flex',
                         alignItems: 'center',
                         gap: '4px',
                         padding: '3px 8px',
-                        borderRadius: '6px',
+                        borderRadius: '8px',
                         border: '1px solid #CBD5E1',
                         background: isTicketQrDisabled ? '#F1F5F9' : '#FFFFFF',
                         color: isTicketQrDisabled ? '#94A3B8' : '#15803D',
-                        fontSize: '11px',
+                        fontSize: '13px',
                         fontWeight: 700,
                         cursor: isTicketQrDisabled ? 'not-allowed' : 'pointer',
                       }}
@@ -2759,7 +2746,7 @@ Xem vé QR: ${window.location.origin}/qr-pass`
                 <div
                   style={{
                     fontFamily: 'monospace',
-                    fontSize: '12px',
+                    fontSize: '13px',
                     fontWeight: 700,
                     color: isTicketQrDisabled ? '#94A3B8' : '#0F172A',
                     background: '#FFFFFF',
@@ -2862,7 +2849,7 @@ Xem vé QR: ${window.location.origin}/qr-pass`
                 </div>
                 <div className="sp-pass-stat-pill">
                   <small>Điểm Fair Play</small>
-                  <strong style={{ color: '#d97706' }}>⭐ {fairPlayScoreOf(standing.fairPlay) ?? '—'}/100</strong>
+                  <strong style={{ color: '#d97706' }}>{fairPlayScoreOf(standing.fairPlay) ?? '—'}/100</strong>
                 </div>
                 <div className="sp-pass-stat-pill">
                   <small>Vai trò</small>
@@ -2885,13 +2872,13 @@ Xem vé QR: ${window.location.origin}/qr-pass`
                 <div className="sp-spec-item sp-spec-full">
                   <small>Cụm sân</small>
                   <strong style={{ fontSize: 16 }}>{courtName}</strong>
-                  <span style={{ fontSize: 12, color: '#6b7280' }}>{address}</span>
+                  <span style={{ fontSize: 13, color: '#6b7280' }}>{address}</span>
                 </div>
 
                 <div className="sp-spec-item">
                   <small>Sân ({courtCount} sân)</small>
                   <strong>{subCourt}</strong>
-                  <span style={{ fontSize: 11.5, color: '#16a34a', fontWeight: 600 }}>
+                  <span style={{ fontSize: 13, color: '#16a34a', fontWeight: 600 }}>
                     {floorType} {courtCount > 1 ? `• ${courtCount} sân cùng giờ` : ''}
                   </span>
                 </div>
@@ -2904,7 +2891,7 @@ Xem vé QR: ${window.location.origin}/qr-pass`
                 <div className="sp-spec-item">
                   <small>Khung giờ</small>
                   <strong style={{ color: '#111827' }}>{slotTime} ({hours} giờ)</strong>
-                  <span style={{ fontSize: 11.5, color: '#6b7280' }}>{displayBookingDate}</span>
+                  <span style={{ fontSize: 13, color: '#6b7280' }}>{displayBookingDate}</span>
                 </div>
 
                 <div className="sp-spec-item">
@@ -2950,28 +2937,28 @@ Xem vé QR: ${window.location.origin}/qr-pass`
               <div style={{ padding: '14px 16px', fontSize: 13, display: 'flex', flexDirection: 'column', gap: 10 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
                   <span style={{ color: '#64748b', fontWeight: 600 }}>Mã đơn:</span>
-                  <strong style={{ fontFamily: 'monospace', color: '#0f172a', background: '#e2e8f0', padding: '3px 8px', borderRadius: 4, fontSize: 12 }}>
+                  <strong style={{ fontFamily: 'monospace', color: '#0f172a', background: '#e2e8f0', padding: '3px 8px', borderRadius: 8, fontSize: 13 }}>
                     {[bookingResult, bookingResult?.id, bookingResult?.bookingId, bookingResult?.data?.id, bookingResult?.data?.bookingId].find((v) => typeof v === 'string' && v.trim()) || '—'}
                   </strong>
                 </div>
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <span style={{ color: '#64748b', fontWeight: 600 }}>Trạng thái:</span>
-                  <span style={{ fontWeight: 800, color: '#15803d', background: '#dcfce7', padding: '3px 8px', borderRadius: 4, fontSize: 12 }}>
+                  <span style={{ fontWeight: 800, color: '#15803d', background: '#dcfce7', padding: '3px 8px', borderRadius: 8, fontSize: 13 }}>
                     {[bookingResult?.bookingStatus, bookingResult?.status, qrTicketData?.status].find((v) => typeof v === 'string' && v.trim()) || (bookingStatus === 'PENDING' ? 'PENDING (Chờ góp Điểm)' : 'PAID (Đã thanh toán)')}
                   </span>
                 </div>
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <span style={{ color: '#64748b', fontWeight: 600 }}>Mã vé check-in:</span>
-                  <strong style={{ fontFamily: 'monospace', color: '#166534', background: '#dcfce7', padding: '4px 8px', borderRadius: 4, fontSize: 12, wordBreak: 'break-all', overflowWrap: 'anywhere', maxWidth: '100%' }}>
+                  <strong style={{ fontFamily: 'monospace', color: '#166534', background: '#dcfce7', padding: '4px 8px', borderRadius: 8, fontSize: 13, wordBreak: 'break-all', overflowWrap: 'anywhere', maxWidth: '100%' }}>
                     #{qrToken}
                   </strong>
                 </div>
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <span style={{ color: '#64748b', fontWeight: 600 }}>Thời điểm xác nhận:</span>
-                  <span style={{ color: '#334155', fontSize: 12, fontWeight: 500 }}>
+                  <span style={{ color: '#334155', fontSize: 13, fontWeight: 500 }}>
                     {bookingResult?.createdAt ? new Date(bookingResult.createdAt).toLocaleString('vi-VN') : new Date().toLocaleString('vi-VN')}
                   </span>
                 </div>
@@ -2990,12 +2977,12 @@ Xem vé QR: ${window.location.origin}/qr-pass`
                       padding: '8px 12px',
                       background: showRawResponse ? '#e2e8f0' : '#ffffff',
                       border: '1px solid #cbd5e1',
-                      borderRadius: 6,
+                      borderRadius: 8,
                       cursor: 'pointer',
-                      fontSize: 12,
+                      fontSize: 13,
                       fontWeight: 600,
                       color: '#334155',
-                      transition: 'all 0.2s',
+                      transition: 'background-color 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.2s, transform 0.2s, opacity 0.2s',
                     }}
                   >
                     <span className="material-symbols-outlined" style={{ fontSize: 16 }}>
@@ -3011,8 +2998,8 @@ Xem vé QR: ${window.location.origin}/qr-pass`
                         padding: 12,
                         background: '#0f172a',
                         color: '#38bdf8',
-                        borderRadius: 6,
-                        fontSize: 11,
+                        borderRadius: 8,
+                        fontSize: 13,
                         lineHeight: 1.5,
                         overflowX: 'auto',
                         maxHeight: 250,
@@ -3066,7 +3053,7 @@ Xem vé QR: ${window.location.origin}/qr-pass`
                 <h3 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: '#0f172a' }}>
                   Hủy đơn đặt sân?
                 </h3>
-                <p style={{ margin: '2px 0 0', fontSize: 12.5, color: '#64748b' }}>
+                <p style={{ margin: '2px 0 0', fontSize: 13, color: '#64748b' }}>
                   Áp dụng chính sách hoàn Điểm tự động theo quy định của SportNexus
                 </p>
               </div>
@@ -3103,7 +3090,7 @@ Xem vé QR: ${window.location.origin}/qr-pass`
 
             {/* Đơn gắn kèo LFG: hủy đơn = chủ kèo hủy kèo */}
             {(state.isLfg || state.cardId) && (
-              <div style={{ padding: '10px 14px', background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: 10, fontSize: 12, color: '#1e40af', lineHeight: 1.5 }}>
+              <div style={{ padding: '10px 14px', background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: 12, fontSize: 13, color: '#1e40af', lineHeight: 1.5 }}>
                 ℹ️ <strong>Đơn gắn kèm kèo ghép LFG:</strong> hủy đơn sẽ hủy luôn kèo ghép.
                 {` Người tham gia được hoàn 100% và nhận mã giảm ${LFG_POLICY.hostCancelVoucherPercent}%; tiền sân của bạn hoàn ${lfgRefundTier(getHoursUntilMatch())?.percent ?? 0}% (từ 7 ngày 100%, từ 3 ngày 80%, từ 48 giờ 50%, dưới 48 giờ 0%) và bạn bị trừ ${LFG_POLICY.hostCancelFairPlay} điểm Fair Play.`}
               </div>
@@ -3131,7 +3118,7 @@ Xem vé QR: ${window.location.origin}/qr-pass`
             {/* Nhập lý do khác nếu chọn mục 6 (Custom) */}
             {selectedReasonCode === 6 && (
               <div>
-                <label style={{ display: 'block', fontSize: 12.5, fontWeight: 600, color: '#475569', marginBottom: 4 }}>
+                <label style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#475569', marginBottom: 4 }}>
                   Chi tiết lý do của bạn:
                 </label>
                 <textarea
@@ -3145,8 +3132,8 @@ Xem vé QR: ${window.location.origin}/qr-pass`
             )}
 
             {cancelError && (
-              <div style={{ padding: '8px 12px', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 8, color: '#dc2626', fontSize: 12 }}>
-                ⚠️ {cancelError}
+              <div style={{ padding: '8px 12px', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 8, color: '#dc2626', fontSize: 13 }}>
+                {cancelError}
               </div>
             )}
 
@@ -3154,7 +3141,7 @@ Xem vé QR: ${window.location.origin}/qr-pass`
               <button
                 type="button"
                 className="sp-btn-action-secondary"
-                style={{ flex: 1, padding: '11px 16px', borderRadius: 10 }}
+                style={{ flex: 1, padding: '11px 16px', borderRadius: 12 }}
                 onClick={() => setShowCancelModal(false)}
                 disabled={isCanceling}
               >

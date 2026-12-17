@@ -59,7 +59,7 @@ export default function LfgDetailModal({ cardId, onClose }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl border border-gray-200 flex flex-col gap-4" role="dialog" aria-modal="true" aria-labelledby="lfg-detail-title">
+      <div className="bg-white rounded-[20px] max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl border border-gray-200 flex flex-col gap-4" role="dialog" aria-modal="true" aria-labelledby="lfg-detail-title">
         <div className="flex items-center justify-between pb-3 border-b border-gray-100">
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-xl bg-[#EAF7EE] text-[#15803D] flex items-center justify-center">
@@ -80,19 +80,19 @@ export default function LfgDetailModal({ cardId, onClose }) {
           <>
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-[11px] font-black text-[#15803D] tracking-wider">{card.sportName || 'Kèo ghép'}</p>
+                <p className="text-[13px] font-black text-[#15803D]">{card.sportName || 'Kèo ghép'}</p>
                 <p className="font-black text-[#111827] text-base leading-snug">{card.description || `Kèo ${card.sportName || 'ghép trận'}`}</p>
               </div>
-              {status && <span className={`shrink-0 px-2.5 py-1 rounded-full text-[11px] font-black border ${status.className}`}>{status.label}</span>}
+              {status && <span className={`shrink-0 px-2.5 py-1 rounded-full text-[13px] font-black border ${status.className}`}>{status.label}</span>}
             </div>
 
             {card.status === 'CANCELLED' && (
-              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800">
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-[13px] text-rose-800">
                 Kèo đã hủy lúc {dateTimeVN(card.cancelledAt)}{card.cancelReason ? `. Lý do: ${card.cancelReason}` : ''}
               </div>
             )}
 
-            <div className="text-xs bg-[#FAFBF9] rounded-xl p-3 border border-gray-100">
+            <div className="text-[13px] bg-[#FAFBF9] rounded-xl p-3 border border-gray-100">
               <Row label="Sân">{[card.courtName, card.facilityName].filter(Boolean).join(' • ') || '—'}</Row>
               <Row label="Địa chỉ">{card.facilityAddress || '—'}</Row>
               <Row label="Giờ chơi">{card.startTime ? `${vnClock(card.startTime)} - ${vnClock(card.endTime)}, ${dateVN(card.startTime)}` : '—'}</Row>
@@ -113,18 +113,18 @@ export default function LfgDetailModal({ cardId, onClose }) {
             </div>
 
             <div>
-              <p className="text-xs font-black text-gray-700 mb-2">
+              <p className="text-[13px] font-black text-gray-700 mb-2">
                 Người tham gia ({card.acceptedCount ?? participants.filter((p) => String(p.status).toUpperCase() === 'ACCEPTED').length} đã vào
                 {card.pendingCount ? `, ${card.pendingCount} chờ duyệt` : ''})
               </p>
               {participants.length === 0 ? (
-                <p className="text-xs text-gray-500">Chưa có người tham gia.</p>
+                <p className="text-[13px] text-gray-500">Chưa có người tham gia.</p>
               ) : (
                 <ul className="flex flex-col gap-1.5">
                   {participants.map((p) => {
                     const st = String(p.status || '').toUpperCase()
                     return (
-                      <li key={p.userId} className={`flex items-center justify-between gap-2 text-xs p-2 rounded-lg border ${st === 'ACCEPTED' ? 'border-emerald-100 bg-emerald-50/40' : 'border-gray-100 bg-gray-50 opacity-80'}`}>
+                      <li key={p.userId} className={`flex items-center justify-between gap-2 text-[13px] p-2 rounded-lg border ${st === 'ACCEPTED' ? 'border-emerald-100 bg-emerald-50/40' : 'border-gray-100 bg-gray-50 opacity-80'}`}>
                         <span className="font-bold text-[#111827]">{p.fullName || 'Người chơi'}</span>
                         <span className="text-gray-600 text-right">
                           {PARTICIPANT_STATUS[st] || st || '—'}
@@ -140,7 +140,7 @@ export default function LfgDetailModal({ cardId, onClose }) {
           </>
         ) : null}
 
-        <button type="button" onClick={onClose} className="w-full py-2.5 rounded-xl bg-[#15803D] hover:bg-[#166534] text-white text-xs font-bold cursor-pointer">
+        <button type="button" onClick={onClose} className="snx-btn snx-btn--primary w-full">
           Đóng
         </button>
       </div>

@@ -587,10 +587,10 @@ function EditHistory({ load }) {
   if (history.error) return <p className="snx-muted" style={{ margin: 0 }}>{history.error}</p>
   if (!history.data.length) return <p className="snx-muted" style={{ margin: 0 }}>Chưa chỉnh sửa lần nào.</p>
   return (
-    <div className="snx-stack" style={{ gap: 6, padding: '8px 10px', borderRadius: 10, background: '#f7faf9' }}>
+    <div className="snx-stack" style={{ gap: 6, padding: '8px 10px', borderRadius: 12, background: '#f7faf9' }}>
       {history.data.map((h, i) => (
         <div key={`${h.editedAt}-${i}`}>
-          <div className="snx-muted" style={{ fontSize: 12 }}>Trước lần sửa lúc {new Date(h.editedAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</div>
+          <div className="snx-muted" style={{ fontSize: 13 }}>Trước lần sửa lúc {new Date(h.editedAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}</div>
           <div style={{ fontSize: 13, whiteSpace: 'pre-wrap' }}>{h.oldContent}</div>
         </div>
       ))}
@@ -714,7 +714,7 @@ function Comments({ postId, postIsMine, me, nowMs, baseMentionCandidates, onCoun
 
       {comments.loading && <p className="snx-muted">Đang tải bình luận…</p>}
       {!comments.loading && displayedComments.length === 0 && (
-        <p className="snx-muted">Chưa có bình luận nào. Hãy là người đầu tiên bình luận!</p>
+        <p className="snx-muted">Chưa có bình luận nào. Hãy là người đầu tiên bình luận.</p>
       )}
       {displayedComments.map((c) => (
         <Comment

@@ -16,7 +16,7 @@ const SPORT_DECOR = {
     key: 'badminton',
     name: 'Cầu Lông',
     shortName: 'Cầu lông',
-    emoji: '🏸',
+    emoji: '',
     color: '#BE185D',
     bgColor: '#FCE7F3',
     keywords: ['cau long', 'cầu lông', 'badminton', 'yonex', 'lining', 'victor', 'cau'],
@@ -25,7 +25,7 @@ const SPORT_DECOR = {
     key: 'pickleball',
     name: 'Pickleball',
     shortName: 'Pickleball',
-    emoji: '🏓',
+    emoji: '',
     color: '#0F766E',
     bgColor: '#CCFBF1',
     keywords: ['pickleball', 'pickle', 'pck', 'joola', 'selkirk', 'dink', 'kitchen', 'dupr'],
@@ -34,7 +34,7 @@ const SPORT_DECOR = {
     key: 'football',
     name: 'Bóng Đá',
     shortName: 'Bóng đá',
-    emoji: '⚽',
+    emoji: '',
     color: '#2563EB',
     bgColor: '#DBEAFE',
     keywords: ['bong da', 'bóng đá', 'football', 'soccer', 'san 5', 'san 7', 'futsal'],
@@ -43,7 +43,7 @@ const SPORT_DECOR = {
     key: 'basketball',
     name: 'Bóng Rổ',
     shortName: 'Bóng rổ',
-    emoji: '🏀',
+    emoji: '',
     color: '#C2410C',
     bgColor: '#FFEDD5',
     keywords: ['bong ro', 'bóng rổ', 'basketball', '3x3', '5v5', 'fiba', 'nba'],
@@ -52,7 +52,7 @@ const SPORT_DECOR = {
     key: 'tennis',
     name: 'Tennis',
     shortName: 'Tennis',
-    emoji: '🎾',
+    emoji: '',
     color: '#A16207',
     bgColor: '#FEF9C3',
     keywords: ['tennis', 'quan vot', 'quần vợt', 'wilson', 'babolat', 'atp'],
@@ -61,7 +61,7 @@ const SPORT_DECOR = {
     key: 'volleyball',
     name: 'Bóng Chuyền',
     shortName: 'Bóng chuyền',
-    emoji: '🏐',
+    emoji: '',
     color: '#B91C1C',
     bgColor: '#FEE2E2',
     keywords: ['bong chuyen', 'bóng chuyền', 'volleyball'],
@@ -70,17 +70,17 @@ const SPORT_DECOR = {
     key: 'table_tennis',
     name: 'Bóng Bàn',
     shortName: 'Bóng bàn',
-    emoji: '🏓',
-    color: '#7C3AED',
-    bgColor: '#EDE9FE',
+    emoji: '',
+    color: '#2563EB',
+    bgColor: '#DBEAFE',
     keywords: ['bong ban', 'bóng bàn', 'table tennis', 'ping pong'],
   },
 }
 
 export const TIME_SLOT_META = {
-  morning: { key: 'morning', label: 'Sáng (06:00 - 12:00)', shortLabel: 'Ca Sáng', icon: '🌅' },
-  afternoon: { key: 'afternoon', label: 'Chiều (12:00 - 17:00)', shortLabel: 'Ca Chiều', icon: '☀️' },
-  evening: { key: 'evening', label: 'Tối (17:00 - 22:00)', shortLabel: 'Ca Tối', icon: '🌙' },
+  morning: { key: 'morning', label: 'Sáng (06:00 - 12:00)', shortLabel: 'Ca Sáng', icon: '' },
+  afternoon: { key: 'afternoon', label: 'Chiều (12:00 - 17:00)', shortLabel: 'Ca Chiều', icon: '' },
+  evening: { key: 'evening', label: 'Tối (17:00 - 22:00)', shortLabel: 'Ca Tối', icon: '' },
 }
 
 export const SKILL_LEVEL_META = {
@@ -114,7 +114,7 @@ export function normalizeVi(str = '') {
 // Danh mục môn thật của hệ thống (rỗng cho tới khi setSportCatalog nạp từ API). Giữ cùng 1 object để các hàm đọc lúc gọi.
 export const SPORT_CATALOG = {}
 // Trang trí mặc định cho môn chưa có trong SPORT_DECOR (vd Admin vừa thêm môn mới)
-const DEFAULT_SPORT_DECOR = { emoji: '🏅', color: '#475569', bgColor: '#F1F5F9', keywords: [] }
+const DEFAULT_SPORT_DECOR = { emoji: '', color: '#475569', bgColor: '#F1F5F9', keywords: [] }
 
 // Nạp danh mục môn từ GET /api/v1/master-data/sports: tên môn theo BE, trang trí theo khóa môn nếu FE đã biết.
 export function setSportCatalog(apiSports = []) {
@@ -319,7 +319,7 @@ export function loadProfileRegisteredSports(serverSports = []) {
       map.set(sportKey, {
         sportKey,
         name: meta?.name || rawNameOrKey,
-        emoji: meta?.emoji || '🏅',
+        emoji: meta?.emoji || '',
         skillKey: skillKey === 'all' ? 'intermediate' : skillKey,
         skillLabel,
         sportCategoryId: categoryId || null,
@@ -738,12 +738,12 @@ export function buildPersonalizedLfgSuggestions({
       )
 
       if (matchedProfileSports.length > 0) {
-        const names = matchedProfileSports.map((sk) => `${SPORT_CATALOG[sk]?.emoji} ${SPORT_CATALOG[sk]?.name}`).join(', ')
+        const names = matchedProfileSports.map((sk) => `${SPORT_CATALOG[sk]?.name}`).join(', ')
         reasons.push({ type: 'profile', label: `Đúng môn Hồ sơ: ${names}` })
         relevanceScore += 30
       }
       if (matchedLearnedSports.length > 0) {
-        const names = matchedLearnedSports.map((sk) => `${SPORT_CATALOG[sk]?.emoji} ${SPORT_CATALOG[sk]?.name}`).join(', ')
+        const names = matchedLearnedSports.map((sk) => `${SPORT_CATALOG[sk]?.name}`).join(', ')
         reasons.push({ type: 'learned', label: `Bổ sung theo tìm kiếm mới: ${names}` })
         relevanceScore += 25
       }
@@ -848,7 +848,7 @@ export function buildPersonalizedLfgSuggestions({
       if (profileSportObj) {
         reasons.push({
           type: 'profile',
-          label: `Môn Hồ sơ: ${SPORT_CATALOG[mSport]?.emoji} ${SPORT_CATALOG[mSport]?.name}`,
+          label: `Môn Hồ sơ: ${SPORT_CATALOG[mSport]?.name}`,
         })
         relevanceScore += 35
 
@@ -862,7 +862,7 @@ export function buildPersonalizedLfgSuggestions({
       } else if (learnedSportObj) {
         reasons.push({
           type: 'learned',
-          label: `Bổ sung theo tìm kiếm mới: ${learnedSportObj.emoji} ${learnedSportObj.label}`,
+          label: `Bổ sung theo tìm kiếm mới: ${learnedSportObj.label}`,
         })
         relevanceScore += 30
       } else if (habitSportKeys.includes(mSport)) {
@@ -959,19 +959,19 @@ export function buildPersonalizedLfgSuggestions({
       if (profileSportKeys.includes(effectiveSportKey)) {
         reasons.push({
           type: 'profile',
-          label: `Cộng đồng môn Hồ sơ: ${sportMeta.emoji} ${sportMeta.name}`,
+          label: `Cộng đồng môn Hồ sơ: ${sportMeta.name}`,
         })
         relevanceScore += 30
       } else if (learnedSportKeys.includes(effectiveSportKey)) {
         reasons.push({
           type: 'learned',
-          label: `Theo tìm kiếm mới: ${sportMeta.emoji} ${sportMeta.name}`,
+          label: `Theo tìm kiếm mới: ${sportMeta.name}`,
         })
         relevanceScore += 25
       } else {
         reasons.push({
           type: 'habit',
-          label: `Theo thói quen: ${sportMeta.emoji} ${sportMeta.name}`,
+          label: `Theo thói quen: ${sportMeta.name}`,
         })
         relevanceScore += 20
       }

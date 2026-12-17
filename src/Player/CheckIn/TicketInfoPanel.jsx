@@ -73,7 +73,7 @@ export default function TicketInfoPanel({ ticket, ticketType, statusText }) {
           <div className="sp-spec-item sp-spec-full">
             <small>Cụm sân</small>
             <strong style={{ fontSize: 16 }}>{ticket?.venueName || '—'}</strong>
-            <span style={{ fontSize: 12, color: '#6b7280' }}>{ticket?.address || '—'}</span>
+            <span style={{ fontSize: 13, color: '#6b7280' }}>{ticket?.address || '—'}</span>
           </div>
 
           <div className="sp-spec-item">
@@ -89,7 +89,7 @@ export default function TicketInfoPanel({ ticket, ticketType, statusText }) {
           <div className="sp-spec-item">
             <small>Giờ chơi</small>
             <strong>{timeText}</strong>
-            <span style={{ fontSize: 11.5, color: '#6b7280' }}>{ticket?.playDate || '—'}</span>
+            <span style={{ fontSize: 13, color: '#6b7280' }}>{ticket?.playDate || '—'}</span>
           </div>
 
           <div className="sp-spec-item">

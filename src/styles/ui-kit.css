@@ -219,7 +219,7 @@
 .snx-stats > .snx-stat::before { content: ''; position: absolute; top: 0; left: 0; bottom: 0; width: 4px; background: var(--t-accent); }
 .snx-stats > .snx-stat .snx-stat-label { color: var(--t-label); }
 .snx-stats > .snx-stat .snx-stat-value { color: var(--t-value); }
-.snx-stats > .snx-stat:nth-child(6n+2) { --t-from: #f5f3ff; --t-to: #ede9fe; --t-border: #c4b5fd; --t-accent: #7c3aed; --t-label: #5b21b6; --t-value: #4c1d95; }
+.snx-stats > .snx-stat:nth-child(6n+2) { --t-from: #eff6ff; --t-to: #dbeafe; --t-border: #93c5fd; --t-accent: #2563eb; --t-label: #1e40af; --t-value: #1e3a8a; }
 .snx-stats > .snx-stat:nth-child(6n+3) { --t-from: #ecfeff; --t-to: #ccfbf1; --t-border: #5eead4; --t-accent: #0f766e; --t-label: #115e59; --t-value: #134e4a; }
 .snx-stats > .snx-stat:nth-child(6n+4) { --t-from: #fffbeb; --t-to: #fef3c7; --t-border: #fcd34d; --t-accent: #d97706; --t-label: #92400e; --t-value: #78350f; }
 .snx-stats > .snx-stat:nth-child(6n+5) { --t-from: #fff1f2; --t-to: #ffe4e6; --t-border: #fda4af; --t-accent: #e11d48; --t-label: #9f1239; --t-value: #881337; }

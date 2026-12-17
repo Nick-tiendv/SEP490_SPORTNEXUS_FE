@@ -92,7 +92,7 @@ export function validateFairPlayRating({ score, reasonId, reasons = [], comment 
   if (!Number.isFinite(numericScore) || numericScore < 1 || numericScore > 5) {
     return {
       valid: false,
-      error: 'Vui lòng chấm điểm sao từ 1 đến 5 sao!',
+      error: 'Vui lòng chấm điểm sao từ 1 đến 5 sao.',
       isLowRating,
       isOtherReason,
     }
@@ -101,7 +101,7 @@ export function validateFairPlayRating({ score, reasonId, reasons = [], comment 
   if (isLowRating && !hasReasonId) {
     return {
       valid: false,
-      error: 'Vui lòng chọn lý do khi đánh giá 1 - 2 sao!',
+      error: 'Vui lòng chọn lý do khi đánh giá 1 - 2 sao.',
       isLowRating,
       isOtherReason,
     }
@@ -111,7 +111,7 @@ export function validateFairPlayRating({ score, reasonId, reasons = [], comment 
   if (isOtherReason && !hasTextLetters(trimmedComment)) {
     return {
       valid: false,
-      error: 'Khi chọn Lý do 4 (Khác), ô Nhận xét bắt buộc phải nhập chữ!',
+      error: 'Khi chọn Lý do 4 (Khác), ô Nhận xét bắt buộc phải nhập chữ.',
       isLowRating,
       isOtherReason,
     }
@@ -120,7 +120,7 @@ export function validateFairPlayRating({ score, reasonId, reasons = [], comment 
   if (isOtherReason && trimmedComment.length < 10) {
     return {
       valid: false,
-      error: 'Khi chọn Lý do 4 (Khác), vui lòng nhập nhận xét bằng chữ tối thiểu 10 ký tự!',
+      error: 'Khi chọn Lý do 4 (Khác), vui lòng nhập nhận xét bằng chữ tối thiểu 10 ký tự.',
       isLowRating,
       isOtherReason,
     }

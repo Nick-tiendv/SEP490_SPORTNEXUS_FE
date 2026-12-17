@@ -109,7 +109,7 @@ export default function RefereeMatches({ matches }) {
           <li>Khi giải chốt danh sách và sinh sơ đồ, các trận của giải hiện ở đây.</li>
           <li>Nhân sự điểm danh quét mã QR từng trận; trọng tài nhập tỉ số trận được phân công, sửa được trong 72 giờ.</li>
         </ol>
-        <p className="snx-muted" style={{ textAlign: 'center', fontSize: 12.5 }}>Quyền nhân sự hết khi giải kết thúc.</p>
+        <p className="snx-muted" style={{ textAlign: 'center', fontSize: 13 }}>Quyền nhân sự hết khi giải kết thúc.</p>
       </div>
     )
   }
@@ -146,7 +146,7 @@ export default function RefereeMatches({ matches }) {
                 <span className="material-symbols-outlined" style={{ color: '#15803D' }}>emoji_events</span>
                 <span style={{ flex: 1, minWidth: 0 }}>
                   <strong style={{ fontSize: 14.5, display: 'block' }}>{g.name}</strong>
-                  <span className="snx-muted" style={{ fontSize: 12.5 }}>{g.facilityName}</span>
+                  <span className="snx-muted" style={{ fontSize: 13 }}>{g.facilityName}</span>
                   <span style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
                     {g.checkIn && <span className="snx-badge snx-badge--blue">Nhân sự điểm danh</span>}
                     {g.referee && waiting > 0 && <span className="snx-badge snx-badge--amber">{waiting} trận chờ đá</span>}
@@ -174,7 +174,7 @@ export default function RefereeMatches({ matches }) {
         </button>
         <div>
           <h3 className="snx-card-title" style={{ margin: 0 }}>{open.name}</h3>
-          <div className="snx-muted" style={{ fontSize: 12.5 }}>{open.facilityName}</div>
+          <div className="snx-muted" style={{ fontSize: 13 }}>{open.facilityName}</div>
         </div>
       </div>
       {open.checkIn && <MatchCheckIn key={open.id} matches={open.matches} onChanged={() => matches.refresh?.()} />}
