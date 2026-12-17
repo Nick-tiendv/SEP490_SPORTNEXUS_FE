@@ -37,7 +37,7 @@ export default function SocialLoginButtons({ role, mode = 'login' }) {
         if (data.needsConfirmation) throw new Error('Không tạo được tài khoản. Vui lòng thử lại.')
       }
       const target = finishLogin(data, { contextLogin })
-      toast.success(data.isNewUser ? `Chào mừng ${data.fullName || 'bạn'} đến với SportNexus!` : `Đăng nhập thành công! Chào mừng ${data.fullName || ''}.`)
+      toast.success(data.isNewUser ? `Chào mừng ${data.fullName || 'bạn'} đến với SportNexus.` : `Đăng nhập thành công. Chào mừng ${data.fullName || ''}.`)
       if (data.needsPhone) {
         // Tài khoản Google / Facebook chưa có SĐT: cần bổ sung để đặt sân, nhận vé…
         toast.info('Vui lòng bổ sung số điện thoại trong Hồ sơ để dùng đầy đủ tính năng.', { duration: 8000 })

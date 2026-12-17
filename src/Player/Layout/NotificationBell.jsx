@@ -15,6 +15,7 @@ import {
 import { registerDeviceToken, unregisterDeviceToken } from '../../api/player/notificationApi.js'
 import { NOTIFICATIONS_SYNCED_EVENT, OPEN_NOTIFICATIONS_EVENT } from '../../components/mascot/mascotEvents.js'
 import { LIVE_REFRESH_EVENT } from '../../hooks/useLiveRefresh.js'
+import { onHubEvent } from '../../api/realtimeHub.js'
 
 // Icon / màu theo loại thông báo
 const TYPE_STYLES = {
@@ -23,13 +24,13 @@ const TYPE_STYLES = {
   transaction: { icon: 'receipt_long', color: '#0284C7', bg: '#E0F2FE', link: '/wallet', linkText: 'Xem ví Escrow' },
   payment: { icon: 'receipt_long', color: '#0284C7', bg: '#E0F2FE', link: '/wallet', linkText: 'Xem ví Escrow' },
   wallet: { icon: 'account_balance_wallet', color: '#15803D', bg: '#EAF7EE', link: '/wallet', linkText: 'Xem ví Escrow' },
-  lfg: { icon: 'groups', color: '#7C3AED', bg: '#F3E8FF', link: '/community', linkText: 'Xem kèo' },
+  lfg: { icon: 'groups', color: '#DB2777', bg: '#FCE7F3', link: '/community', linkText: 'Xem kèo' },
   tournament: { icon: 'emoji_events', color: '#CA8A04', bg: '#FEF9C3', link: '/tournament', linkText: 'Xem giải đấu' },
   review: { icon: 'star', color: '#EA580C', bg: '#FFEDD5', link: '/post-match-rating', linkText: 'Xem chi tiết' },
   feedback: { icon: 'star', color: '#EA580C', bg: '#FFEDD5', link: '/post-match-rating', linkText: 'Xem chi tiết' },
   rating: { icon: 'star', color: '#EA580C', bg: '#FFEDD5', link: '/post-match-rating', linkText: 'Xem chi tiết' },
   team: { icon: 'groups', color: '#0EA5E9', bg: '#E0F2FE', link: '/tournament', linkText: 'Xem chi tiết' },
-  community: { icon: 'forum', color: '#7C3AED', bg: '#F3E8FF', link: '/community', linkText: 'Xem bảng tin' },
+  community: { icon: 'forum', color: '#DB2777', bg: '#FCE7F3', link: '/community', linkText: 'Xem bảng tin' },
   report: { icon: 'flag', color: '#DC2626', bg: '#FEE2E2', link: '/profile', linkText: 'Xem chi tiết' },
 }
 
@@ -112,7 +113,12 @@ const FILTER_TABS = [
 ]
 
 // linkable = false: chỉ đánh dấu đã đọc, không chuyển trang (dùng cho Chủ sân vì link trong thông báo là trang Player)
-export default function NotificationBell({ linkable = true }) {
+// ownerBookingLinks: Chủ sân bấm thông báo đơn (referenceType BOOKING, vd "Ca sân đã tự check-out") thì mở chi tiết đơn ở trang Chủ sân
+export default function NotificationBell({ linkable = true, ownerBookingLinks = false }) {
+  const targetOf = (item) => {
+    if (ownerBookingLinks && item.referenceType === 'BOOKING' && item.referenceId) return `/owner/bookings?bookingId=${encodeURIComponent(item.referenceId)}`
+    return linkable ? item.link : ''
+  }
   const navigate = useNavigate()
   const [isOpen, setIsOpen] = useState(false)
   const [activeTab, setActiveTab] = useState('all')
@@ -200,7 +206,11 @@ export default function NotificationBell({ linkable = true }) {
     check()
     const checkTimer = setInterval(check, 15000)
     document.addEventListener('visibilitychange', check)
+    // Realtime: BE đẩy "notificationReceived" ngay khi có thông báo mới (vd chủ sân vừa quét check-in)
+    // → tải lại ngay, các màn đang mở (vé QR…) tự cập nhật. Kiểm tra 15 giây ở trên là dự phòng khi mất kết nối.
+    const offHub = onHubEvent('notificationReceived', load, { onReconnected: load })
     return () => {
+      offHub()
       cancelled = true
       clearInterval(timer)
       clearInterval(checkTimer)
@@ -263,7 +273,7 @@ export default function NotificationBell({ linkable = true }) {
           : rawType === 'wallet'
           ? '#15803D'
           : rawType === 'friend_code'
-          ? '#7C3AED'
+          ? '#DB2777'
           : '#15803D')
 
       const bg =
@@ -277,7 +287,7 @@ export default function NotificationBell({ linkable = true }) {
           : rawType === 'wallet'
           ? '#EAF7EE'
           : rawType === 'friend_code'
-          ? '#F3E8FF'
+          ? '#FCE7F3'
           : '#EAF7EE')
 
       const item = {
@@ -297,7 +307,7 @@ export default function NotificationBell({ linkable = true }) {
 
       setNotifications((prev) => [item, ...prev])
       setUnreadCount((prev) => prev + 1)
-      if (e.detail.title) triggerToast(`🔔 ${e.detail.title}`)
+      if (e.detail.title) triggerToast(`${e.detail.title}`)
     }
 
     window.addEventListener('player_new_notification', handleNewNotification)
@@ -352,9 +362,10 @@ export default function NotificationBell({ linkable = true }) {
 
   const handleNavigateLink = (e, item) => {
     e.stopPropagation()
-    if (linkable && item.link) {
+    const target = targetOf(item)
+    if (target) {
       setIsOpen(false)
-      navigate(item.link)
+      navigate(target)
     }
   }
 
@@ -378,10 +389,10 @@ export default function NotificationBell({ linkable = true }) {
     setSavingSettings(true)
     try {
       await updateNotificationSettings(settingTypes)
-      triggerToast('🎉 Đã cập nhật cài đặt thông báo thành công!')
+      triggerToast('Đã cập nhật cài đặt thông báo thành công.')
       setShowSettingsModal(false)
     } catch (err) {
-      triggerToast(`⚠️ ${err?.message || 'Không thể lưu cài đặt'}`)
+      triggerToast(`${err?.message || 'Không thể lưu cài đặt'}`)
     } finally {
       setSavingSettings(false)
     }
@@ -394,7 +405,7 @@ export default function NotificationBell({ linkable = true }) {
       if (typeof window !== 'undefined' && 'Notification' in window) {
         const permission = await Notification.requestPermission()
         if (permission !== 'granted') {
-          triggerToast('⚠️ Bạn đã từ chối quyền gửi thông báo trên trình duyệt')
+          triggerToast('Bạn đã từ chối quyền gửi thông báo trên trình duyệt')
           return
         }
       }
@@ -412,9 +423,9 @@ export default function NotificationBell({ linkable = true }) {
         setPushEnabled(true)
         localStorage.setItem('sportnexus_browser_push_token', generatedToken)
         localStorage.setItem('sportnexus_browser_push_enabled', 'true')
-        triggerToast('🔔 Đã kích hoạt nhận thông báo đẩy trên trình duyệt thành công!')
+        triggerToast('Đã kích hoạt nhận thông báo đẩy trên trình duyệt thành công.')
       } catch (err) {
-        triggerToast(`⚠️ ${err?.message || 'Lỗi đăng ký token thiết bị'}`)
+        triggerToast(`${err?.message || 'Lỗi đăng ký token thiết bị'}`)
       }
     } else {
       // Hủy đăng ký push notification
@@ -426,7 +437,7 @@ export default function NotificationBell({ linkable = true }) {
         localStorage.setItem('sportnexus_browser_push_enabled', 'false')
         triggerToast('Đã tắt nhận thông báo đẩy trên trình duyệt')
       } catch (err) {
-        triggerToast(`⚠️ ${err?.message || 'Lỗi hủy token thiết bị'}`)
+        triggerToast(`${err?.message || 'Lỗi hủy token thiết bị'}`)
       }
     }
   }
@@ -477,18 +488,16 @@ export default function NotificationBell({ linkable = true }) {
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className={`relative flex items-center justify-center w-[42px] h-[42px] rounded-full transition-all duration-200 cursor-pointer ${
+        className={`relative flex items-center justify-center w-[42px] h-[42px] rounded-full transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-200 cursor-pointer ${
           isOpen
             ? 'bg-[#15803D] text-white shadow-lg shadow-[#15803D]/30 ring-2 ring-[#86EFAC] scale-105'
-            : 'bg-gradient-to-br from-[#EAF7EE] via-[#E2F7E7] to-[#DCFCE7] text-[#15803D] border-2 border-[#86EFAC] shadow-[0_3px_10px_rgba(21,128,61,0.20)] hover:shadow-[0_4px_16px_rgba(21,128,61,0.32)] hover:border-[#22C55E] hover:scale-108 active:scale-95'
+            : 'bg-gradient-to-br from-[#EAF7EE] via-[#E2F7E7] to-[#DCFCE7] text-[#15803D] border-2 border-[#86EFAC] shadow-[0_3px_10px_rgba(21,128,61,0.20)] hover:shadow-[0_4px_16px_rgba(21,128,61,0.32)] hover:border-[#22C55E] hover:-translate-y-px active:scale-95'
         }`}
         title="Chuông thông báo người chơi"
         aria-label="Thông báo"
       >
         <span
-          className={`material-symbols-outlined text-[23px] transition-transform duration-200 ${
-            isOpen ? 'rotate-[-10deg]' : 'hover:rotate-12'
-          }`}
+          className="material-symbols-outlined text-[23px]"
           style={{ fontVariationSettings: "'FILL' 1" }}
         >
           {unreadCount > 0 ? 'notifications_active' : 'notifications'}
@@ -498,7 +507,7 @@ export default function NotificationBell({ linkable = true }) {
         {unreadCount > 0 && (
           <span className="absolute -top-1.5 -right-1.5 flex h-[22px] min-w-[22px] items-center justify-center">
             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-400 opacity-60" />
-            <span className="relative inline-flex min-w-[22px] h-[22px] px-1 items-center justify-center rounded-full bg-gradient-to-r from-red-500 to-rose-600 text-white font-black text-[11px] border-2 border-white shadow-md">
+            <span className="relative inline-flex min-w-[22px] h-[22px] px-1 items-center justify-center rounded-full bg-gradient-to-r from-red-500 to-rose-600 text-white font-black text-[13px] border-2 border-white shadow-md">
               {unreadCount > 9 ? '9+' : unreadCount}
             </span>
           </span>
@@ -507,7 +516,7 @@ export default function NotificationBell({ linkable = true }) {
 
       {/* Dropdown Menu Popup */}
       {isOpen && (
-        <div className="absolute right-0 sm:-right-8 mt-2.5 w-[360px] sm:w-[470px] bg-white rounded-3xl shadow-2xl border border-gray-200/90 z-50 overflow-hidden animate-fadeIn flex flex-col max-h-[85vh]">
+        <div className="absolute right-0 sm:-right-8 mt-2.5 w-[360px] sm:w-[470px] bg-white rounded-[20px] shadow-2xl border border-gray-200/90 z-50 overflow-hidden animate-fadeIn flex flex-col max-h-[85vh]">
           {/* Header Dropdown */}
           <div className="p-4 pb-3 bg-gradient-to-r from-[#F7FCF8] to-[#EEF9F0] border-b border-gray-100 flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -516,13 +525,13 @@ export default function NotificationBell({ linkable = true }) {
               </span>
               <h3 className="font-extrabold text-[16px] text-[#111827]">Thông Báo</h3>
               {unreadCount > 0 && (
-                <span className="px-2.5 py-0.5 rounded-full bg-red-100 text-red-700 font-extrabold text-[11px]">
+                <span className="px-2.5 py-0.5 rounded-full bg-red-100 text-red-700 font-extrabold text-[13px]">
                   {unreadCount} mới
                 </span>
               )}
             </div>
 
-            <div className="flex items-center gap-1 text-[11px]">
+            <div className="flex items-center gap-1 text-[13px]">
               {/* Nút Cài đặt thông báo */}
               <button
                 type="button"
@@ -561,14 +570,14 @@ export default function NotificationBell({ linkable = true }) {
           </div>
 
           {/* Bộ Lọc Tabs & Checkbox Chỉ chưa đọc */}
-          <div className="flex items-center justify-between px-3 py-2 bg-[#FAFBF9] border-b border-gray-100 text-xs gap-2">
+          <div className="flex items-center justify-between px-3 py-2 bg-[#FAFBF9] border-b border-gray-100 text-[13px] gap-2">
             <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none py-0.5">
               {FILTER_TABS.map((tab) => (
                 <button
                   key={tab.key}
                   type="button"
                   onClick={() => setActiveTab(tab.key)}
-                  className={`px-3 py-1.5 rounded-full font-bold text-[11.5px] whitespace-nowrap transition-all duration-150 cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-full font-bold text-[13px] whitespace-nowrap transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-150 cursor-pointer ${
                     activeTab === tab.key
                       ? 'bg-[#15803D] text-white shadow-xs'
                       : 'bg-white text-gray-700 hover:bg-gray-100 border border-gray-200/90'
@@ -579,12 +588,12 @@ export default function NotificationBell({ linkable = true }) {
               ))}
             </div>
 
-            <label className="flex items-center gap-1.5 text-[11px] font-semibold text-gray-600 cursor-pointer shrink-0 select-none pl-1">
+            <label className="flex items-center gap-1.5 text-[13px] font-semibold text-gray-600 cursor-pointer shrink-0 select-none pl-1">
               <input
                 type="checkbox"
                 checked={unreadOnly}
                 onChange={(e) => setUnreadOnly(e.target.checked)}
-                className="w-3.5 h-3.5 accent-[#15803D] rounded cursor-pointer"
+                className="w-3.5 h-3.5 accent-[#15803D] rounded-lg cursor-pointer"
               />
               <span>Chưa đọc</span>
             </label>
@@ -595,23 +604,24 @@ export default function NotificationBell({ linkable = true }) {
             {loading ? (
               <div className="py-12 text-center text-gray-400">
                 <span className="material-symbols-outlined text-[28px] animate-spin">sync</span>
-                <p className="text-xs mt-1 font-medium">Đang cập nhật thông báo...</p>
+                <p className="text-[13px] mt-1 font-medium">Đang cập nhật thông báo...</p>
               </div>
             ) : filteredNotifications.length === 0 ? (
               <div className="py-12 px-4 text-center">
                 <div className="w-12 h-12 rounded-full bg-gray-100 text-gray-400 flex items-center justify-center mx-auto mb-2.5">
                   <span className="material-symbols-outlined text-[24px]">notifications_off</span>
                 </div>
-                <p className="font-bold text-gray-700 text-xs">
+                <p className="font-bold text-gray-700 text-[13px]">
                   {unreadOnly ? 'Không có thông báo chưa đọc nào' : 'Chưa có thông báo trong mục này'}
                 </p>
-                <p className="text-gray-400 text-[11px] mt-0.5">
+                <p className="text-gray-400 text-[13px] mt-0.5">
                   Các cập nhật {FILTER_TABS.find((t) => t.key === activeTab)?.label} sẽ hiển thị tại đây
                 </p>
               </div>
             ) : (
               filteredNotifications.map((item) => (
                 <div
+                  role="button" tabIndex={0} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click() } }}
                   key={item.id}
                   onClick={() => handleItemClick(item)}
                   className={`p-3.5 flex items-start gap-3 transition-colors cursor-pointer group relative ${
@@ -622,7 +632,7 @@ export default function NotificationBell({ linkable = true }) {
                 >
                   {/* Icon Loại Thông Báo */}
                   <div
-                    className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 shadow-2xs group-hover:scale-105 transition-transform"
+                    className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 shadow-2xs"
                     style={{ backgroundColor: item.bg, color: item.color }}
                   >
                     <span className="material-symbols-outlined text-[19px]">
@@ -634,7 +644,7 @@ export default function NotificationBell({ linkable = true }) {
                   <div className="flex-1 min-w-0 pr-6">
                     <div className="flex items-center justify-between gap-1 mb-0.5">
                       <h4
-                        className={`text-xs leading-snug truncate ${
+                        className={`text-[13px] leading-snug truncate ${
                           item.read
                             ? 'font-bold text-gray-800'
                             : 'font-extrabold text-[#111827]'
@@ -647,26 +657,26 @@ export default function NotificationBell({ linkable = true }) {
                       )}
                     </div>
 
-                    <p className={`text-[11.5px] text-gray-600 leading-snug ${expandedId === item.id ? 'whitespace-normal break-words' : 'truncate'}`}>
+                    <p className={`text-[13px] text-gray-600 leading-snug ${expandedId === item.id ? 'whitespace-normal break-words' : 'truncate'}`}>
                       {expandedId === item.id ? cleanNotificationText(item.message) : getShortSummary(item.message)}
                     </p>
 
                     {expandedId === item.id && item.details && (
-                      <div className="mt-1.5 p-2 px-2.5 rounded-lg bg-gray-50 border border-gray-100 text-[10.5px] text-gray-700 font-medium break-words" style={{ overflowWrap: 'anywhere' }}>
+                      <div className="mt-1.5 p-2 px-2.5 rounded-lg bg-gray-50 border border-gray-100 text-[13px] text-gray-700 font-medium break-words" style={{ overflowWrap: 'anywhere' }}>
                         {cleanNotificationText(item.details)}
                       </div>
                     )}
 
-                    <div className="flex items-center justify-between mt-2 text-[10.5px]">
+                    <div className="flex items-center justify-between mt-2 text-[13px]">
                       <span className="text-gray-400 flex items-center gap-1 font-medium">
-                        <span className="material-symbols-outlined text-[12px]">schedule</span>
+                        <span className="material-symbols-outlined text-[13px]">schedule</span>
                         {item.time}
                       </span>
-                      {expandedId === item.id && item.linkText && (
-                        <span onClick={(e) => handleNavigateLink(e, item)} className="text-[#15803D] font-bold hover:underline flex items-center gap-0.5">
-                          {item.linkText}
+                      {expandedId === item.id && item.linkText && (!ownerBookingLinks || targetOf(item)) && (
+                        <button type="button" onClick={(e) => handleNavigateLink(e, item)} className="bg-transparent border-0 p-0 cursor-pointer text-[#15803D] font-bold hover:underline flex items-center gap-0.5">
+                          {ownerBookingLinks ? 'Mở chi tiết đơn' : item.linkText}
                           <span className="material-symbols-outlined text-[13px]">chevron_right</span>
-                        </span>
+                        </button>
                       )}
                     </div>
                   </div>
@@ -675,7 +685,7 @@ export default function NotificationBell({ linkable = true }) {
                   <button
                     type="button"
                     onClick={(e) => handleDeleteSingleNotification(e, item.id)}
-                    className="absolute top-3 right-2.5 opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded-md text-gray-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                    className="absolute top-3 right-2.5 opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
                     title="Xóa thông báo này"
                   >
                     <span className="material-symbols-outlined text-[15px]">close</span>
@@ -686,7 +696,7 @@ export default function NotificationBell({ linkable = true }) {
           </div>
 
           {/* Footer Dropdown */}
-          <div className="p-3 bg-[#FAFBF9] border-t border-gray-100 flex items-center justify-between text-[11px]">
+          <div className="p-3 bg-[#FAFBF9] border-t border-gray-100 flex items-center justify-between text-[13px]">
             <div className="flex items-center gap-1.5 text-gray-500 font-medium">
               <span className={`w-2 h-2 rounded-full ${pushEnabled ? 'bg-green-500 animate-pulse' : 'bg-gray-400'}`} />
               <span>{pushEnabled ? 'Push Notification: Đang bật' : 'Push Notification: Đã tắt'}</span>
@@ -716,7 +726,7 @@ export default function NotificationBell({ linkable = true }) {
           <div
             style={{
               background: '#FFFFFF',
-              borderRadius: '24px',
+              borderRadius: '20px',
               maxWidth: '520px',
               width: '100%',
               padding: '24px',
@@ -728,14 +738,14 @@ export default function NotificationBell({ linkable = true }) {
           >
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px', borderBottom: '1px solid #E5E7EB', paddingBottom: '12px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <div style={{ width: '38px', height: '38px', borderRadius: '10px', background: '#DCFCE7', color: '#15803D', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <div style={{ width: '38px', height: '38px', borderRadius: '12px', background: '#DCFCE7', color: '#15803D', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                   <span className="material-symbols-outlined" style={{ fontSize: '22px' }}>settings</span>
                 </div>
                 <div>
                   <h3 style={{ margin: 0, fontSize: '17px', fontWeight: 800, color: '#1C3524' }}>
-                    Cài Đặt Kênh Nhận Thông Báo
+                    Cài đặt thông báo
                   </h3>
-                  <p style={{ margin: '2px 0 0', fontSize: '11.5px', color: '#6B7280' }}>
+                  <p style={{ margin: '2px 0 0', fontSize: '13px', color: '#6B7280' }}>
                     Chọn các sự kiện bạn muốn nhận thông báo và quản lý thông báo đẩy trình duyệt
                   </p>
                 </div>
@@ -759,7 +769,7 @@ export default function NotificationBell({ linkable = true }) {
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                 {/* 1. Push Notification trên Trình duyệt */}
-                <div style={{ padding: '14px', background: '#F0FDF4', borderRadius: '14px', border: '1px solid #DCFCE7' }}>
+                <div style={{ padding: '14px', background: '#F0FDF4', borderRadius: '12px', border: '1px solid #DCFCE7' }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
                     <div style={{ fontWeight: 800, fontSize: '13px', color: '#15803D', display: 'flex', alignItems: 'center', gap: '6px' }}>
                       <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
@@ -777,19 +787,19 @@ export default function NotificationBell({ linkable = true }) {
                         background: pushEnabled ? '#15803D' : '#D1D5DB',
                         color: '#FFFFFF',
                         fontWeight: 700,
-                        fontSize: '11.5px',
+                        fontSize: '13px',
                         cursor: 'pointer',
-                        transition: 'all 0.2s',
+                        transition: 'background-color 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.2s, transform 0.2s, opacity 0.2s',
                       }}
                     >
                       {pushEnabled ? 'Đang Bật' : 'Đang Tắt'}
                     </button>
                   </div>
-                  <p style={{ margin: 0, fontSize: '12px', color: '#4B5563', lineHeight: 1.4 }}>
+                  <p style={{ margin: 0, fontSize: '13px', color: '#4B5563', lineHeight: 1.4 }}>
                     Nhận thông báo tức thì về lịch đấu, bạn chơi xác nhận vào sân và thanh toán ví Escrow ngay cả khi bạn không mở tab SportNexus.
                   </p>
                   {pushToken && (
-                    <div style={{ marginTop: '6px', fontSize: '10.5px', color: '#6B7280', fontFamily: 'monospace' }}>
+                    <div style={{ marginTop: '6px', fontSize: '13px', color: '#6B7280', fontFamily: 'monospace' }}>
                       Token: {pushToken.slice(0, 24)}...
                     </div>
                   )}
@@ -801,7 +811,7 @@ export default function NotificationBell({ linkable = true }) {
                     Chọn loại thông báo bạn muốn nhận:
                   </h4>
                   {settingsError && (
-                    <p role="alert" style={{ margin: 0, fontSize: '12.5px', color: '#B91C1C' }}>{settingsError}</p>
+                    <p role="alert" style={{ margin: 0, fontSize: '13px', color: '#B91C1C' }}>{settingsError}</p>
                   )}
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                     {settingTypes.map((cat) => {
@@ -835,7 +845,7 @@ export default function NotificationBell({ linkable = true }) {
                               {cat.label}
                             </div>
                             {cat.mandatory && (
-                              <div style={{ fontSize: '11.5px', color: '#6B7280' }}>
+                              <div style={{ fontSize: '13px', color: '#6B7280' }}>
                                 Bắt buộc, không tắt được
                               </div>
                             )}
@@ -852,12 +862,12 @@ export default function NotificationBell({ linkable = true }) {
                     onClick={() => setShowSettingsModal(false)}
                     style={{
                       padding: '9px 16px',
-                      borderRadius: '10px',
+                      borderRadius: '12px',
                       border: '1px solid #D1D5DB',
                       background: '#FFFFFF',
                       color: '#4B5563',
                       fontWeight: 600,
-                      fontSize: '12.5px',
+                      fontSize: '13px',
                       cursor: 'pointer',
                     }}
                   >
@@ -869,19 +879,19 @@ export default function NotificationBell({ linkable = true }) {
                     onClick={handleSaveSettings}
                     style={{
                       padding: '9px 20px',
-                      borderRadius: '10px',
+                      borderRadius: '12px',
                       border: 'none',
                       background: savingSettings || settingTypes.length === 0 ? '#9CA3AF' : '#15803D',
                       color: '#FFFFFF',
                       fontWeight: 700,
-                      fontSize: '12.5px',
+                      fontSize: '13px',
                       cursor: savingSettings || settingTypes.length === 0 ? 'not-allowed' : 'pointer',
                       display: 'flex',
                       alignItems: 'center',
                       gap: '6px',
                     }}
                   >
-                    {savingSettings ? 'Đang lưu...' : 'Lưu Thay Đổi'}
+                    {savingSettings ? 'Đang lưu...' : 'Lưu thay đổi'}
                   </button>
                 </div>
               </div>

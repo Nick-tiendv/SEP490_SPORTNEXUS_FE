@@ -119,7 +119,7 @@ function FacilityReviewModal({ target, reviewId, subject, onClose, onChanged }) 
     try {
       if (reviewId) await updateFacilityReview(reviewId, { rating, comment })
       else await createFacilityReview({ ...target, rating, comment })
-      toast.success(reviewId ? 'Đã sửa đánh giá.' : 'Đã gửi đánh giá sân. Cảm ơn bạn!')
+      toast.success(reviewId ? 'Đã sửa đánh giá.' : 'Đã gửi đánh giá sân. Cảm ơn bạn.')
       onChanged()
       onClose()
     } catch (error) {

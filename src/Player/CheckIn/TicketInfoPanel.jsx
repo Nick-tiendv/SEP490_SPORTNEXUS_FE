@@ -32,7 +32,7 @@ export default function TicketInfoPanel({ ticket, ticketType, statusText }) {
         <div className="sp-info-card-header">
           <div className="sp-info-header-title">
             <span className="material-symbols-outlined">person</span>
-            <span>Thông Tin Người Chơi</span>
+            <span>Người chơi</span>
           </div>
         </div>
 
@@ -46,15 +46,15 @@ export default function TicketInfoPanel({ ticket, ticketType, statusText }) {
 
         <div className="sp-pass-user-stats">
           <div className="sp-pass-stat-pill">
-            <small>TRÌNH ĐỘ</small>
+            <small>Trình độ</small>
             <strong>{sport ? eloText(standing.forSport(sport), sport) : eloText(standing.best)}</strong>
           </div>
           <div className="sp-pass-stat-pill">
-            <small>ĐIỂM FAIRPLAY</small>
-            <strong style={{ color: '#d97706' }}>⭐ {fairPlayScoreOf(standing.fairPlay) ?? '—'}/100</strong>
+            <small>Điểm Fair Play</small>
+            <strong style={{ color: '#b45309' }}>{fairPlayScoreOf(standing.fairPlay) ?? '—'}/100</strong>
           </div>
           <div className="sp-pass-stat-pill">
-            <small>LOẠI VÉ</small>
+            <small>Loại vé</small>
             <strong>{TYPE_LABEL[ticketType] || 'Vé'}</strong>
           </div>
         </div>
@@ -64,43 +64,43 @@ export default function TicketInfoPanel({ ticket, ticketType, statusText }) {
         <div className="sp-info-card-header">
           <div className="sp-info-header-title">
             <span className="material-symbols-outlined">stadium</span>
-            <span>Thông Tin Cụm Sân &amp; Lịch Đã Đặt</span>
+            <span>Cụm sân và lịch đã đặt</span>
           </div>
-          {statusText && <span className="sp-badge-default">{statusText.toUpperCase()}</span>}
+          {statusText && <span className="sp-badge-default">{statusText}</span>}
         </div>
 
         <div className="sp-court-specs-grid">
           <div className="sp-spec-item sp-spec-full">
-            <small>CỤM SÂN THI ĐẤU</small>
+            <small>Cụm sân</small>
             <strong style={{ fontSize: 16 }}>{ticket?.venueName || '—'}</strong>
-            <span style={{ fontSize: 12, color: '#6b7280' }}>{ticket?.address || '—'}</span>
+            <span style={{ fontSize: 13, color: '#6b7280' }}>{ticket?.address || '—'}</span>
           </div>
 
           <div className="sp-spec-item">
-            <small>SÂN</small>
+            <small>Sân</small>
             <strong>{ticket?.courtName || '—'}</strong>
           </div>
 
           <div className="sp-spec-item">
-            <small>MÔN THỂ THAO</small>
+            <small>Môn</small>
             <strong>{sport || '—'}</strong>
           </div>
 
           <div className="sp-spec-item">
-            <small>KHUNG GIỜ THI ĐẤU</small>
+            <small>Giờ chơi</small>
             <strong>{timeText}</strong>
-            <span style={{ fontSize: 11.5, color: '#6b7280' }}>{ticket?.playDate || '—'}</span>
+            <span style={{ fontSize: 13, color: '#6b7280' }}>{ticket?.playDate || '—'}</span>
           </div>
 
           <div className="sp-spec-item">
-            <small>MÃ VÉ</small>
+            <small>Mã đơn</small>
             <strong>#{ticket?.ticketCode || '—'}</strong>
           </div>
 
           {amount > 0 && (
             <div className="sp-spec-item sp-spec-full" style={{ background: '#f0fdf4', borderColor: '#bbf7d0', padding: '14px 18px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
-                <span style={{ fontSize: '13.5px', fontWeight: 700, color: '#166534' }}>Tổng số Điểm của vé</span>
+                <span style={{ fontSize: '13.5px', fontWeight: 700, color: '#166534' }}>Tổng số điểm</span>
                 <strong className="sp-spec-highlight" style={{ fontSize: '18px', fontWeight: 850, color: '#15803d' }}>
                   {amount.toLocaleString('vi-VN')} Điểm
                 </strong>

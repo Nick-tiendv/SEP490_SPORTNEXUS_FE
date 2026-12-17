@@ -138,7 +138,7 @@ test('Đánh giá Fair Play 1 - 2 sao: GET /reviews/fair-play/reasons, Radio UI,
     assert.match(postMatchSrc, /Lý do 4 \(Khác\)/)
 
     const html = renderToString(createElement(MemoryRouter, null, createElement(PostMatchRating)))
-    assert.ok(html.includes('Đánh Giá Sau Trận Đấu Cho Người Chơi Cùng Sân'))
+    assert.ok(html.includes('Đánh giá người chơi cùng sân'))
   })
 
   await t.test('rateFairPlay truyền reasonId khi chấm 1 sao để BE không trả 400 và chặn nếu thiếu reasonId', async () => {

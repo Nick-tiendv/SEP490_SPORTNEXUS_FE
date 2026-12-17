@@ -104,7 +104,7 @@ export function CancellationReasonsPanel({ reasons, periodDays, loading, error }
           <h3>Lý do hủy sân</h3>
           <p>{periodDays} ngày gần nhất • {loading ? '...' : `${number(total)} đơn bị hủy`} • tính theo ngày chơi</p>
         </div>
-        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', fontSize: 12 }}>
+        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', fontSize: 13 }}>
           {Object.values(CANCELLED_BY).map(([label, color]) => (
             <span key={label} style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
               <span style={{ width: 10, height: 10, borderRadius: 3, background: color }} />{label}

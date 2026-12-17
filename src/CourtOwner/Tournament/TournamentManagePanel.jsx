@@ -101,7 +101,7 @@ function EditInfoModal({ tournament, isPlayer, onClose, onSaved }) {
             <label className="snx-field">Ngày kết thúc<input className="snx-input" type="date" min={form.startDate} max={dirty('startDate', 'endDate') ? limits.maxEnd : undefined} value={form.endDate} onChange={set('endDate')} /></label>
             <label className="snx-field">Hạn đăng ký<input className="snx-input" type="date" max={dirty('startDate', 'registrationDeadline') ? limits.maxDeadline : form.startDate || undefined} value={form.registrationDeadline} onChange={set('registrationDeadline')} /></label>
           </div>
-          <p className="snx-muted" style={{ margin: 0, fontSize: 12 }}>Giải kéo dài tối đa 1 tháng. Hạn đăng ký phải trước ngày bắt đầu ít nhất 48 giờ.</p>
+          <p className="snx-muted" style={{ margin: 0, fontSize: 13 }}>Giải kéo dài tối đa 1 tháng. Hạn đăng ký phải trước ngày bắt đầu ít nhất 48 giờ.</p>
           <div className="snx-field">Ảnh bìa
             <div className="snx-row">
               {form.imageUrl && <img src={form.imageUrl} alt="Ảnh bìa giải" style={{ width: 120, height: 68, objectFit: 'cover', borderRadius: 8 }} />}
@@ -178,7 +178,7 @@ function CourtBlockForm({ tournamentId, courts, startDate, endDate, blockedCourt
           const on = form.courtIds.includes(id)
           return (
             <button key={id} type="button" className="snx-chip" aria-pressed={on} title={blockedCourtIds.has(id) ? 'Sân này đang có ca giữ cho giải' : undefined} onClick={() => setForm({ ...form, courtIds: on ? form.courtIds.filter((x) => x !== id) : [...form.courtIds, id] })}>
-              {c.name}{blockedCourtIds.has(id) && <span style={{ color: '#B45309', fontWeight: 700 }}> ✓ đã giữ</span>}
+              {c.name}{blockedCourtIds.has(id) && <span style={{ color: '#B45309', fontWeight: 700 }}> (đã giữ)</span>}
             </button>
           )
         })}
@@ -232,12 +232,12 @@ function CourtScheduleView({ blocks, scheduled, matches }) {
         <div key={day.key} style={{ border: '1px solid #E2E8F0', borderRadius: 12, padding: '10px 12px' }}>
           <strong style={{ fontSize: 14 }}>{new Date(`${day.key}T00:00:00`).toLocaleDateString('vi-VN', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' })}</strong>
           <div className="snx-row" style={{ margin: '8px 0', gap: 6 }}>
-            <span className="snx-muted" style={{ fontSize: 12.5 }}>Sân đang giữ:</span>
+            <span className="snx-muted" style={{ fontSize: 13 }}>Sân đang giữ:</span>
             {day.blocks.length === 0
-              ? <span className="snx-muted" style={{ fontSize: 12.5 }}>không có</span>
+              ? <span className="snx-muted" style={{ fontSize: 13 }}>không có</span>
               : day.blocks.sort(byTime).map((b) => <span key={`${b.courtId}|${b.startTime}`} className="snx-badge snx-badge--amber">{b.courtName} {formatTime(b.startTime)} – {formatTime(b.endTime)} ({b.slotCount} ca)</span>)}
           </div>
-          {day.matches.length === 0 ? <p className="snx-muted" style={{ margin: 0, fontSize: 12.5 }}>Chưa xếp trận nào trong ngày.</p> : (
+          {day.matches.length === 0 ? <p className="snx-muted" style={{ margin: 0, fontSize: 13 }}>Chưa xếp trận nào trong ngày.</p> : (
             <div className="snx-list">
               {day.matches.sort(byTime).map((s) => {
                 const m = byId.get(String(s.matchId))
@@ -263,8 +263,9 @@ function CourtScheduleView({ blocks, scheduled, matches }) {
 
 // Tự xếp lịch: bỏ trống số phút = mỗi trận một ca; bỏ trống "xếp từ" = từ bây giờ (ca đã giữ sớm nhất chưa qua giờ);
 // giờ nghỉ giữa các trận chỉ dùng khi có số phút mỗi trận.
-function AutoScheduleModal({ busy, onClose, onSubmit }) {
-  const [form, setForm] = useState({ matchMinutes: '', startFrom: '', breakMinutes: '' })
+// suggestedMinutes: thời lượng trận ước tính theo thể thức của giải (estimatedMatchMinutes), điền sẵn làm gợi ý
+function AutoScheduleModal({ busy, suggestedMinutes, onClose, onSubmit }) {
+  const [form, setForm] = useState({ matchMinutes: suggestedMinutes ? String(Math.min(MATCH_MINUTES_MAX, Math.max(MATCH_MINUTES_MIN, suggestedMinutes))) : '', startFrom: '', breakMinutes: '' })
   const submit = (event) => {
     event.preventDefault()
     const minutes = form.matchMinutes === '' ? null : Number(form.matchMinutes)
@@ -295,17 +296,17 @@ function AutoScheduleModal({ busy, onClose, onSubmit }) {
           <label className="snx-field">
             <span className="snx-label">Số phút mỗi trận (không bắt buộc)</span>
             <input className="snx-input" type="number" min={MATCH_MINUTES_MIN} max={MATCH_MINUTES_MAX} placeholder="Bỏ trống: mỗi trận một ca" value={form.matchMinutes} onChange={(e) => setForm({ ...form, matchMinutes: e.target.value })} />
-            <span className="snx-muted" style={{ fontSize: 12.5 }}>Các trận xếp nối nhau trên từng sân theo số phút này, vẫn giữ thời gian nghỉ giữa 2 trận của cùng đấu thủ.</span>
+            <span className="snx-muted" style={{ fontSize: 13 }}>Các trận xếp nối nhau trên từng sân theo số phút này, vẫn giữ thời gian nghỉ giữa 2 trận của cùng đấu thủ.{suggestedMinutes ? ` Gợi ý theo thể thức của giải: ≈ ${suggestedMinutes} phút / trận.` : ''}</span>
           </label>
           <label className="snx-field">
             <span className="snx-label">Xếp từ giờ (không bắt buộc)</span>
             <input className="snx-input" type="datetime-local" value={form.startFrom} onChange={(e) => setForm({ ...form, startFrom: e.target.value })} />
-            <span className="snx-muted" style={{ fontSize: 12.5 }}>Ví dụ giữ sân từ 7h nhưng muốn trận đầu lúc 8h thì chọn 8:00.</span>
+            <span className="snx-muted" style={{ fontSize: 13 }}>Ví dụ giữ sân từ 7h nhưng muốn trận đầu lúc 8h thì chọn 8:00.</span>
           </label>
           <label className="snx-field">
             <span className="snx-label">Nghỉ giữa các trận (phút, không bắt buộc)</span>
             <input className="snx-input" type="number" min={0} max={BREAK_MINUTES_MAX} placeholder={form.matchMinutes === '' ? 'Nhập số phút mỗi trận trước' : 'Bỏ trống: không nghỉ'} disabled={form.matchMinutes === ''} value={form.breakMinutes} onChange={(e) => setForm({ ...form, breakMinutes: e.target.value })} />
-            <span className="snx-muted" style={{ fontSize: 12.5 }}>Khoảng trống giữa 2 trận liền nhau trên cùng sân. Ví dụ 30 phút + nghỉ 15 phút: 8:00, 8:45, 9:30…</span>
+            <span className="snx-muted" style={{ fontSize: 13 }}>Khoảng trống giữa 2 trận liền nhau trên cùng sân. Ví dụ 30 phút + nghỉ 15 phút: 8:00, 8:45, 9:30…</span>
           </label>
         </div>
         <div className="snx-modal-foot">
@@ -364,7 +365,7 @@ function RescheduleModal({ match, current, onClose, onDone }) {
           <label className="snx-field">
             <span className="snx-label">Giờ bắt đầu mới</span>
             <input className="snx-input" type="datetime-local" value={startTime} onChange={(e) => setStartTime(e.target.value)} required />
-            <span className="snx-muted" style={{ fontSize: 12.5 }}>Giữ nguyên sân và thời lượng trận. Giờ mới phải nằm trong các ca đã giữ cho giải, không trùng trận khác.</span>
+            <span className="snx-muted" style={{ fontSize: 13 }}>Giữ nguyên sân và thời lượng trận. Giờ mới phải nằm trong các ca đã giữ cho giải, không trùng trận khác.</span>
           </label>
         </div>
         <div className="snx-modal-foot">
@@ -453,7 +454,7 @@ function AssignCourtModal({ match, tournamentId, facilityId, courtIds = [], curr
             <button type="button" className={`snx-btn snx-btn--sm ${tab === 'time' ? 'snx-btn--primary' : 'snx-btn--secondary'}`} onClick={() => setTab('time')}>Tự đặt giờ</button>
           </div>
           {rescheduling && (
-            <p className="snx-muted" style={{ margin: 0, fontSize: 12.5 }}>
+            <p className="snx-muted" style={{ margin: 0, fontSize: 13 }}>
               {singleCourt ? 'Giải chỉ có 1 sân nên chỉ đổi được giờ trên sân hiện tại.' : 'Chỉ đổi sang các sân đã chọn cho giải.'}
             </p>
           )}
@@ -470,7 +471,7 @@ function AssignCourtModal({ match, tournamentId, facilityId, courtIds = [], curr
                 </select>
               </label>
               {customCourt && (
-                <p className="snx-muted" style={{ margin: 0, fontSize: 12.5 }}>
+                <p className="snx-muted" style={{ margin: 0, fontSize: 13 }}>
                   Ca đã giữ: {customCourt.slots.map((s) => `${formatTime(s.startTime)}–${formatTime(s.endTime)}`).join(', ')}. Giờ trận phải nằm trọn trong các ca liền nhau này.
                 </p>
               )}
@@ -484,7 +485,7 @@ function AssignCourtModal({ match, tournamentId, facilityId, courtIds = [], curr
                   <input className="snx-input" type="time" value={custom.endTime} disabled={!customCourt} onChange={(e) => setCustom({ ...custom, endTime: e.target.value })} />
                 </label>
               </div>
-              <p className="snx-muted" style={{ margin: 0, fontSize: 12.5 }}>Tiền thuê sân vẫn tính theo ca, đặt giờ trận không đổi tiền thuê.</p>
+              <p className="snx-muted" style={{ margin: 0, fontSize: 13 }}>Tiền thuê sân vẫn tính theo ca, đặt giờ trận không đổi tiền thuê.</p>
             </>
           )) : day.loading ? <p className="snx-muted">Đang tải ca…</p> : options.length === 0 ? (
             <div className="snx-empty">Không có ca trống trong ngày này.</div>
@@ -601,7 +602,7 @@ function StaffSection({ tournamentId, staff, onChanged, closed }) {
         <form className="snx-form-grid" onSubmit={submit}>
           <label className="snx-field">Vai trò
             <select className="snx-select" value={form.role} onChange={set('role')}>{STAFF_ROLES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-            {form.role === 'CHECKIN' && <span className="snx-muted" style={{ fontSize: 12 }}>Quét mã QR từng trận tại bàn điểm danh. Tối đa số sân × 2 người mỗi giải.</span>}
+            {form.role === 'CHECKIN' && <span className="snx-muted" style={{ fontSize: 13 }}>Quét mã QR từng trận tại bàn điểm danh. Tối đa số sân × 2 người mỗi giải.</span>}
           </label>
           <div className="snx-field">
             <label htmlFor="staff-phone">Số điện thoại</label>
@@ -610,8 +611,8 @@ function StaffSection({ tournamentId, staff, onChanged, closed }) {
               <button type="button" className="snx-btn snx-btn--secondary" onClick={findAccount} disabled={looking || !form.phone.trim()}>{looking ? 'Đang tìm…' : 'Tìm'}</button>
             </div>
             {form.accountId
-              ? <span style={{ fontSize: 12, color: '#15803d', fontWeight: 600 }}>✓ Đã gắn tài khoản{STAFF_ACCOUNT_TEXT[form.role] ? `: ${STAFF_ACCOUNT_TEXT[form.role]}` : ''}</span>
-              : needsAccount && <span className="snx-muted" style={{ fontSize: 12 }}>Người này phải có tài khoản SportNexus.</span>}
+              ? <span style={{ fontSize: 13, color: '#15803d', fontWeight: 600 }}>Đã gắn tài khoản{STAFF_ACCOUNT_TEXT[form.role] ? `: ${STAFF_ACCOUNT_TEXT[form.role]}` : ''}</span>
+              : needsAccount && <span className="snx-muted" style={{ fontSize: 13 }}>Người này phải có tài khoản SportNexus.</span>}
           </div>
           <label className="snx-field">Họ tên<input className="snx-input" maxLength={100} value={form.fullName} onChange={set('fullName')} readOnly={!!form.accountId} placeholder={needsAccount ? 'Tự điền sau khi tìm' : ''} /></label>
           <label className="snx-field">Ghi chú<input className="snx-input" maxLength={200} value={form.note} onChange={set('note')} /></label>
@@ -779,7 +780,7 @@ function RegistrationDecision({ tournamentId, onDone, paysRent = false }) {
 
 // Quản lý thêm cho giải đang chọn: sửa thông tin, giữ / trả sân, xếp sân, nhân sự, trọng tài, bảng xếp hạng.
 // courtOnly: chủ sân xem giải người khác tổ chức tại sân mình, chỉ giữ / trả sân.
-export default function TournamentManagePanel({ tournament, child, rounds, facilityId, onChanged, mode = 'owner', courtOnly = false }) {
+export default function TournamentManagePanel({ tournament, child, rounds, facilityId, onChanged, mode = 'owner', courtOnly = false, suggestedMatchMinutes = null }) {
   // Người chơi làm BTC không giữ / trả sân được (court-blocks chỉ dành cho chủ sân / Admin)
   const canBlockCourts = mode !== 'player'
   const [editing, setEditing] = useState(false)
@@ -939,7 +940,7 @@ export default function TournamentManagePanel({ tournament, child, rounds, facil
       {!courtOnly && <StaffSection tournamentId={tournament.id} staff={staff.data || []} onChanged={staff.refresh} closed={closed} />}
 
       {editing && <EditInfoModal tournament={tournament} isPlayer={mode === 'player'} onClose={() => setEditing(false)} onSaved={onChanged} />}
-      {autoOpen && <AutoScheduleModal busy={scheduling} onClose={() => setAutoOpen(false)} onSubmit={autoSchedule} />}
+      {autoOpen && <AutoScheduleModal busy={scheduling} suggestedMinutes={suggestedMatchMinutes} onClose={() => setAutoOpen(false)} onSubmit={autoSchedule} />}
       {rescheduling && (() => {
         const s = scheduled.find((x) => String(x.matchId) === String(rescheduling.id))
         const current = { court: s?.courtName || rescheduling.court, startTime: s?.startTime || rescheduling.time, endTime: s?.endTime }

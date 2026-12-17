@@ -101,7 +101,7 @@ export function RecommendedLfgWidget() {
             <div style={{ flex: 1, minWidth: 0 }}>
               <strong style={{ fontSize: 13.5 }}>{c.sportName} · {c.facilityName}</strong>
               <div className="snx-muted">{when(c.startTime, c.endTime)} · còn {c.remainingSlots} suất</div>
-              {reasons?.[0] && <div style={{ fontSize: 12, color: '#15803d' }}>{reasons[0]}</div>}
+              {reasons?.[0] && <div style={{ fontSize: 13, color: '#15803d' }}>{reasons[0]}</div>}
             </div>
             <span className={`snx-badge snx-badge--${scoreTone(Math.round(Number(score) || 0))}`}>{Math.round(Number(score) || 0)}%</span>
           </button>

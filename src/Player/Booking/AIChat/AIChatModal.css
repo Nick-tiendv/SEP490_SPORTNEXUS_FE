@@ -110,7 +110,7 @@
   background: #10B981;
   border: 2px solid #1C3524;
   box-shadow: 0 0 8px #10B981;
-  animation: snxAiPulse 2s infinite;
+  animation: none; /* bỏ nhấp nháy trang trí lặp mãi */
 }
 
 @keyframes snxAiPulse {
@@ -129,19 +129,17 @@
 }
 
 .snx-ai-badge-header {
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 700;
   background: #10B981;
   color: #064E3B;
   padding: 2px 6px;
-  border-radius: 6px;
-  letter-spacing: 0.3px;
-  text-transform: uppercase;
+  border-radius: 8px;
 }
 
 .snx-ai-header-sub {
   margin: 2px 0 0;
-  font-size: 11.5px;
+  font-size: 13px;
   color: rgba(255, 255, 255, 0.8);
   font-weight: 500;
 }
@@ -163,7 +161,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.18s ease;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease, opacity 0.18s ease;
 }
 
 .snx-ai-icon-btn:hover {
@@ -188,14 +186,14 @@
 }
 .snx-ai-body::-webkit-scrollbar-thumb {
   background: rgba(45, 95, 63, 0.2);
-  border-radius: 4px;
+  border-radius: 8px;
 }
 
 /* ---------- Welcome Banner ---------- */
 .snx-ai-welcome-box {
   background: #ffffff;
   border: 1px solid rgba(45, 95, 63, 0.12);
-  border-radius: 14px;
+  border-radius: 12px;
   padding: 14px;
   box-shadow: 0 2px 8px rgba(45, 95, 63, 0.04);
 }
@@ -212,7 +210,7 @@
 
 .snx-ai-welcome-text {
   margin: 0;
-  font-size: 12.5px;
+  font-size: 13px;
   color: #4B5563;
   line-height: 1.5;
 }
@@ -225,11 +223,9 @@
 }
 
 .snx-ai-chips-label {
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
   color: #6B7280;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
 }
 
 .snx-ai-chips-list {
@@ -244,10 +240,10 @@
   color: #2D5F3F;
   border-radius: 20px;
   padding: 6px 12px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.18s ease;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease, opacity 0.18s ease;
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -309,7 +305,7 @@
 
 .snx-ai-bubble {
   padding: 10px 14px;
-  border-radius: 16px;
+  border-radius: 20px;
   font-size: 13px;
   line-height: 1.55;
   word-break: normal;
@@ -358,7 +354,7 @@
 }
 
 .snx-ai-time {
-  font-size: 10.5px;
+  font-size: 13px;
   color: #9CA3AF;
   align-self: flex-start;
 }
@@ -371,26 +367,24 @@
   margin-top: 6px;
   background: #ffffff;
   border: 1.5px solid #10B981;
-  border-radius: 14px;
+  border-radius: 12px;
   overflow: hidden;
   box-shadow: 0 6px 20px -4px rgba(16, 185, 129, 0.16);
   display: flex;
   flex-direction: column;
-  transition: all 0.25s ease;
+  transition: background-color 0.25s ease, border-color 0.25s ease, color 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease, opacity 0.25s ease;
   width: 100%;
 }
 
 .snx-ai-recom-badge {
   background: linear-gradient(135deg, #10B981 0%, #059669 100%);
   color: #ffffff;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 800;
   padding: 5px 12px;
   display: flex;
   align-items: center;
   gap: 6px;
-  letter-spacing: 0.3px;
-  text-transform: uppercase;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -441,7 +435,7 @@
   color: #ffffff;
   padding: 2.5px 8px;
   border-radius: 20px;
-  font-size: 10.5px;
+  font-size: 13px;
   font-weight: 600;
   display: flex;
   align-items: center;
@@ -453,7 +447,7 @@
   color: #D97706;
   padding: 2px 7px;
   border-radius: 20px;
-  font-size: 10.5px;
+  font-size: 13px;
   font-weight: 800;
   display: flex;
   align-items: center;
@@ -501,7 +495,7 @@
   display: flex;
   align-items: center;
   gap: 5px;
-  font-size: 11px;
+  font-size: 13px;
   color: #6B7280;
   white-space: nowrap;
   flex-shrink: 0;
@@ -515,21 +509,21 @@
   color: #166534;
   border: 1px solid #DCFCE7;
   padding: 1.5px 6px;
-  border-radius: 6px;
+  border-radius: 8px;
   font-weight: 700;
-  font-size: 11px;
+  font-size: 13px;
   white-space: nowrap;
 }
 
 .snx-ai-eta-text {
   color: #6B7280;
-  font-size: 11px;
+  font-size: 13px;
   white-space: nowrap;
 }
 
 .snx-ai-recom-addr {
   margin: 0;
-  font-size: 11.5px;
+  font-size: 13px;
   color: #4B5563;
   display: flex;
   align-items: center;
@@ -554,7 +548,7 @@
 .snx-ai-recom-slot {
   background: linear-gradient(135deg, #F0FDF4 0%, #ECFDF5 100%);
   border: 1px solid #BBF7D0;
-  border-radius: 10px;
+  border-radius: 12px;
   padding: 7px 10px;
   display: flex;
   flex-direction: column;
@@ -571,7 +565,7 @@
 }
 
 .snx-ai-slot-time {
-  font-size: 12.5px;
+  font-size: 13px;
   color: #166534;
   display: inline-flex;
   align-items: center;
@@ -589,7 +583,7 @@
 .snx-ai-slot-prefix {
   font-weight: 600;
   color: #047857;
-  font-size: 11.5px;
+  font-size: 13px;
   white-space: nowrap;
 }
 
@@ -613,7 +607,7 @@
   display: flex;
   align-items: center;
   gap: 5px;
-  font-size: 11px;
+  font-size: 13px;
   color: #059669;
   font-weight: 500;
   white-space: nowrap;
@@ -644,7 +638,7 @@
 
 /* Thẻ lý do ưu tiên: Gọn gàng tối đa 2 dòng */
 .snx-ai-recom-reason {
-  font-size: 11px;
+  font-size: 13px;
   color: #475569;
   background: #F8FAFC;
   border: 1px solid #E2E8F0;
@@ -672,14 +666,14 @@
 .snx-ai-btn-action {
   padding: 7px 10px;
   border-radius: 8px;
-  font-size: 11.5px;
+  font-size: 13px;
   font-weight: 700;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 4px;
-  transition: all 0.18s ease;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease, opacity 0.18s ease;
   border: none;
   white-space: nowrap;
   overflow: hidden;
@@ -752,7 +746,7 @@
 }
 
 .snx-ai-widget.is-expanded .snx-ai-recom-addr {
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .snx-ai-widget.is-expanded .snx-ai-recom-slot {
@@ -768,7 +762,7 @@
 
 .snx-ai-widget.is-expanded .snx-ai-btn-action {
   padding: 8px 16px;
-  font-size: 12px;
+  font-size: 13px;
   width: auto;
 }
 
@@ -783,7 +777,7 @@
   border-radius: 16px 16px 16px 4px;
   width: fit-content;
   color: #6B7280;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
 }
 
@@ -822,9 +816,9 @@
   gap: 8px;
   background: #F9FAFB;
   border: 1.5px solid #E5E7EB;
-  border-radius: 14px;
+  border-radius: 12px;
   padding: 4px 6px 4px 12px;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease, opacity 0.2s ease;
 }
 
 .snx-ai-input-row:focus-within {
@@ -851,7 +845,7 @@
 .snx-ai-send-btn {
   width: 34px;
   height: 34px;
-  border-radius: 10px;
+  border-radius: 12px;
   background: linear-gradient(135deg, #2D5F3F 0%, #15803D 100%);
   border: none;
   color: #ffffff;
@@ -859,7 +853,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.18s ease;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease, opacity 0.18s ease;
   box-shadow: 0 2px 6px rgba(45, 95, 63, 0.25);
   flex-shrink: 0;
 }
@@ -885,7 +879,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease, opacity 0.2s ease;
 }
 
 .snx-ai-voice-btn:hover {
@@ -912,8 +906,8 @@
   padding: 6px 12px;
   background: #FEF2F2;
   border: 1px solid #FECACA;
-  border-radius: 10px;
-  font-size: 12px;
+  border-radius: 12px;
+  font-size: 13px;
   color: #DC2626;
   font-weight: 600;
   animation: snxAiFadeIn 0.25s ease;
@@ -942,8 +936,8 @@
   background: #10B981;
   color: #ffffff;
   padding: 10px 14px;
-  border-radius: 10px;
-  font-size: 12.5px;
+  border-radius: 12px;
+  font-size: 13px;
   font-weight: 600;
   box-shadow: 0 6px 20px rgba(16, 185, 129, 0.35);
   display: flex;
@@ -990,11 +984,9 @@
   align-items: center;
   gap: 4px;
   padding: 3px 8px;
-  border-radius: 9999px;
-  font-size: 11px;
+  border-radius: 999px;
+  font-size: 13px;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
 }
 
 .snx-ai-intent-badge.court {
@@ -1028,17 +1020,17 @@
   background: #F8FAFC;
   border: 1px solid #CBD5E1;
   color: #334155;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
   padding: 2px 8px;
-  border-radius: 6px;
+  border-radius: 8px;
 }
 
 /* Facilities list */
 .snx-ai-facility-card {
   background: #ffffff;
   border: 1px solid #E2E8F0;
-  border-radius: 14px;
+  border-radius: 12px;
   overflow: hidden;
   margin-top: 10px;
   box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
@@ -1061,7 +1053,7 @@
 .snx-ai-facility-img {
   width: 72px;
   height: 72px;
-  border-radius: 10px;
+  border-radius: 12px;
   object-fit: cover;
   flex-shrink: 0;
 }
@@ -1079,7 +1071,7 @@
 }
 
 .snx-ai-facility-address {
-  font-size: 12px;
+  font-size: 13px;
   color: #64748B;
   display: flex;
   align-items: center;
@@ -1092,7 +1084,7 @@
 }
 
 .snx-ai-slots-title {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   color: #1E293B;
   margin-bottom: 8px;
@@ -1115,9 +1107,9 @@
   padding: 8px 10px;
   background: #F0FDF4;
   border: 1px solid #86EFAC;
-  border-radius: 10px;
+  border-radius: 12px;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease, opacity 0.15s ease;
   text-align: center;
 }
 
@@ -1128,13 +1120,13 @@
 }
 
 .snx-ai-slot-time-text {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   color: #166534;
 }
 
 .snx-ai-slot-price-text {
-  font-size: 11px;
+  font-size: 13px;
   color: #15803D;
   font-weight: 600;
   margin-top: 2px;
@@ -1175,7 +1167,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  font-size: 12px;
+  font-size: 13px;
   color: #475569;
   margin-top: 6px;
 }
@@ -1189,7 +1181,7 @@
 
 .snx-ai-lfg-btn-detail {
   padding: 6px 12px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   border-radius: 8px;
   background: #F1F5F9;
@@ -1200,7 +1192,7 @@
 
 .snx-ai-lfg-btn-claim {
   padding: 6px 14px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   border-radius: 8px;
   background: #2563EB;
@@ -1263,11 +1255,11 @@
 
 .snx-ai-session-item {
   padding: 10px 12px;
-  border-radius: 10px;
+  border-radius: 12px;
   border: 1px solid #E2E8F0;
   background: #F8FAFC;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease, opacity 0.15s ease;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -1294,7 +1286,7 @@
 }
 
 .snx-ai-session-subtitle {
-  font-size: 11px;
+  font-size: 13px;
   color: #64748B;
   white-space: nowrap;
   overflow: hidden;
@@ -1306,7 +1298,7 @@
 .snx-ai-error-box {
   background: #FEF2F2;
   border: 1px solid #FCA5A5;
-  border-radius: 10px;
+  border-radius: 12px;
   padding: 10px 14px;
   margin-top: 8px;
   display: flex;
@@ -1314,16 +1306,16 @@
   justify-content: space-between;
   gap: 10px;
   color: #B91C1C;
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .snx-ai-btn-retry {
   background: #DC2626;
   color: #FFFFFF;
   border: none;
-  border-radius: 6px;
+  border-radius: 8px;
   padding: 4px 10px;
-  font-size: 11.5px;
+  font-size: 13px;
   font-weight: 700;
   cursor: pointer;
   display: inline-flex;
@@ -1352,7 +1344,7 @@
   background: #FFFFFF;
   width: 100%;
   max-width: 480px;
-  border-radius: 18px;
+  border-radius: 20px;
   box-shadow: 0 20px 48px rgba(0, 0, 0, 0.2);
   overflow: hidden;
   animation: snxAiSlideUp 0.25s ease forwards;
@@ -1365,7 +1357,7 @@
   flex-wrap: wrap;
   gap: 4px 6px;
   margin-top: 4px;
-  font-size: 11.5px;
+  font-size: 13px;
   color: #B91C1C;
 }
 
@@ -1375,7 +1367,7 @@
   border: 1px solid #FCA5A5;
   background: #FEF2F2;
   color: #B91C1C;
-  font-size: 11.5px;
+  font-size: 13px;
   font-weight: 700;
   cursor: pointer;
 }
@@ -1392,17 +1384,17 @@
   gap: 6px;
   margin-bottom: 6px;
   padding: 7px 10px;
-  border-radius: 10px;
+  border-radius: 12px;
   border: 1px solid #FDE68A;
   background: #FFFBEB;
   color: #92400E;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
 }
 
 .snx-ai-counter {
   align-self: center;
-  font-size: 11px;
+  font-size: 13px;
   color: #B45309;
   white-space: nowrap;
 }
@@ -1416,7 +1408,7 @@
   border: 1px solid #D1D5DB;
   background: #ffffff;
   color: #374151;
-  font-size: 11.5px;
+  font-size: 13px;
   font-weight: 700;
   cursor: pointer;
 }
@@ -1436,7 +1428,7 @@
   max-height: 360px;
   overflow-y: auto;
   padding: 6px;
-  border-radius: 14px;
+  border-radius: 12px;
   border: 1px solid rgba(45, 95, 63, 0.15);
   background: #ffffff;
   box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16);
@@ -1446,7 +1438,7 @@
   display: flex;
   align-items: flex-start;
   gap: 4px;
-  border-radius: 10px;
+  border-radius: 12px;
 }
 
 .snx-ai-session-row:hover,
@@ -1476,7 +1468,7 @@
 }
 
 .snx-ai-session-last {
-  font-size: 12px;
+  font-size: 13px;
   color: #4B5563;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1484,7 +1476,7 @@
 }
 
 .snx-ai-session-time {
-  font-size: 11px;
+  font-size: 13px;
   color: #9CA3AF;
 }
 
@@ -1506,6 +1498,14 @@
 .snx-ai-session-more {
   padding: 8px;
   text-align: center;
-  font-size: 12px;
+  font-size: 13px;
   color: #6B7280;
+}
+
+/* Người dùng bật giảm chuyển động: dừng hiệu ứng và chuyển cảnh */
+@media (prefers-reduced-motion: reduce) {
+  [class*="snx-ai-"], [class*="snx-ai-"] * {
+    animation: none !important;
+    transition: none !important;
+  }
 }

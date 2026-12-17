@@ -142,7 +142,7 @@
   width: 44px;
   height: 44px;
   padding: 11px;
-  border-radius: 14px;
+  border-radius: 12px;
   background: var(--kpi-gradient);
   color: #fff;
   box-shadow: 0 8px 16px -8px rgba(12, 40, 24, .55), inset 0 1px 0 rgba(255, 255, 255, .3);
@@ -258,7 +258,7 @@
 }
 .sn-admin :is(.users-kpis, .owners-kpis, .facilities-kpis, .bookings-kpis, .lfg-kpis, .tournaments-kpis, .payments-kpis, .rr-stats, .nt-stats, .md-stats) > :is(article, .admin-stat-card):not(.revenue):not(.volume):hover { border-color: var(--t-border); }
 .sn-admin :is(.users-kpis, .owners-kpis, .facilities-kpis, .bookings-kpis, .lfg-kpis, .tournaments-kpis, .payments-kpis, .rr-stats, .nt-stats, .md-stats) > :is(article, .admin-stat-card):nth-child(6n+2):not(.revenue):not(.volume) {
-  --t-from: #f5f3ff; --t-to: #ede9fe; --t-border: #c4b5fd; --t-icon: linear-gradient(135deg, #a78bfa 0%, #7c3aed 100%); --t-label: #5b21b6; --t-value: #4c1d95;
+  --t-from: #f8fafc; --t-to: #f1f5f9; --t-border: #cbd5e1; --t-icon: linear-gradient(135deg, #94a3b8 0%, #475569 100%); --t-label: #334155; --t-value: #1e293b;
 }
 .sn-admin :is(.users-kpis, .owners-kpis, .facilities-kpis, .bookings-kpis, .lfg-kpis, .tournaments-kpis, .payments-kpis, .rr-stats, .nt-stats, .md-stats) > :is(article, .admin-stat-card):nth-child(6n+3):not(.revenue):not(.volume) {
   --t-from: #ecfeff; --t-to: #ccfbf1; --t-border: #5eead4; --t-icon: linear-gradient(135deg, #2dd4bf 0%, #0f766e 100%); --t-label: #115e59; --t-value: #134e4a;
@@ -357,8 +357,6 @@
   color: var(--sn-gray-600);
   font-size: var(--fs-xs);
   font-weight: var(--fw-semibold);
-  letter-spacing: .04em;
-  text-transform: uppercase;
   white-space: nowrap;
 }
 .sn-admin :is(.users-table-panel, .owners-table-panel, .facilities-table-panel, .bookings-table-panel, .lfg-table-panel, .tournaments-table-panel, .payments-table-panel, .rr-list, .nt-list) td {
@@ -525,7 +523,7 @@
   color: #fff;
   box-shadow: 0 6px 14px -6px rgba(21, 128, 61, .6);
 }
-.sn-admin :is(.rr-tabs, .nt-tabs) > button > span { border-radius: var(--radius-pill); padding: 1px 8px; font-size: 11px; font-weight: var(--fw-bold); }
+.sn-admin :is(.rr-tabs, .nt-tabs) > button > span { border-radius: var(--radius-pill); padding: 1px 8px; font-size: 13px; font-weight: var(--fw-bold); }
 .sn-admin :is(.rr-tabs, .nt-tabs) > button:is(.active, [aria-selected="true"]) > span {
   background: rgba(255, 255, 255, .25);
   color: #fff;

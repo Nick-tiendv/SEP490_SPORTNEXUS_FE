@@ -59,7 +59,7 @@ function PostMatchRating() {
     let cancelled = false
     getPendingFairPlayRatings()
       .then((data) => !cancelled && setPendingRatings(Array.isArray(data) ? data : []))
-      .catch((err) => !cancelled && triggerToast(`⚠️ ${err?.message || 'Không tải được danh sách trận chờ đánh giá.'}`))
+      .catch((err) => !cancelled && triggerToast(`${err?.message || 'Không tải được danh sách trận chờ đánh giá.'}`))
       .finally(() => !cancelled && setLoadingPending(false))
     return () => { cancelled = true }
   }, [])
@@ -167,7 +167,7 @@ function PostMatchRating() {
     setSelectedContextId(item.contextId)
     setSelectedPlayerId(null)
     setSelectedReasonId(null)
-    triggerToast(`Đã chọn trận: ${item.facilityName || ''} ${item.courtName || ''} để chấm điểm!`)
+    triggerToast(`Đã chọn trận: ${item.facilityName || ''} ${item.courtName || ''} để chấm điểm.`)
   }
 
   const isEligibleToRate = Boolean(selectedMatch)
@@ -200,11 +200,11 @@ function PostMatchRating() {
 
   // Quick suggestion tags để chèn vào phần viết nhận xét
   const quickTags = [
-    'Thái độ rất fairplay & hòa nhã 🤝',
-    'Kỹ thuật tốt, di chuyển bọc lót xuất sắc 🏸',
-    'Đúng giờ và chia tiền sân nhanh chóng ⏱️',
-    'Phối hợp ăn ý, tinh thần đồng đội cao ✨',
-    'Giao lưu vui vẻ, tôn trọng quyết định trọng tài 🏆',
+    'Thái độ rất fairplay & hòa nhã ',
+    'Kỹ thuật tốt, di chuyển bọc lót xuất sắc ',
+    'Đúng giờ và chia tiền sân nhanh chóng ',
+    'Phối hợp ăn ý, tinh thần đồng đội cao ',
+    'Giao lưu vui vẻ, tôn trọng quyết định trọng tài ',
   ]
 
   const handleAddTag = (tag) => {
@@ -218,7 +218,7 @@ function PostMatchRating() {
   const handleSubmitRating = async (e) => {
     e.preventDefault()
     if (!isEligibleToRate || !selectedPlayer.id) {
-      triggerToast('⚠️ Chỉ được đánh giá người đã cùng check-in trong trận còn hạn chấm điểm!')
+      triggerToast('Chỉ được đánh giá người đã cùng check-in trong trận còn hạn chấm điểm.')
       return
     }
     const validation = validateFairPlayRating({
@@ -228,11 +228,11 @@ function PostMatchRating() {
       comment: writtenReview,
     })
     if (!validation.valid) {
-      triggerToast(`⚠️ ${validation.error}`)
+      triggerToast(`${validation.error}`)
       return
     }
     if (isAlreadyReviewed) {
-      triggerToast('⚠️ Mỗi người chỉ được chấm Fair Play 1 lần cho 1 người trong 1 trận!')
+      triggerToast('Mỗi người chỉ được chấm Fair Play 1 lần cho 1 người trong 1 trận.')
       return
     }
 
@@ -246,7 +246,7 @@ function PostMatchRating() {
         ...(validation.reasonId != null ? { reasonId: validation.reasonId } : {}),
       })
     } catch (apiErr) {
-      triggerToast(`⚠️ ${apiErr?.message || 'Không gửi được đánh giá.'}`)
+      triggerToast(`${apiErr?.message || 'Không gửi được đánh giá.'}`)
       setIsSubmittingRating(false)
       return
     }
@@ -286,7 +286,7 @@ function PostMatchRating() {
     setWrittenReview('')
     setSelectedReasonId(null)
     setRating(5)
-    triggerToast(`🎉 Đã chấm Fair Play ${rating} sao${skillNote} cho ${selectedPlayer.name}!`)
+    triggerToast(`Đã chấm Fair Play ${rating} sao${skillNote} cho ${selectedPlayer.name}!`)
   }
 
   // Diễn giải ý nghĩa số sao
@@ -307,7 +307,7 @@ function PostMatchRating() {
     }
   }
 
-  const isWarningToast = typeof toastMessage === 'string' && toastMessage.startsWith('⚠️')
+  const isWarningToast = typeof toastMessage === 'string' && toastMessage.startsWith('')
 
   return (
     <div className="snx-page">
@@ -340,35 +340,23 @@ function PostMatchRating() {
         </div>
       )}
 
-      {/* Top Breadcrumb & Navigation */}
+      {/* Lối tắt sang hồ sơ (vị trí trang đã có trên thanh trên) */}
       <div
         style={{
           display: 'flex',
           alignItems: 'center',
-          justifyContent: 'space-between',
+          justifyContent: 'flex-end',
           marginBottom: '20px',
           flexWrap: 'wrap',
           gap: '12px',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', color: '#64748B' }}>
-          <Link to="/dashboard" style={{ color: '#15803D', textDecoration: 'none', fontWeight: 600 }}>
-            Dashboard
-          </Link>
-          <span>/</span>
-          <Link to="/check-in" style={{ color: '#15803D', textDecoration: 'none', fontWeight: 600 }}>
-            Check-in & Check-out QR
-          </Link>
-          <span>/</span>
-          <span style={{ color: '#1E293B', fontWeight: 700 }}>Đánh Giá Người Chơi Sau Trận</span>
-        </div>
-
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <Link
             to="/profile"
             style={{
               padding: '8px 16px',
-              borderRadius: '10px',
+              borderRadius: '12px',
               background: '#ffffff',
               border: '1px solid #E2E8F0',
               color: '#334155',
@@ -383,7 +371,7 @@ function PostMatchRating() {
             <span className="material-symbols-outlined" style={{ fontSize: '18px', color: '#15803D' }}>
               person
             </span>
-            Xem Đánh Giá Trên Profile
+            Xem trong hồ sơ
           </Link>
         </div>
       </div>
@@ -392,15 +380,14 @@ function PostMatchRating() {
       <div className="snx-page-header">
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
-            <span className="snx-page-eyebrow">
-              HỆ THỐNG FAIRPLAY SPORTNEXUS
-            </span>
-            <span style={{ fontSize: '12px', color: '#6B7280', fontWeight: 600 }}>
-              {checkoutSession ? `${checkoutSession.courtName} • ${checkoutSession.checkInTime}` : 'Chưa có trận chờ đánh giá'}
-            </span>
+            {checkoutSession && (
+              <span style={{ fontSize: '13px', color: '#374541', fontWeight: 600 }}>
+                {`${checkoutSession.courtName} • ${checkoutSession.checkInTime}`}
+              </span>
+            )}
           </div>
           <h1 className="snx-page-title">
-            Đánh Giá Sau Trận Đấu Cho Người Chơi Cùng Sân
+            Đánh giá người chơi cùng sân
           </h1>
           <p className="snx-page-subtitle">
             Quy định: Người chơi chỉ được phép đánh giá bằng hình thức <strong>viết nhận xét</strong> và{' '}
@@ -413,7 +400,7 @@ function PostMatchRating() {
           style={{
             background: hasCheckedIn ? '#F0FDF4' : '#FEF2F2',
             border: hasCheckedIn ? '1px solid #BBF7D0' : '1px solid #FECACA',
-            borderRadius: '14px',
+            borderRadius: '12px',
             padding: '12px 18px',
             display: 'flex',
             alignItems: 'center',
@@ -432,14 +419,12 @@ function PostMatchRating() {
           <div>
             <div
               style={{
-                fontSize: '10.5px',
+                fontSize: '13px',
                 fontWeight: 800,
                 color: hasCheckedIn ? '#166534' : '#991B1B',
-                textTransform: 'uppercase',
-                letterSpacing: '0.5px',
               }}
             >
-              TRẠNG THÁI CHECK-IN
+              Trạng thái check-in
             </div>
             <div
               style={{
@@ -463,7 +448,7 @@ function PostMatchRating() {
           style={{
             background: 'linear-gradient(135deg, #ECFDF5 0%, #F0FDF4 100%)',
             border: '1.5px solid #86EFAC',
-            borderRadius: '16px',
+            borderRadius: '20px',
             padding: '16px 20px',
             marginBottom: '20px',
             display: 'flex',
@@ -478,7 +463,7 @@ function PostMatchRating() {
               style={{
                 width: '38px',
                 height: '38px',
-                borderRadius: '10px',
+                borderRadius: '12px',
                 background: '#15803D',
                 color: '#fff',
                 display: 'flex',
@@ -492,9 +477,9 @@ function PostMatchRating() {
             </div>
             <div>
               <div style={{ fontSize: '13.5px', fontWeight: 800, color: '#14532D' }}>
-                Bạn có {pendingRatings.length} trận đấu đang chờ chấm điểm Fair Play!
+                Bạn có {pendingRatings.length} trận đấu đang chờ chấm điểm Fair Play.
               </div>
-              <div style={{ fontSize: '12px', color: '#166534' }}>
+              <div style={{ fontSize: '13px', color: '#166534' }}>
                 Chọn trận để chấm điểm người chơi đã cùng check-in. Hoàn thành đánh giá giúp nâng cao uy tín thể thao cộng đồng.
               </div>
             </div>
@@ -508,11 +493,11 @@ function PostMatchRating() {
                 onClick={() => handleSelectPendingRating(item)}
                 style={{
                   padding: '6px 12px',
-                  borderRadius: '10px',
+                  borderRadius: '12px',
                   background: '#ffffff',
                   border: '1px solid #86EFAC',
                   color: '#15803D',
-                  fontSize: '12px',
+                  fontSize: '13px',
                   fontWeight: 700,
                   cursor: 'pointer',
                   display: 'inline-flex',
@@ -556,14 +541,14 @@ function PostMatchRating() {
             display: 'flex',
             alignItems: 'center',
             gap: '8px',
-            transition: 'all 0.15s ease',
+            transition: 'background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease, opacity 0.15s ease',
             boxShadow: activeRatingTab === 'player' ? '0 4px 12px rgba(21, 128, 61, 0.25)' : 'none',
           }}
         >
           <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
             sports_handball
           </span>
-          Đánh Giá Bạn Chơi Cùng Sân (Fair Play)
+          Chấm Fair Play bạn chơi cùng
         </button>
 
         <button
@@ -581,14 +566,14 @@ function PostMatchRating() {
             display: 'flex',
             alignItems: 'center',
             gap: '8px',
-            transition: 'all 0.15s ease',
+            transition: 'background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease, opacity 0.15s ease',
             boxShadow: activeRatingTab === 'facility' ? '0 4px 12px rgba(21, 128, 61, 0.25)' : 'none',
           }}
         >
           <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
             stadium
           </span>
-          Đánh Giá Chất Lượng Cơ Sở Sân Đấu
+          Đánh giá cơ sở
         </button>
 
         <button
@@ -606,14 +591,14 @@ function PostMatchRating() {
             display: 'flex',
             alignItems: 'center',
             gap: '8px',
-            transition: 'all 0.15s ease',
+            transition: 'background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease, opacity 0.15s ease',
             boxShadow: activeRatingTab === 'given' ? '0 4px 12px rgba(21, 128, 61, 0.25)' : 'none',
           }}
         >
           <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
             history
           </span>
-          Đánh Giá Tôi Đã Viết
+          Đánh giá tôi đã viết
         </button>
       </div>
 
@@ -628,7 +613,7 @@ function PostMatchRating() {
         <div
           style={{
             background: '#ffffff',
-            borderRadius: '24px',
+            borderRadius: '20px',
             border: '1.5px dashed #CBD5E1',
             padding: '48px 32px',
             textAlign: 'center',
@@ -657,7 +642,7 @@ function PostMatchRating() {
           </div>
 
           <h2 style={{ fontSize: '20px', fontWeight: 800, color: '#1E293B', margin: '0 0 10px 0' }}>
-            Tính Năng Đánh Giá Đang Được Khóa
+            Chưa thể đánh giá
           </h2>
 
           <p style={{ fontSize: '14.5px', color: '#64748B', lineHeight: 1.6, margin: '0 0 24px 0' }}>
@@ -669,7 +654,7 @@ function PostMatchRating() {
           <div
             style={{
               background: '#F8FAFC',
-              borderRadius: '16px',
+              borderRadius: '20px',
               border: '1px solid #E2E8F0',
               padding: '16px 20px',
               marginBottom: '28px',
@@ -697,7 +682,7 @@ function PostMatchRating() {
               to="/check-in"
               style={{
                 padding: '12px 24px',
-                borderRadius: '14px',
+                borderRadius: '12px',
                 background: '#15803D',
                 color: '#ffffff',
                 textDecoration: 'none',
@@ -712,7 +697,7 @@ function PostMatchRating() {
               <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>
                 qr_code_scanner
               </span>
-              Đi Đến Trang Check-in QR
+              Mở vé check-in QR
             </Link>
 
           </div>
@@ -731,21 +716,14 @@ function PostMatchRating() {
         >
           {/* CỘT TRÁI: DANH SÁCH BẠN CHƠI CÙNG SÂN */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-            <div
-              style={{
-                background: '#ffffff',
-                borderRadius: '20px',
-                border: '1px solid #E5E7EB',
-                padding: '22px',
-                boxShadow: '0 2px 14px rgba(0, 0, 0, 0.03)',
-              }}
-            >
+            {/* Danh sách đặt thẳng trên nền trang (không bọc khung); từng người vẫn là thẻ chọn được */}
+            <div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
                 <div>
                   <h3 style={{ fontSize: '16px', fontWeight: 800, color: '#111827', margin: 0 }}>
-                    Bạn Chơi Cùng Sân ({coPlayers.length})
+                    Bạn chơi cùng sân ({coPlayers.length})
                   </h3>
-                  <div style={{ fontSize: '11.5px', color: '#6B7280', fontWeight: 500, marginTop: '2px' }}>
+                  <div style={{ fontSize: '13px', color: '#6B7280', fontWeight: 500, marginTop: '2px' }}>
                     Đã cùng check-in • Chọn người để đánh giá
                   </div>
                 </div>
@@ -753,7 +731,7 @@ function PostMatchRating() {
                   style={{
                     background: '#DCFCE7',
                     color: '#15803D',
-                    fontSize: '11px',
+                    fontSize: '13px',
                     fontWeight: 700,
                     padding: '3px 8px',
                     borderRadius: '8px',
@@ -772,17 +750,27 @@ function PostMatchRating() {
                   return (
                     <div
                       key={player.id}
+                      role="button"
+                      tabIndex={0}
+                      aria-pressed={isSelected}
                       onClick={() => {
                         setSelectedPlayerId(player.id)
                         setSelectedReasonId(null)
                       }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault()
+                          setSelectedPlayerId(player.id)
+                          setSelectedReasonId(null)
+                        }
+                      }}
                       style={{
                         padding: '12px 14px',
-                        borderRadius: '14px',
-                        background: isSelected ? '#F0FDF4' : '#F8FAFC',
+                        borderRadius: '12px',
+                        background: isSelected ? '#F0FDF4' : '#FFFFFF',
                         border: isSelected ? '2px solid #16A34A' : '1px solid #E2E8F0',
                         cursor: 'pointer',
-                        transition: 'all 0.15s ease',
+                        transition: 'background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease, opacity 0.15s ease',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
@@ -821,10 +809,10 @@ function PostMatchRating() {
                                 style={{
                                   background: '#FEF3C7',
                                   color: '#B45309',
-                                  fontSize: '9.5px',
+                                  fontSize: '13px',
                                   fontWeight: 800,
                                   padding: '1px 5px',
-                                  borderRadius: '4px',
+                                  borderRadius: '8px',
                                   border: '1px solid #FDE68A',
                                 }}
                               >
@@ -832,7 +820,7 @@ function PostMatchRating() {
                               </span>
                             )}
                           </div>
-                          <div style={{ fontSize: '11.5px', color: '#64748B', fontWeight: 500 }}>
+                          <div style={{ fontSize: '13px', color: '#64748B', fontWeight: 500 }}>
                             {player.isDoublesGuest
                               ? `${player.role} • Đi cùng ${player.representedBy}`
                               : `${player.role || 'Bạn chơi cùng sân'}${player.email ? ` • ${player.email.split('@')[0]}` : ''}`}
@@ -847,7 +835,7 @@ function PostMatchRating() {
                             style={{
                               background: '#DCFCE7',
                               color: '#15803D',
-                              fontSize: '10.5px',
+                              fontSize: '13px',
                               fontWeight: 700,
                               padding: '4px 8px',
                               borderRadius: '8px',
@@ -866,7 +854,7 @@ function PostMatchRating() {
                             style={{
                               background: isSelected ? '#DCFCE7' : '#F1F5F9',
                               color: isSelected ? '#15803D' : '#64748B',
-                              fontSize: '11px',
+                              fontSize: '13px',
                               fontWeight: 700,
                               padding: '4px 10px',
                               borderRadius: '8px',
@@ -883,13 +871,11 @@ function PostMatchRating() {
               </div>
             </div>
 
-            {/* Hộp cam kết quy chuẩn */}
+            {/* Quy chuẩn đánh giá: dòng chú thích, không khung */}
             <div
               style={{
-                background: '#ECFDF5',
-                borderRadius: '16px',
-                border: '1px solid #A7F3D0',
-                padding: '16px 18px',
+                paddingTop: '14px',
+                borderTop: '1px solid #cfe0d5',
                 display: 'flex',
                 gap: '12px',
                 alignItems: 'flex-start',
@@ -898,7 +884,7 @@ function PostMatchRating() {
               <span className="material-symbols-outlined" style={{ fontSize: '20px', color: '#059669', flexShrink: 0, marginTop: '2px' }}>
                 policy
               </span>
-              <div style={{ fontSize: '12px', color: '#065F46', lineHeight: 1.5 }}>
+              <div style={{ fontSize: '13px', color: '#065F46', lineHeight: 1.5 }}>
                 <div style={{ fontWeight: 800, marginBottom: '2px' }}>Quy chuẩn đánh giá văn minh</div>
                 Chỉ đánh giá khách quan dựa trên tinh thần thi đấu, sự trung thực và fairplay trong trận đấu vừa qua.
               </div>
@@ -955,18 +941,18 @@ function PostMatchRating() {
                         background: selectedPlayer.isDoublesGuest ? '#FEF3C7' : '#E0F2FE',
                         color: selectedPlayer.isDoublesGuest ? '#B45309' : '#0284C7',
                         border: selectedPlayer.isDoublesGuest ? '1px solid #FDE68A' : 'none',
-                        fontSize: '11px',
+                        fontSize: '13px',
                         fontWeight: 700,
                         padding: '2px 8px',
-                        borderRadius: '6px',
+                        borderRadius: '8px',
                       }}
                     >
                       {selectedPlayer.isDoublesGuest
-                        ? `🏸 ${selectedPlayer.role} (Đi cùng ${selectedPlayer.representedBy})`
+                        ? `${selectedPlayer.role} (Đi cùng ${selectedPlayer.representedBy})`
                         : selectedPlayer.role || 'Cùng sân'}
                     </span>
                   </div>
-                  <div style={{ fontSize: '12.5px', color: '#64748B', marginTop: '2px' }}>
+                  <div style={{ fontSize: '13px', color: '#64748B', marginTop: '2px' }}>
                     {checkoutSession.courtName} • {checkoutSession.courtId} • Kết thúc {checkoutSession.checkOutTime}
                   </div>
                 </div>
@@ -979,8 +965,8 @@ function PostMatchRating() {
                     border: '1px solid #BBF7D0',
                     color: '#15803D',
                     padding: '6px 12px',
-                    borderRadius: '10px',
-                    fontSize: '12px',
+                    borderRadius: '12px',
+                    fontSize: '13px',
                     fontWeight: 700,
                     display: 'flex',
                     alignItems: 'center',
@@ -1000,10 +986,8 @@ function PostMatchRating() {
               {/* PHẦN 1: CHẤM ĐIỂM SAO */}
               <div
                 style={{
-                  background: '#F8FAFC',
-                  borderRadius: '16px',
-                  border: '1px solid #E2E8F0',
-                  padding: '20px',
+                  paddingBottom: '22px',
+                  borderBottom: '1px solid #F1F5F9',
                   marginBottom: '22px',
                   textAlign: 'center',
                 }}
@@ -1014,12 +998,10 @@ function PostMatchRating() {
                     fontSize: '13px',
                     fontWeight: 800,
                     color: '#334155',
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.5px',
                     marginBottom: '10px',
                   }}
                 >
-                  1. Chấm Điểm Sao Cho Bạn Chơi Cùng Sân (Bắt buộc)
+                  1. Chấm sao (bắt buộc)
                 </label>
 
                 {/* Dãy sao tương tác */}
@@ -1083,7 +1065,7 @@ function PostMatchRating() {
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: '8px',
-                    fontSize: '12px',
+                    fontSize: '13px',
                     color: '#065F46',
                   }}
                 >
@@ -1101,7 +1083,7 @@ function PostMatchRating() {
                 <fieldset
                   style={{
                     background: '#FEF2F2',
-                    borderRadius: '16px',
+                    borderRadius: '20px',
                     border: '1.5px solid #FCA5A5',
                     padding: '18px 20px',
                     margin: '0 0 22px 0',
@@ -1123,7 +1105,7 @@ function PostMatchRating() {
                     <span className="material-symbols-outlined" style={{ fontSize: '18px', color: '#DC2626' }}>
                       report
                     </span>
-                    <span>Lý Do Đánh Giá {rating} Sao (Bắt buộc) *</span>
+                    <span>Lý do cho {rating} sao (bắt buộc)</span>
                   </legend>
 
                   {loadingReasons ? (
@@ -1144,7 +1126,7 @@ function PostMatchRating() {
                           border: '1px solid #DC2626',
                           background: '#FFFFFF',
                           color: '#DC2626',
-                          fontSize: '12px',
+                          fontSize: '13px',
                           fontWeight: 700,
                           cursor: 'pointer',
                         }}
@@ -1168,7 +1150,7 @@ function PostMatchRating() {
                               border: isChecked ? '1.5px solid #DC2626' : '1px solid #FECACA',
                               background: isChecked ? '#FEE2E2' : '#FFFFFF',
                               cursor: 'pointer',
-                              transition: 'all 0.15s ease',
+                              transition: 'background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease, opacity 0.15s ease',
                             }}
                           >
                             <input
@@ -1184,7 +1166,7 @@ function PostMatchRating() {
                                 {reason.label}
                               </div>
                               {reason.description && (
-                                <div style={{ fontSize: '12px', color: '#64748B', marginTop: '2px' }}>
+                                <div style={{ fontSize: '13px', color: '#64748B', marginTop: '2px' }}>
                                   {reason.description}
                                 </div>
                               )}
@@ -1194,8 +1176,8 @@ function PostMatchRating() {
                       })}
 
                       {(selectedReasonId == null || selectedReasonId === '') && (
-                        <div style={{ fontSize: '12px', color: '#B91C1C', fontWeight: 700, marginTop: '4px' }}>
-                          ⚠️ Vui lòng chọn 1 lý do để tiếp tục gửi đánh giá 1 - 2 sao.
+                        <div style={{ fontSize: '13px', color: '#B91C1C', fontWeight: 700, marginTop: '4px' }}>
+                          Vui lòng chọn 1 lý do để tiếp tục gửi đánh giá 1 - 2 sao.
                         </div>
                       )}
                     </div>
@@ -1225,15 +1207,15 @@ function PostMatchRating() {
                   >
                     <span>
                       {isOtherReasonSelected
-                        ? '2. Viết Nhận Xét Đánh Giá (Bắt buộc nhập chữ cho Lý do 4 - Khác)'
-                        : '2. Viết Nhận Xét Đánh Giá (Không bắt buộc)'}
+                        ? '2. Nhận xét (bắt buộc khi chọn lý do Khác)'
+                        : '2. Nhận xét (không bắt buộc)'}
                     </span>
                     {isOtherReasonSelected && <span style={{ color: '#DC2626' }}>*</span>}
                   </label>
                   {isOtherReasonSelected && (
                     <span
                       style={{
-                        fontSize: '12px',
+                        fontSize: '13px',
                         color: hasTextLetters(writtenReview) && writtenReview.trim().length >= 10 ? '#15803D' : '#94A3B8',
                         fontWeight: 600,
                       }}
@@ -1257,7 +1239,7 @@ function PostMatchRating() {
                   style={{
                     width: '100%',
                     padding: '14px 16px',
-                    borderRadius: '14px',
+                    borderRadius: '12px',
                     border:
                       isOtherReasonSelected && (!hasTextLetters(writtenReview) || writtenReview.trim().length < 10)
                         ? '1.5px solid #F87171'
@@ -1282,8 +1264,8 @@ function PostMatchRating() {
                 />
 
                 {isOtherReasonSelected && (!hasTextLetters(writtenReview) || writtenReview.trim().length < 10) && (
-                  <div role="alert" style={{ marginTop: '6px', fontSize: '12px', color: '#DC2626', fontWeight: 700 }}>
-                    ⚠️ Khi chọn Lý do 4 (Khác), ô Nhận xét bắt buộc phải nhập chữ (tối thiểu 10 ký tự).
+                  <div role="alert" style={{ marginTop: '6px', fontSize: '13px', color: '#DC2626', fontWeight: 700 }}>
+                    Khi chọn Lý do 4 (Khác), ô Nhận xét bắt buộc phải nhập chữ (tối thiểu 10 ký tự).
                   </div>
                 )}
 
@@ -1295,14 +1277,14 @@ function PostMatchRating() {
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
                     {SKILL_VERDICTS.map(([value, label]) => (
                       <button key={value} type="button" aria-pressed={skillVerdict === value} onClick={() => setSkillVerdict(skillVerdict === value ? '' : value)}
-                        style={{ padding: '6px 12px', borderRadius: '999px', fontSize: '12.5px', fontWeight: 700, cursor: 'pointer', border: skillVerdict === value ? '2px solid #15803D' : '1px solid #CBD5E1', background: skillVerdict === value ? '#DCFCE7' : '#FFFFFF', color: '#0F172A' }}>
+                        style={{ padding: '6px 12px', borderRadius: '999px', fontSize: '13px', fontWeight: 700, cursor: 'pointer', border: skillVerdict === value ? '2px solid #15803D' : '1px solid #CBD5E1', background: skillVerdict === value ? '#DCFCE7' : '#FFFFFF', color: '#0F172A' }}>
                         {label}
                       </button>
                     ))}
                   </div>
                   {selectedPlayer.userId && (
                     <button type="button" onClick={() => setReportingPlayer(selectedPlayer)}
-                      style={{ marginTop: '10px', background: 'none', border: 'none', padding: 0, color: '#B91C1C', fontSize: '12.5px', fontWeight: 700, cursor: 'pointer', textDecoration: 'underline' }}>
+                      style={{ marginTop: '10px', background: 'none', border: 'none', padding: 0, color: '#B91C1C', fontSize: '13px', fontWeight: 700, cursor: 'pointer', textDecoration: 'underline' }}>
                       Báo cáo người chơi này (bùng kèo, phi thể thao, khai gian trình độ…)
                     </button>
                   )}
@@ -1312,15 +1294,13 @@ function PostMatchRating() {
                 <div style={{ marginTop: '10px' }}>
                   <div
                     style={{
-                      fontSize: '11px',
+                      fontSize: '13px',
                       fontWeight: 800,
                       color: '#64748B',
-                      textTransform: 'uppercase',
-                      letterSpacing: '0.4px',
                       marginBottom: '6px',
                     }}
                   >
-                    GỢI Ý NHẬN XÉT NHANH (NHẤP ĐỂ CHÈN):
+                    Gợi ý nhanh (bấm để chèn):
                   </div>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                     {quickTags.map((tag, idx) => (
@@ -1333,11 +1313,11 @@ function PostMatchRating() {
                           border: '1px solid #E2E8F0',
                           borderRadius: '8px',
                           padding: '4px 10px',
-                          fontSize: '11.5px',
+                          fontSize: '13px',
                           fontWeight: 600,
                           color: '#334155',
                           cursor: 'pointer',
-                          transition: 'all 0.15s ease',
+                          transition: 'background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease, opacity 0.15s ease',
                         }}
                         onMouseEnter={(e) => {
                           e.currentTarget.style.background = '#DCFCE7'
@@ -1369,7 +1349,7 @@ function PostMatchRating() {
                   gap: '12px',
                 }}
               >
-                <div style={{ fontSize: '12px', color: '#64748B', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <div style={{ fontSize: '13px', color: '#64748B', display: 'flex', alignItems: 'center', gap: '6px' }}>
                   <span className="material-symbols-outlined" style={{ fontSize: '16px', color: '#15803D' }}>
                     verified_user
                   </span>
@@ -1414,13 +1394,13 @@ function PostMatchRating() {
                       boxShadow: canSubmitRating
                         ? '0 4px 14px rgba(22, 163, 74, 0.25)'
                         : 'none',
-                      transition: 'all 0.15s ease',
+                      transition: 'background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease, opacity 0.15s ease',
                     }}
                   >
                     <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
                       send
                     </span>
-                    Gửi Đánh Giá Sau Trận
+                    Gửi đánh giá
                   </button>
                 </div>
               </div>
@@ -1430,7 +1410,7 @@ function PostMatchRating() {
             {submittedReviews.length > 0 && (
               <div style={{ marginTop: '32px', paddingTop: '20px', borderTop: '1px solid #F1F5F9' }}>
                 <h3 style={{ fontSize: '15px', fontWeight: 800, color: '#111827', margin: '0 0 12px 0' }}>
-                  Đánh Giá Đã Gửi Gần Đây ({submittedReviews.length})
+                  Đánh giá đã gửi gần đây ({submittedReviews.length})
                 </h3>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
@@ -1453,10 +1433,10 @@ function PostMatchRating() {
                             style={{
                               background: '#DCFCE7',
                               color: '#15803D',
-                              fontSize: '10px',
+                              fontSize: '13px',
                               fontWeight: 700,
                               padding: '2px 6px',
-                              borderRadius: '6px',
+                              borderRadius: '8px',
                             }}
                           >
                             ✓ Check-out cùng sân
@@ -1464,7 +1444,7 @@ function PostMatchRating() {
                         </div>
 
                         {/* Điểm sao */}
-                        <div style={{ color: '#EAB308', fontSize: '12px' }}>
+                        <div style={{ color: '#EAB308', fontSize: '13px' }}>
                           {[...Array(item.rating || 5)].map((_, i) => (
                             <span key={i}>★</span>
                           ))}
@@ -1472,7 +1452,7 @@ function PostMatchRating() {
                       </div>
 
                       {item.reasonLabel && (
-                        <div style={{ fontSize: '12px', color: '#B91C1C', fontWeight: 700, marginBottom: '4px' }}>
+                        <div style={{ fontSize: '13px', color: '#B91C1C', fontWeight: 700, marginBottom: '4px' }}>
                           Lý do: {item.reasonLabel}
                         </div>
                       )}
@@ -1494,7 +1474,7 @@ function PostMatchRating() {
       {/* ===================== TAB 2: ĐÁNH GIÁ SÂN THEO TỪNG LƯỢT CHƠI ===================== */}
       {/* Mỗi đơn đặt sân đã check-in có nút riêng (gửi bookingId). Kèo đã tham gia và giải đã thi đấu đánh giá ở trang tương ứng. */}
       {activeRatingTab === 'facility' && (
-        <div className="snx-card snx-stack" style={{ maxWidth: '900px', margin: '0 auto', gap: 14 }}>
+        <div className="snx-stack" style={{ maxWidth: '900px', margin: '0 auto', gap: 14, width: '100%' }}>
           <div>
             <h2 className="snx-card-title">Đánh giá sân theo lượt chơi</h2>
             <p className="snx-card-subtitle">
@@ -1507,7 +1487,7 @@ function PostMatchRating() {
           ) : playedBookings.length === 0 ? (
             <p className="snx-muted">Bạn chưa có đơn đặt sân nào đã check-in.</p>
           ) : (
-            <div className="snx-list">
+            <div className="snx-list" style={{ borderTop: '1px solid #cfe0d5' }}>
               {playedBookings.map((item) => (
                 <div key={item.bookingId} className="snx-list-item" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
                   <div style={{ minWidth: 0 }}>

@@ -18,13 +18,12 @@
   overflow: hidden;
   isolation: isolate;
   border: 1px solid var(--kpi-border, #e2e8f0);
-  border-radius: 18px;
+  border-radius: 20px;
   background:
     radial-gradient(240px 150px at 100% 0%, var(--kpi-glow-tr, rgba(74, 222, 128, .22)), transparent 68%),
     radial-gradient(180px 120px at 0% 100%, var(--kpi-glow-bl, rgba(255, 255, 255, .6)), transparent 70%),
     var(--kpi-surface, linear-gradient(145deg, #ffffff 0%, #f8fafc 100%));
   box-shadow: var(--kpi-shadow, 0 8px 32px rgba(15, 23, 42, .08)), inset 0 1px 0 rgba(255, 255, 255, .85);
-  transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease;
 }
 /* Quả cầu sáng góc trên và vòng trang trí góc dưới, giống thẻ Admin */
 .owner-kpi::before {
@@ -38,7 +37,6 @@
   background: radial-gradient(circle, var(--kpi-orb, rgba(59, 130, 246, .22)) 0%, transparent 68%);
   opacity: .85;
   pointer-events: none;
-  transition: transform .35s ease;
 }
 .owner-kpi::after {
   content: '';
@@ -50,15 +48,7 @@
   height: 110px;
   border: 14px solid var(--kpi-ring, rgba(34, 160, 90, .1));
   border-radius: 50%;
-  transition: transform .35s ease;
 }
-.owner-kpi:hover {
-  transform: translateY(-4px);
-  border-color: var(--kpi-border-hover, var(--kpi-border));
-  box-shadow: var(--kpi-shadow-hover, 0 16px 36px rgba(15, 23, 42, .12)), inset 0 1px 0 rgba(255, 255, 255, .95);
-}
-.owner-kpi:hover::before { transform: scale(1.22) translate(-6px, 6px); }
-.owner-kpi:hover::after { transform: scale(1.15); }
 
 .owner-kpi__heading {
   display: flex;
@@ -75,14 +65,12 @@
   flex-shrink: 0;
   width: 44px;
   height: 44px;
-  border-radius: 14px;
+  border-radius: 12px;
   background: var(--kpi-icon, linear-gradient(135deg, #22c55e 0%, #15803d 100%));
   color: #fff;
   box-shadow: 0 10px 20px -10px var(--kpi-icon-shadow, rgba(21, 128, 61, .65)), inset 0 1px 0 rgba(255, 255, 255, .4);
-  transition: transform .2s ease;
 }
 .owner-kpi__icon .material-symbols-outlined { font-size: 22px; }
-.owner-kpi:hover .owner-kpi__icon { transform: rotate(-6deg) scale(1.06); }
 .owner-kpi__value {
   font-size: 26px;
   font-weight: 700;
@@ -98,7 +86,7 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   line-height: 1.4;
   color: var(--kpi-muted, #475569);
@@ -143,11 +131,6 @@
 }
 .owner-kpi--emerald .owner-kpi__icon { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .35); }
 
-@media (prefers-reduced-motion: reduce) {
-  .owner-kpi, .owner-kpi::before, .owner-kpi::after, .owner-kpi__icon { transition: none; }
-  .owner-kpi:hover, .owner-kpi:hover::before, .owner-kpi:hover::after, .owner-kpi:hover .owner-kpi__icon { transform: none; }
-}
-
 /* ---------- Khung biểu đồ so sánh ---------- */
 .owner-chart-grid {
   display: grid;
@@ -161,7 +144,7 @@
   min-width: 0;
   padding: 22px;
   border: 1px solid rgba(255, 255, 255, .9);
-  border-radius: 18px;
+  border-radius: 20px;
   background: rgba(255, 255, 255, .94);
   backdrop-filter: blur(24px);
   -webkit-backdrop-filter: blur(24px);
@@ -182,7 +165,7 @@
   display: inline-flex;
   padding: 3px;
   border: 1px solid #e2e8f0;
-  border-radius: 10px;
+  border-radius: 8px;
   background: #f1f5f9;
 }
 .owner-segmented button {
@@ -190,7 +173,7 @@
   border: 0;
   border-radius: 8px;
   background: transparent;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 700;
   color: #475569;
   cursor: pointer;
@@ -209,7 +192,7 @@
   border-radius: 12px;
   background: #f8fafc;
 }
-.owner-compare-stats small { display: block; font-size: 11.5px; font-weight: 600; color: #64748b; }
+.owner-compare-stats small { display: block; font-size: 13px; font-weight: 600; color: #64748b; }
 .owner-compare-stats strong { font-size: 18px; font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums; }
 .owner-compare-stats .is-up { color: #15803d; }
 .owner-compare-stats .is-down { color: #b91c1c; }
@@ -227,4 +210,4 @@
   color: #475569;
   text-align: center;
 }
-.owner-chart-note { margin: 10px 0 0; font-size: 12px; font-weight: 600; color: #64748b; }
+.owner-chart-note { margin: 10px 0 0; font-size: 13px; font-weight: 600; color: #64748b; }

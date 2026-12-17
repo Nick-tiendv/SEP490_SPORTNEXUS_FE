@@ -333,7 +333,7 @@ export default function TeamsPanel() {
           <h3 className="snx-card-title">Lời mời vào đội ({invitations.data.length})</h3>
           <div className="snx-list" style={{ marginTop: 8 }}>
             {invitations.data.map((inv) => (
-              <div key={inv.id} className="snx-list-item" style={String(inv.id) === highlightInvitationId ? { outline: '2px solid #16a34a', borderRadius: 10 } : undefined}>
+              <div key={inv.id} className="snx-list-item" style={String(inv.id) === highlightInvitationId ? { outline: '2px solid #16a34a', borderRadius: 12 } : undefined}>
                 <Avatar name={inv.teamName} url={inv.teamLogoUrl} />
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <strong style={{ fontSize: 14 }}>{inv.teamName}</strong>

@@ -1,644 +1,460 @@
-// Dashboard.jsx — SportNexus Court Owner Dashboard
-// Giao diện trang chủ quản trị cơ sở thể thao phức hợp SportNexus
+// Dashboard.jsx: trang chủ chủ sân, trả lời "ngay lúc này ở sân có gì, mình cần làm gì".
+// Tình trạng từng sân, khách sắp đến (check-in tay), việc cần để ý, lịch cả ngày.
+// Biểu đồ / số liệu theo kỳ nằm ở trang Thống kê (OwnerStatistics.jsx).
 
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { getOwnerBookings, getOwnerDashboard } from '../../api/owner'
+import { toast } from 'sonner'
+import { checkInBooking, getCourts, getOwnerBookings, getOwnerDashboard } from '../../api/owner'
 import { useOwnerContext } from '../Layout/ownerContext.js'
 import NoFacilityState from '../NoFacilityState.jsx'
 import { useLiveRefresh } from '../../hooks/useLiveRefresh.js'
-import { BookingComparisonPanel, CancellationReasonsPanel, CourtBookingsPanel, OwnerKpiCard } from './OwnerDashboardCharts.jsx'
-import './ownerDashboard.css'
-import './ownerPanels.css'
-
-// Màu cột: #059669 đạt tương phản >= 3:1 trên nền trắng (#10B981 chỉ 2.47:1).
-const BAR_COLOR = '#059669'
-const BAR_HOVER_COLOR = '#047857'
-const CHART_HEIGHT = 200
-
-// Rút gọn số tiền cho trục: 0 / 500k / 1,2tr / 1,5 tỷ
-const compactVND = (value) => {
-  const fmt = (n) => n.toLocaleString('vi-VN', { maximumFractionDigits: 1 })
-  if (value >= 1e9) return `${fmt(value / 1e9)} tỷ`
-  if (value >= 1e6) return `${fmt(value / 1e6)}tr`
-  if (value >= 1e3) return `${fmt(value / 1e3)}k`
-  return String(value)
-}
-// Mốc trục tròn: 1 / 2 / 2,5 / 5 x 10^n
-const niceMax = (value) => {
-  if (value <= 0) return 1
-  const power = 10 ** Math.floor(Math.log10(value))
-  const step = [1, 2, 2.5, 5, 10].find((m) => m * power >= value)
-  return step * power
-}
-const toDayLabel = (date) => {
-  const [, m, d] = String(date).slice(0, 10).split('-')
-  return `${d}/${m}`
-}
-
-// Biểu đồ cột doanh thu theo ngày (revenueByDay của GET /owner/dashboard).
-function RevenueChart({ days, loading, periodDays, formatVND }) {
-  const [hovered, setHovered] = useState(null)
-  const [showTable, setShowTable] = useState(false)
-  const items = days.map((day) => ({ date: day.date, label: toDayLabel(day.date), revenue: Number(day.revenue) || 0, bookings: Number(day.bookings) || 0 }))
-  const max = niceMax(Math.max(0, ...items.map((item) => item.revenue)))
-  const ticks = [max, max / 2, 0]
-  const total = items.reduce((sum, item) => sum + item.revenue, 0)
-  const best = items.reduce((top, item) => (!top || item.revenue > top.revenue ? item : top), null)
-  // Chỉ ghi nhãn ngày ở vài cột để không chồng chữ.
-  const labelEvery = Math.max(1, Math.ceil(items.length / 8))
-  const active = hovered !== null ? items[hovered] : null
-
-  return (
-    <section className="owner-panel owner-panel--trend" style={{ padding: '0 0 20px' }}>
-      <div className="owner-panel-heading">
-        <div>
-          <h3>Doanh thu theo ngày</h3>
-          <p>
-            {loading
-              ? 'Đang tải...'
-              : items.length
-                ? `${periodDays} ngày gần nhất • Tổng ${formatVND(total)}${best?.revenue ? ` • Cao nhất ${best.label}: ${formatVND(best.revenue)}` : ''}`
-                : 'Chưa có dữ liệu trong kỳ'}
-          </p>
-        </div>
-        {total > 0 && (
-          <button
-            type="button"
-            onClick={() => setShowTable((value) => !value)}
-            style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', background: '#FFFFFF', fontSize: '12.5px', fontWeight: 700, color: '#334155', cursor: 'pointer' }}
-          >
-            {showTable ? 'Xem biểu đồ' : 'Xem dạng bảng'}
-          </button>
-        )}
-      </div>
-
-      <div style={{ padding: '0 20px' }}>
-      {!loading && total === 0 ? (
-        <div style={{ height: `${CHART_HEIGHT}px`, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '6px', borderRadius: '12px', border: '1px dashed #CBD5E1', color: '#475569' }}>
-          <span className="material-symbols-outlined" style={{ fontSize: '36px', color: '#CBD5E1' }}>bar_chart</span>
-          <div style={{ fontSize: '14px', fontWeight: 600, color: '#0F172A' }}>Chưa có doanh thu trong {periodDays} ngày gần nhất</div>
-          <div style={{ fontSize: '12.5px', fontWeight: 600 }}>Biểu đồ sẽ hiện khi cơ sở có đơn đặt sân đã thanh toán.</div>
-        </div>
-      ) : showTable ? (
-        <div style={{ maxHeight: `${CHART_HEIGHT + 40}px`, overflowY: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
-            <thead>
-              <tr style={{ borderBottom: '2px solid #CBD5E1', textAlign: 'left' }}>
-                <th style={{ padding: '8px 10px', color: '#0F172A' }}>Ngày</th>
-                <th style={{ padding: '8px 10px', color: '#0F172A', textAlign: 'right' }}>Số đơn</th>
-                <th style={{ padding: '8px 10px', color: '#0F172A', textAlign: 'right' }}>Doanh thu</th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((item) => (
-                <tr key={item.date} style={{ borderBottom: '1px solid #F1F5F9' }}>
-                  <td style={{ padding: '7px 10px', color: '#1E293B', fontWeight: 600 }}>{item.label}</td>
-                  <td style={{ padding: '7px 10px', color: '#1E293B', textAlign: 'right' }}>{item.bookings}</td>
-                  <td style={{ padding: '7px 10px', color: '#0F172A', fontWeight: 700, textAlign: 'right' }}>{formatVND(item.revenue)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        <div style={{ display: 'flex', gap: '8px' }}>
-          {/* Trục Y */}
-          <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', height: `${CHART_HEIGHT}px`, fontSize: '11px', color: '#64748B', fontWeight: 600, textAlign: 'right', minWidth: '40px' }}>
-            {ticks.map((tick) => (
-              <span key={tick} style={{ transform: 'translateY(-50%)', lineHeight: 1 }}>{compactVND(tick)}</span>
-            ))}
-          </div>
-
-          <div style={{ flex: 1, minWidth: 0, position: 'relative' }}>
-            {/* Lưới ngang */}
-            <div style={{ position: 'absolute', inset: `0 0 auto 0`, height: `${CHART_HEIGHT}px`, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', pointerEvents: 'none' }}>
-              {ticks.map((tick) => (
-                <div key={tick} style={{ borderTop: tick === 0 ? '1px solid #94A3B8' : '1px dashed #E2E8F0' }} />
-              ))}
-            </div>
-
-            {/* Cột */}
-            <div
-              role="img"
-              aria-label={`Biểu đồ doanh thu ${items.length} ngày, tổng ${formatVND(total)}`}
-              style={{ position: 'relative', height: `${CHART_HEIGHT}px`, display: 'flex', alignItems: 'flex-end', gap: '2px' }}
-              onMouseLeave={() => setHovered(null)}
-            >
-              {items.map((item, index) => (
-                <div
-                  key={item.date}
-                  onMouseEnter={() => setHovered(index)}
-                  style={{ flex: 1, height: '100%', display: 'flex', alignItems: 'flex-end', cursor: 'default' }}
-                >
-                  <div
-                    style={{
-                      width: '100%',
-                      maxWidth: '28px',
-                      margin: '0 auto',
-                      height: `${(item.revenue / max) * 100}%`,
-                      minHeight: item.revenue > 0 ? '2px' : 0,
-                      background: hovered === index ? BAR_HOVER_COLOR : BAR_COLOR,
-                      borderRadius: '4px 4px 0 0',
-                      transition: 'background 0.12s',
-                    }}
-                  />
-                </div>
-              ))}
-
-              {/* Tooltip */}
-              {active && (
-                <div
-                  style={{
-                    position: 'absolute',
-                    bottom: `${Math.min((active.revenue / max) * 100, 85)}%`,
-                    left: `${((hovered + 0.5) / items.length) * 100}%`,
-                    transform: `translate(${hovered > items.length / 2 ? '-100%' : '0'}, -8px)`,
-                    background: '#0F172A',
-                    color: '#FFFFFF',
-                    borderRadius: '8px',
-                    padding: '8px 10px',
-                    fontSize: '12px',
-                    fontWeight: 600,
-                    whiteSpace: 'nowrap',
-                    pointerEvents: 'none',
-                    boxShadow: '0 6px 16px rgba(15, 23, 42, 0.25)',
-                    zIndex: 5,
-                  }}
-                >
-                  <div style={{ fontWeight: 600, marginBottom: '2px' }}>Ngày {active.label}</div>
-                  <div>Doanh thu: {formatVND(active.revenue)}</div>
-                  <div>Số đơn: {active.bookings}</div>
-                </div>
-              )}
-            </div>
-
-            {/* Nhãn trục X */}
-            <div style={{ display: 'flex', gap: '2px', marginTop: '6px' }}>
-              {items.map((item, index) => (
-                <div key={item.date} style={{ flex: 1, minWidth: 0, textAlign: 'center', fontSize: '10.5px', color: '#64748B', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'visible' }}>
-                  {index % labelEvery === 0 ? item.label : ''}
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-      </div>
-    </section>
-  )
-}
+import { categoryToSportKey } from '../../api/player/facilityApi.js'
+import heroBadminton from '../../assets/home/hero-badminton.jpg'
+import heroPickleball from '../../assets/home/hero-pickleball.jpg'
+import heroFootball from '../../assets/home/hero-football.jpg'
+import heroBasketball from '../../assets/home/hero-basketball.jpg'
+import heroTennis from '../../assets/home/hero-tennis.jpg'
+import heroVolleyball from '../../assets/home/hero-volleyball.jpg'
+import cardCourt from '../../assets/home/card-court.jpg'
+import cardLfg from '../../assets/home/card-lfg.jpg'
+import cardTournament from '../../assets/home/card-tournament.jpg'
+import cardQr from '../../assets/home/card-qr.jpg'
+import './ownerHome.css'
 
 const VN_TIME_ZONE = 'Asia/Ho_Chi_Minh'
 const todayVN = () => new Intl.DateTimeFormat('en-CA', { timeZone: VN_TIME_ZONE }).format(new Date())
-const daysAgoVN = (days) => new Intl.DateTimeFormat('en-CA', { timeZone: VN_TIME_ZONE }).format(new Date(Date.now() - days * 86400000))
-const toClockVN = (value) =>
-  value ? new Intl.DateTimeFormat('en-GB', { timeZone: VN_TIME_ZONE, hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(value)) : '—'
-const PERIOD_OPTIONS = [7, 30, 90]
-const TODAY_LIST_LIMIT = 6
-// Màu xoay vòng cho thẻ từng sân (như danh sách "Môn thể thao phổ biến" của Admin)
-const COURT_TONES = ['emerald', 'blue', 'amber', 'violet', 'rose', 'teal']
+const toClock = (value) =>
+  new Intl.DateTimeFormat('en-GB', { timeZone: VN_TIME_ZONE, hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(value))
+const hourVN = (ms) => Number(new Intl.DateTimeFormat('en-GB', { timeZone: VN_TIME_ZONE, hour: '2-digit', hour12: false }).format(new Date(ms)))
+// Giờ trong ngày (theo giờ VN) dạng số thập phân, dùng để đặt thanh trên lịch cả ngày
+const dayHours = (value) => {
+  const [h, m] = toClock(value).split(':').map(Number)
+  return h + m / 60
+}
+const formatPoints = (num) => `${new Intl.NumberFormat('vi-VN').format(Number(num) || 0)} Điểm`
+const status = (booking) => String(booking.bookingStatus || '').toUpperCase()
+const isCheckedIn = (booking) => status(booking) === 'CHECKED_IN'
+const customerOf = (booking) => booking.customerName || (booking.isWalkIn ? 'Khách vãng lai' : 'Khách hàng')
+
+// "còn 25 phút" / "còn 2 giờ" / "còn 1 giờ 30 phút"
+const untilText = (ms) => {
+  const minutes = Math.max(0, Math.round(ms / 60000))
+  if (minutes < 60) return `còn ${minutes} phút`
+  const h = Math.floor(minutes / 60)
+  const m = minutes % 60
+  return m ? `còn ${h} giờ ${m} phút` : `còn ${h} giờ`
+}
+
+const greeting = (ms) => {
+  const h = hourVN(ms)
+  if (h < 11) return 'Chào buổi sáng'
+  if (h < 13) return 'Chào buổi trưa'
+  if (h < 18) return 'Chào buổi chiều'
+  return 'Chào buổi tối'
+}
+
+// Ảnh hero theo môn chiếm nhiều sân nhất của cơ sở (ảnh chung khi chưa có sân / môn chưa có ảnh)
+const HERO_IMG = {
+  badminton: heroBadminton,
+  pickleball: heroPickleball,
+  football: heroFootball,
+  basketball: heroBasketball,
+  tennis: heroTennis,
+  volleyball: heroVolleyball,
+}
+const QUICK_LINKS = [
+  { to: '/owner/schedule', title: 'Lịch đặt sân', desc: 'Lưới ca theo ngày, nhận khách vãng lai.', icon: 'calendar_month', img: cardCourt },
+  { to: '/owner/bookings', title: 'Đơn đặt sân', desc: 'Tra cứu, check-in, hoàn tiền từng đơn.', icon: 'receipt_long', img: cardLfg },
+  { to: '/owner/check-qr', title: 'Quét QR check-in', desc: 'Xác nhận khách vào sân bằng mã vé.', icon: 'qr_code_scanner', img: cardQr },
+  { to: '/owner/tournament', title: 'Giải đấu', desc: 'Tạo giải, xếp lịch, nhập kết quả.', icon: 'emoji_events', img: cardTournament },
+]
+
+const SOON_MINUTES = 30
+const UPCOMING_LIMIT = 5
+
+// Tình trạng một sân tại thời điểm now, từ các đơn hôm nay của sân đó (đã sắp theo giờ)
+function courtState(court, bookings, now) {
+  if (String(court.status).toUpperCase() !== 'ACTIVE') {
+    return { kind: 'off', label: 'Tạm ngưng', title: 'Đang tạm ngưng', note: 'Mở lại ở mục Sân & giá' }
+  }
+  const current = bookings.find((b) => new Date(b.startTime) <= now && new Date(b.endTime) > now)
+  if (current) {
+    const start = new Date(current.startTime).getTime()
+    const end = new Date(current.endTime).getTime()
+    const progress = Math.min(100, Math.max(0, ((now - start) / (end - start)) * 100))
+    const arrived = isCheckedIn(current)
+    return {
+      kind: arrived ? 'playing' : 'waiting',
+      label: arrived ? 'Đang chơi' : 'Chờ khách',
+      title: customerOf(current),
+      note: `${untilText(end - now)} · tới ${toClock(current.endTime)}`,
+      progress,
+    }
+  }
+  const next = bookings.find((b) => new Date(b.startTime) > now)
+  if (next && new Date(next.startTime) - now <= SOON_MINUTES * 60000) {
+    return { kind: 'soon', label: 'Sắp có khách', title: `${customerOf(next)} · ${toClock(next.startTime)}`, note: `Bắt đầu ${untilText(new Date(next.startTime) - now)}` }
+  }
+  return {
+    kind: 'free',
+    label: 'Đang trống',
+    title: next ? `Trống tới ${toClock(next.startTime)}` : 'Trống đến hết ngày',
+    note: next ? `Khách tiếp theo: ${customerOf(next)}` : 'Chưa có đơn nào sau giờ này',
+  }
+}
 
 export default function Dashboard() {
   const { facilityId, facility, facilities, wallet, profile, loading: layoutLoading } = useOwnerContext()
-  const [periodDays, setPeriodDays] = useState(30)
-
-  // Dữ liệu gắn với khóa (cơ sở + kỳ) để không hiện nhầm số liệu cũ khi đổi cơ sở / kỳ.
-  const statsKey = `${facilityId}|${periodDays}`
-  const [stats, setStats] = useState(null) // { key, data }
-  const [statsError, setStatsError] = useState(null) // { key, message }
-  const [todayBookings, setTodayBookings] = useState(null) // { facilityId, items }
-  // Có đơn mới / bị hủy, quay lại tab → tải lại số liệu (giữ số cũ trong lúc tải)
+  const [now, setNow] = useState(() => Date.now())
   const [liveKey, setLiveKey] = useState(0)
+  // Dữ liệu gắn với cơ sở để không hiện nhầm số liệu cũ khi đổi cơ sở
+  const [courtsState, setCourtsState] = useState(null) // { facilityId, items, error }
+  const [bookingsState, setBookingsState] = useState(null) // { facilityId, items, error }
+  const [todayStats, setTodayStats] = useState(null) // { facilityId, data }
+  const [checkingIn, setCheckingIn] = useState('')
+
+  // Đồng hồ cho trạng thái sân / "còn X phút"; có đơn mới, quay lại tab → tải lại
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 30000)
+    return () => clearInterval(timer)
+  }, [])
   useLiveRefresh(() => setLiveKey((value) => value + 1), { enabled: !!facilityId })
 
   useEffect(() => {
     if (!facilityId) return
     let cancelled = false
-    const key = `${facilityId}|${periodDays}`
-    getOwnerDashboard({ facilityId, from: daysAgoVN(periodDays - 1), to: todayVN() })
-      .then((data) => !cancelled && setStats({ key, data }))
-      .catch((error) => !cancelled && setStatsError({ key, message: error.message }))
-    return () => { cancelled = true }
-  }, [facilityId, periodDays, liveKey])
-
-  // Đơn hôm nay (đã thanh toán / đã check-in), sắp xếp theo giờ chơi
-  useEffect(() => {
-    if (!facilityId) return
-    let cancelled = false
+    getCourts(facilityId)
+      .then((items) => !cancelled && setCourtsState({ facilityId, items: items || [] }))
+      .catch((error) => !cancelled && setCourtsState({ facilityId, items: [], error: error.message }))
     getOwnerBookings({ facilityId, date: todayVN(), page: 1, pageSize: 100 })
       .then(({ items }) => {
         if (cancelled) return
         const list = items
-          .filter((item) => ['PAID', 'CHECKED_IN'].includes(String(item.bookingStatus).toUpperCase()))
+          .filter((item) => ['PAID', 'CHECKED_IN'].includes(status(item)))
           .sort((a, b) => new Date(a.startTime) - new Date(b.startTime))
-        setTodayBookings({ facilityId, items: list })
+        setBookingsState({ facilityId, items: list })
       })
-      .catch(() => !cancelled && setTodayBookings({ facilityId, items: [] }))
+      .catch((error) => !cancelled && setBookingsState({ facilityId, items: [], error: error.message }))
+    getOwnerDashboard({ facilityId, from: todayVN(), to: todayVN() })
+      .then((data) => !cancelled && setTodayStats({ facilityId, data }))
+      .catch(() => !cancelled && setTodayStats({ facilityId, data: null }))
     return () => { cancelled = true }
   }, [facilityId, liveKey])
 
-  const data = stats?.key === statsKey ? stats.data : null
-  const statsLoadError = statsError?.key === statsKey ? statsError.message : ''
-  const todayList = todayBookings?.facilityId === facilityId ? todayBookings.items : null
-  const upcomingToday = (todayList || []).filter((item) => String(item.bookingStatus).toUpperCase() === 'PAID')
-  const courtStats = (data?.revenueByCourt || []).slice().sort((a, b) => (Number(b.revenue) || 0) - (Number(a.revenue) || 0))
+  const courts = courtsState?.facilityId === facilityId ? courtsState : null
+  const bookings = bookingsState?.facilityId === facilityId ? bookingsState : null
+  const stats = todayStats?.facilityId === facilityId ? todayStats.data : null
+  const todayList = bookings?.items || []
 
-  // Việc cần xử lý: chỉ hiện mục có số > 0
+  const handleCheckIn = async (booking) => {
+    setCheckingIn(booking.bookingId)
+    try {
+      const { message } = await checkInBooking(booking.bookingId)
+      toast.success(message || `Đã check-in cho ${customerOf(booking)}.`)
+      setLiveKey((value) => value + 1)
+    } catch (error) {
+      toast.error(error.message || 'Không check-in được. Vui lòng thử lại.')
+    } finally {
+      setCheckingIn('')
+    }
+  }
+
+  if (!layoutLoading && !facilityId) {
+    return (
+      <div className="snx-page">
+        <NoFacilityState what="nhận khách đặt sân" />
+      </div>
+    )
+  }
+
+  // Khách chưa check-in, ca chưa kết thúc
+  const upcoming = todayList.filter((b) => !isCheckedIn(b) && new Date(b.endTime) > now)
+  const nextGuest = upcoming.find((b) => new Date(b.startTime) > now)
+  const firstGuest = upcoming[0]
+
+  const byCourt = (courtId) => todayList.filter((b) => String(b.courtId) === String(courtId))
+  const courtCards = (courts?.items || []).map((court) => ({ court, state: courtState(court, byCourt(court.id), now) }))
+  const count = (kinds) => courtCards.filter((item) => kinds.includes(item.state.kind)).length
+
+  // Việc cần để ý: chỉ hiện mục có số > 0
   const pendingFacilities = (facilities || []).filter((item) => item.approvalStatus === 'PENDING')
   const rejectedFacilities = (facilities || []).filter((item) => item.approvalStatus === 'REJECTED')
-  const inactiveCourts = facility ? facility.courtCount - facility.activeCourtCount : 0
-  const todoItems = [
-    upcomingToday.length > 0 && {
-      key: 'checkin', link: '/owner/check-qr', icon: 'qr_code_scanner', tone: 'blue', action: 'Quét QR',
-      title: `${upcomingToday.length} đơn chờ check-in hôm nay`, desc: 'Quét QR hoặc check-in thủ công khi khách tới',
+  const overdue = todayList.filter((b) => !isCheckedIn(b) && new Date(b.startTime) <= now && new Date(b.endTime) > now)
+  const attention = [
+    stats?.openReports > 0 && {
+      key: 'reports', to: '/owner/reports', icon: 'report', tone: 'red',
+      title: `${stats.openReports} khiếu nại đang chờ bạn phản hồi`, desc: 'Quá hạn phản hồi, sân sẽ bị tạm ngưng nhận khách',
     },
-    data?.openReports > 0 && {
-      // Chưa có trang khiếu nại cho chủ sân nên mục này chỉ hiển thị, không có link.
-      key: 'reports', link: null, icon: 'report', tone: 'rose',
-      title: `${data.openReports} khiếu nại đang mở`, desc: 'Người chơi đang chờ chủ sân phản hồi',
+    overdue.length > 0 && {
+      key: 'overdue', to: '/owner/check-qr', icon: 'schedule', tone: 'amber',
+      title: `${overdue.length} ca đã bắt đầu nhưng khách chưa check-in`, desc: 'Quét mã hoặc bấm "Khách đã đến" khi khách tới',
     },
     rejectedFacilities.length > 0 && {
-      key: 'rejected', link: '/owner/courts', icon: 'block', tone: 'rose', action: 'Xem lại',
+      key: 'rejected', to: '/owner/facilities', icon: 'block', tone: 'red',
       title: `${rejectedFacilities.length} cơ sở bị từ chối duyệt`, desc: rejectedFacilities.map((item) => item.name).join(', '),
     },
     pendingFacilities.length > 0 && {
-      key: 'pending', link: '/owner/courts', icon: 'hourglass_top', tone: 'amber', action: 'Xem',
+      key: 'pending', to: '/owner/facilities', icon: 'hourglass_top', tone: 'amber',
       title: `${pendingFacilities.length} cơ sở đang chờ admin duyệt`, desc: pendingFacilities.map((item) => item.name).join(', '),
     },
-    inactiveCourts > 0 && {
-      key: 'inactive', link: '/owner/courts', icon: 'build', tone: 'violet', action: 'Mở sân',
-      title: `${inactiveCourts} sân đang tạm ngưng`, desc: 'Mở lại sân khi đã bảo trì xong',
+    count(['off']) > 0 && {
+      key: 'off', to: '/owner/courts', icon: 'build', tone: 'grey',
+      title: `${count(['off'])} sân đang tạm ngưng`, desc: 'Mở lại khi bảo trì xong để nhận khách',
     },
   ].filter(Boolean)
 
-  const formatVND = (num) => (num === null || num === undefined ? '—' : new Intl.NumberFormat('vi-VN').format(Number(num) || 0) + ' Điểm')
-  const formatPercent = (num) => (num === null || num === undefined ? '—' : `${Number(num).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}%`)
-  const statValue = (value, format = (v) => v) => (data ? format(value) : statsLoadError ? '—' : '...')
+  // Khung giờ của lịch cả ngày: từ đơn sớm nhất tới đơn muộn nhất (gồm giờ hiện tại), mặc định 6h–22h
+  const nowHours = dayHours(now)
+  const startHour = Math.max(0, Math.min(6, Math.floor(nowHours), ...todayList.map((b) => Math.floor(dayHours(b.startTime)))))
+  const endHour = Math.min(24, Math.max(22, Math.ceil(nowHours), ...todayList.map((b) => Math.ceil(dayHours(b.endTime) || 24))))
+  const span = endHour - startHour
+  const pct = (hours) => `${((hours - startHour) / span) * 100}%`
+  const hourMarks = Array.from({ length: Math.floor(span / 2) + 1 }, (_, i) => startHour + i * 2)
+
+  const sportCount = {}
+  for (const court of courts?.items || []) {
+    const key = categoryToSportKey(court.categoryName)
+    if (key) sportCount[key] = (sportCount[key] || 0) + 1
+  }
+  const mainSport = Object.keys(sportCount).sort((a, b) => sportCount[b] - sportCount[a]).find((key) => HERO_IMG[key])
+  const heroImage = HERO_IMG[mainSport] || '/sports-bg.jpg'
+  const dateLine = new Intl.DateTimeFormat('vi-VN', { timeZone: VN_TIME_ZONE, weekday: 'long', day: '2-digit', month: '2-digit' }).format(new Date(now))
+  const ownerName = profile?.fullName || ''
 
   return (
-    <div className="snx-page">
-      {/* Top Welcome / Overview Header Banner Hub */}
-      <div className="snx-page-header">
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
-            <span className="snx-page-eyebrow">
-              Vận hành
-            </span>
-            <span style={{ fontSize: '13px', color: '#1E293B', fontWeight: 700 }}>
-              {profile?.fullName ? `Xin chào, ${profile.fullName}` : ''}
-            </span>
-          </div>
-          <h1 className="snx-page-title">
-            Tổng quan
-          </h1>
-          <p className="snx-page-subtitle">
-            {facility?.name ? `${facility.name} • ` : ''}Số liệu {periodDays} ngày gần nhất
-            {data ? ` • ${formatPercent(data.cancellationRate)} đơn bị hủy • ${data.reviewCount || 0} đánh giá (${Number(data.averageRating || 0).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}★)` : ''}
-          </p>
-          {statsLoadError && (
-            <p style={{ margin: '6px 0 0 0', color: '#B91C1C', fontSize: '13px', fontWeight: 700 }}>
-              Không tải được thống kê: {statsLoadError}
+    <div className="snx-page oh-page">
+      {/* Hero tràn mép: ảnh theo môn chính của cơ sở, lời chào + tóm tắt, khách tiếp theo, lối tắt có ảnh */}
+      <section className="oh-hero" aria-label="Lời chào">
+        <img className="oh-hero-photo" src={heroImage} alt="" />
+        <div className="oh-hero-inner">
+          <div className="oh-hero-copy">
+            <span className="oh-hero-eyebrow">{dateLine.charAt(0).toUpperCase() + dateLine.slice(1)} · {toClock(now)}</span>
+            <h1>{greeting(now)}{ownerName ? ',' : ''}{ownerName && <><br /><em>{ownerName}</em></>}</h1>
+            <p className="oh-hero-sub">
+              {bookings
+                ? <>
+                    Hôm nay {facility?.name ? <strong>{facility.name}</strong> : 'sân bạn'} có <strong>{todayList.length} lượt đặt</strong>, còn <strong>{upcoming.length} khách</strong> sắp đến.
+                    {nextGuest ? <> Khách tiếp theo vào lúc <strong>{toClock(nextGuest.startTime)}</strong>.</> : ''}
+                  </>
+                : 'Đang tải lịch hôm nay…'}
             </p>
-          )}
-        </div>
-
-        <div className="owner-header-actions">
-          <div className="owner-segmented" role="group" aria-label="Kỳ thống kê">
-            {PERIOD_OPTIONS.map((days) => (
-              <button key={days} type="button" aria-pressed={periodDays === days} onClick={() => setPeriodDays(days)}>{days} ngày</button>
-            ))}
-          </div>
-          <span className="owner-status-pill" title="Trạng thái hệ thống">
-            <span className="material-symbols-outlined">verified</span>
-            {facility ? `${facility.activeCourtCount}/${facility.courtCount}` : '0/0'} sân sẵn sàng
-            {data?.openReports ? ` • ${data.openReports} khiếu nại mở` : ''}
-          </span>
-        </div>
-      </div>
-
-      {!layoutLoading && !facilityId && <div style={{ marginBottom: 24 }}><NoFacilityState what="nhận khách đặt sân" /></div>}
-
-      {/* 4 thẻ chỉ số chính (cùng phong cách thẻ Admin) */}
-      <div className="owner-kpi-grid">
-        <OwnerKpiCard tone="emerald" label="Số dư khả dụng" icon="account_balance_wallet" value={formatVND(wallet?.availableBalance ?? wallet?.balance)}>
-          <span className="material-symbols-outlined">lock_clock</span>
-          Đang tạm giữ: {formatVND(wallet?.frozenBalance)}
-        </OwnerKpiCard>
-
-        <OwnerKpiCard tone="amber" label={`Đơn đặt sân (${periodDays} ngày)`} icon="receipt_long" value={statValue(data?.totalBookings)} unit="đơn">
-          {data ? `${data.checkedInBookings} đã check-in • ${data.cancelledBookings} đã hủy • ${data.upcomingTodayBookings} đơn sắp tới hôm nay` : 'Đang tải...'}
-        </OwnerKpiCard>
-
-        <OwnerKpiCard tone="blue" label={`Tỷ lệ lấp đầy (${periodDays} ngày)`} icon="pie_chart" value={statValue(data?.occupancyRate, formatPercent)} unit={data ? `(${data.bookedSlots}/${data.sellableSlots} ca)` : undefined}>
-          {(() => {
-            const peak = (data?.bookingsByHour || []).reduce((best, item) => (!best || item.bookings > best.bookings ? item : best), null)
-            return peak?.bookings ? `🔥 Khung giờ đông nhất: ${String(peak.hour).padStart(2, '0')}:00 (${peak.bookings} đơn)` : 'Ca đã có người đặt / ca mở bán'
-          })()}
-        </OwnerKpiCard>
-
-        {/* totalRevenue: giá trị đơn gộp (khách trả + bù voucher − hoàn khiếu nại), chưa trừ phí nền tảng, gồm cả đơn tại quầy */}
-        <OwnerKpiCard tone="teal" label={`Giá trị đơn (gộp, ${periodDays} ngày)`} icon="trending_up" value={statValue(data?.totalRevenue, formatVND)}>
-          <span title="Chưa trừ phí nền tảng, gồm cả đơn trả tại quầy">{data ? `Online ${formatVND(data.onlineRevenue)} • Tại quầy ${formatVND(data.walkInRevenue)}` : 'Chưa trừ phí nền tảng, gồm cả đơn trả tại quầy'}</span>
-        </OwnerKpiCard>
-      </div>
-
-      {/* Tiền thực về ví (đã trừ phí) + tiền thuê sân giải + Shop tại quầy */}
-      {data && (
-        <div className="owner-kpi-grid" style={{ marginTop: 18 }}>
-          <OwnerKpiCard tone="emerald" label={`Thực nhận về ví (${periodDays} ngày)`} icon="savings" value={statValue(data.walletRevenue, formatVND)}>
-            Chờ quyết toán: {formatVND(data.pendingSettlement)} • Phí nền tảng: {formatVND(data.platformFee)}
-          </OwnerKpiCard>
-          {Number(data.tournamentRentRevenue) > 0 && (
-            <OwnerKpiCard tone="amber" label="Thuê sân giải" icon="emoji_events" value={formatVND(data.tournamentRentRevenue)}>
-              Tiền thuê ca sân giải đã về ví (đã trừ phí)
-            </OwnerKpiCard>
-          )}
-          {data.shopRevenue != null && (
-            <OwnerKpiCard tone="blue" label="Shop tại quầy" icon="storefront" value={formatVND(data.shopRevenue)} unit={`(${data.shopOrders || 0} đơn)`}>
-              Tiền mặt tại quầy, không qua ví
-            </OwnerKpiCard>
-          )}
-        </div>
-      )}
-
-      {/* SECTION 1: BIỂU ĐỒ DOANH THU THEO NGÀY & VIỆC CẦN XỬ LÝ */}
-      <div className="owner-section-grid">
-        <RevenueChart days={data?.revenueByDay || []} loading={!data && !statsLoadError} periodDays={periodDays} formatVND={formatVND} />
-
-        {/* Việc cần xử lý (như khung "Yêu cầu quản trị đang chờ xử lý" của Admin) */}
-        <section className="owner-panel owner-panel--attention">
-          <div className="owner-panel-heading">
-            <div>
-              <h3>Việc cần xử lý</h3>
-              <p>Những mục đang chờ bạn hành động</p>
-            </div>
-          </div>
-          <div className="owner-panel-body">
-            {todoItems.length === 0 ? (
-              <div className="owner-item owner-tone--emerald owner-all-good">
-                <span className="material-symbols-outlined">task_alt</span>
-                Mọi thứ đều ổn
-              </div>
-            ) : (
-              todoItems.map((item) => {
-                const Row = item.link ? Link : 'div'
-                return (
-                  <Row key={item.key} {...(item.link ? { to: item.link } : {})} className={`owner-item owner-todo owner-tone--${item.tone}`}>
-                    <span className="owner-item__icon"><span className="material-symbols-outlined">{item.icon}</span></span>
-                    <div className="owner-todo__body">
-                      <div className="owner-todo__title">{item.title}</div>
-                      <div className="owner-todo__desc">{item.desc}</div>
-                    </div>
-                    {item.link && <span className="owner-todo__go">{item.action || 'Xem'}</span>}
-                  </Row>
-                )
-              })
-            )}
-          </div>
-        </section>
-      </div>
-
-      {/* So sánh số đơn theo tháng / quý và giữa các sân trong cơ sở */}
-      {facilityId && (
-        <div className="owner-chart-grid">
-          <BookingComparisonPanel facilityId={facilityId} />
-          <CourtBookingsPanel courts={data?.revenueByCourt} periodDays={periodDays} loading={!data && !statsLoadError} error={statsLoadError} />
-        </div>
-      )}
-      {facilityId && (
-        <CancellationReasonsPanel reasons={data?.cancellationReasons} periodDays={periodDays} loading={!data && !statsLoadError} error={statsLoadError} />
-      )}
-
-      {/* SECTION 2: KHÁCH ĐẶT SÂN HÔM NAY & HIỆU QUẢ TỪNG SÂN */}
-      <div className="owner-section-grid">
-        {/* Khách đặt sân hôm nay */}
-        <section className="owner-panel owner-panel--trend">
-          <div className="owner-panel-heading">
-            <div>
-              <h3>Khách đặt sân hôm nay</h3>
-              <p>{todayList ? `${upcomingToday.length} đơn chờ check-in • ${todayList.length - upcomingToday.length} đã check-in` : 'Đang tải...'}</p>
-            </div>
-            <Link to="/owner/check-qr" className="owner-panel-link">
-              Quét QR Terminal
-              <span className="material-symbols-outlined">arrow_forward</span>
-            </Link>
-          </div>
-
-          <div className="owner-panel-body">
-            {todayList && todayList.length === 0 && <div className="owner-empty">Hôm nay chưa có đơn đặt sân nào.</div>}
-            {(todayList || []).slice(0, TODAY_LIST_LIMIT).map((item) => {
-              const checkedIn = String(item.bookingStatus).toUpperCase() === 'CHECKED_IN'
-              const customer = item.customerName || 'Khách hàng'
-              return (
-                <div key={item.bookingId} className={`owner-item owner-guest owner-tone--${checkedIn ? 'emerald' : 'amber'}`}>
-                  <div className="owner-guest__info">
-                    <div className="owner-guest__avatar">{customer.trim().charAt(0).toUpperCase()}</div>
-                    <div>
-                      <div className="owner-guest__name">
-                        {customer}{item.isWalkIn ? ' (Vãng lai)' : ''}
-                        {item.customerPhone && <small>({item.customerPhone})</small>}
-                      </div>
-                      <div className="owner-guest__meta">{item.courtName}{item.sportName ? ` • ${item.sportName}` : ''}</div>
-                      <div className="owner-guest__time">Khung giờ: <strong>{toClockVN(item.startTime)} - {toClockVN(item.endTime)}</strong></div>
-                    </div>
-                  </div>
-                  <div className="owner-guest__side">
-                    <div className="owner-guest__amount">{formatVND(item.totalAmount)}</div>
-                    {checkedIn
-                      ? <span className="owner-guest__done">✓ Đã check-in</span>
-                      : <Link to="/owner/check-qr" className="owner-guest__action">Quét QR Ngay</Link>}
-                  </div>
-                </div>
-              )
-            })}
-            {todayList && todayList.length > TODAY_LIST_LIMIT && (
-              <Link to="/owner/check-qr" className="owner-panel-link" style={{ justifyContent: 'center' }}>
-                Xem tất cả {todayList.length} đơn hôm nay
-                <span className="material-symbols-outlined">arrow_forward</span>
+            <div className="oh-hero-actions">
+              <Link to="/owner/check-qr" className="oh-btn oh-btn--light">
+                <span className="material-symbols-outlined" aria-hidden="true">qr_code_scanner</span>
+                Quét mã khách
               </Link>
-            )}
-          </div>
-        </section>
-
-        {/* Hiệu quả từng sân (như khung "Môn thể thao phổ biến" của Admin) */}
-        <section className="owner-panel owner-panel--rank">
-          <div className="owner-panel-heading">
-            <div>
-              <h3>Hiệu quả từng sân</h3>
-              <p>Tỷ lệ lấp đầy và doanh thu {periodDays} ngày gần nhất</p>
+              <Link to="/owner/schedule" className="oh-btn oh-btn--ghost">
+                <span className="material-symbols-outlined" aria-hidden="true">person_add</span>
+                Khách đến chơi luôn
+              </Link>
             </div>
-            <Link to="/owner/courts" className="owner-panel-link">Quản lý sân</Link>
           </div>
 
-          <div className="owner-panel-body">
-            {!data && <div className="owner-empty">{statsLoadError ? '—' : 'Đang tải...'}</div>}
-            {data && courtStats.length === 0 && <div className="owner-empty">Chưa có dữ liệu đặt sân trong kỳ.</div>}
-            {courtStats.map((court, index) => {
-              const occupancy = court.sellableSlots ? Math.round((court.bookedSlots / court.sellableSlots) * 100) : 0
-              return (
-                <div key={court.courtId} className={`owner-item owner-tone--${COURT_TONES[index % COURT_TONES.length]}`}>
-                  <div className="owner-court__head">
-                    <span className="owner-court__name"><i className="owner-item__badge">{index + 1}</i>{court.courtName}</span>
-                    <span className="owner-item__pill">Lấp đầy {occupancy}%</span>
-                  </div>
-                  <div className="owner-item__track"><span style={{ width: `${Math.min(occupancy, 100)}%` }} /></div>
-                  <div className="owner-court__meta">
-                    <span>{court.bookings} đơn • {court.bookedSlots}/{court.sellableSlots} ca</span>
-                    <strong>{formatVND(court.revenue)}</strong>
-                  </div>
+          {/* Khách tiếp theo: thẻ kính mờ, check-in tay ngay tại đây */}
+          {firstGuest && (
+            <div className="oh-hero-next" aria-label="Khách tiếp theo">
+              <span className="oh-hero-next-label">
+                {new Date(firstGuest.startTime) <= now ? 'Đã tới giờ, chưa check-in' : `Khách tiếp theo · ${untilText(new Date(firstGuest.startTime) - now)}`}
+              </span>
+              <strong className="oh-hero-next-time">{toClock(firstGuest.startTime)} – {toClock(firstGuest.endTime)}</strong>
+              <span className="oh-hero-next-name">{customerOf(firstGuest)}{firstGuest.isWalkIn ? ' (vãng lai)' : ''}</span>
+              <span className="oh-hero-next-meta">{firstGuest.courtName}{firstGuest.sportName ? ` · ${firstGuest.sportName}` : ''}</span>
+              <div className="oh-hero-next-actions">
+                <button type="button" className="oh-btn oh-btn--light" disabled={checkingIn === firstGuest.bookingId} onClick={() => handleCheckIn(firstGuest)}>
+                  {checkingIn === firstGuest.bookingId ? 'Đang check-in…' : 'Khách đã đến'}
+                </button>
+                {firstGuest.customerPhone && (
+                  <a href={`tel:${firstGuest.customerPhone}`} className="oh-btn oh-btn--ghost oh-btn--icon" aria-label={`Gọi ${customerOf(firstGuest)}, số ${firstGuest.customerPhone}`}>
+                    <span className="material-symbols-outlined" aria-hidden="true">call</span>
+                  </a>
+                )}
+              </div>
+            </div>
+          )}
+
+          <nav className="oh-quick" aria-label="Lối tắt">
+            {QUICK_LINKS.map((q) => (
+              <Link key={q.to} className="oh-quick-card" to={q.to}>
+                <img className="oh-quick-photo" src={q.img} alt="" loading="lazy" />
+                <span className="oh-quick-body">
+                  <span className="oh-quick-head">
+                    <span className="oh-quick-icon material-symbols-outlined" aria-hidden="true">{q.icon}</span>
+                    <span className="oh-quick-title">{q.title}</span>
+                    <span className="oh-quick-arrow material-symbols-outlined" aria-hidden="true">arrow_outward</span>
+                  </span>
+                  <span className="oh-quick-desc">{q.desc}</span>
+                </span>
+              </Link>
+            ))}
+          </nav>
+        </div>
+      </section>
+
+      <div className="oh-wrap">
+        <div className="oh-grid">
+          {/* Tình trạng từng sân lúc này */}
+          <section className="oh-section" aria-labelledby="oh-courts-title">
+            <div className="oh-section-head">
+              <h2 id="oh-courts-title">Các sân lúc này</h2>
+              {courts && courtCards.length > 0 && (
+                <p className="oh-section-meta">
+                  {count(['playing', 'waiting'])} đang có ca · {count(['free', 'soon'])} trống{count(['off']) ? ` · ${count(['off'])} tạm ngưng` : ''}
+                </p>
+              )}
+            </div>
+            {!courts && <p className="oh-muted">Đang tải danh sách sân…</p>}
+            {courts?.error && <p className="oh-error">Không tải được danh sách sân: {courts.error}</p>}
+            {courts && !courts.error && courtCards.length === 0 && (
+              <p className="oh-muted">Cơ sở chưa có sân nào. <Link to="/owner/courts" className="oh-link">Thêm sân</Link></p>
+            )}
+            {courtCards.length > 0 && (
+              <ul className="oh-courts">
+                {courtCards.map(({ court, state }) => (
+                  <li key={court.id} className={`oh-court oh-court--${state.kind}`}>
+                    <div className="oh-court-top">
+                      <span className="oh-court-name">{court.name}</span>
+                      <span className="oh-chip"><span className="oh-dot" aria-hidden="true" />{state.label}</span>
+                    </div>
+                    <span className="oh-court-sport">{court.categoryName}</span>
+                    <span className="oh-court-title">{state.title}</span>
+                    <span className="oh-court-note">{state.note}</span>
+                    {state.progress !== undefined && (
+                      <span className="oh-progress" role="progressbar" aria-label={`Ca của ${court.name}`} aria-valuenow={Math.round(state.progress)} aria-valuemin={0} aria-valuemax={100}>
+                        <span style={{ width: `${state.progress}%` }} />
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          {/* Các khách sắp đến sau khách tiếp theo (khách tiếp theo đã nằm trên hero) */}
+          <section className="oh-section" aria-labelledby="oh-guests-title">
+            <div className="oh-section-head">
+              <h2 id="oh-guests-title">Khách sắp đến</h2>
+              <Link to="/owner/bookings" className="oh-link">Tất cả đơn</Link>
+            </div>
+            {!bookings && <p className="oh-muted">Đang tải…</p>}
+            {bookings?.error && <p className="oh-error">Không tải được đơn hôm nay: {bookings.error}</p>}
+            {bookings && !bookings.error && upcoming.length === 0 && (
+              <p className="oh-muted">Không còn khách nào chờ check-in hôm nay.</p>
+            )}
+            {bookings && !bookings.error && upcoming.length === 1 && (
+              <p className="oh-muted">Chỉ còn khách tiếp theo ở phía trên.</p>
+            )}
+            <ul className="oh-guest-list">
+              {upcoming.slice(1, UPCOMING_LIMIT + 1).map((booking) => {
+                const name = customerOf(booking)
+                const started = new Date(booking.startTime) <= now
+                return (
+                  <li key={booking.bookingId} className="oh-guest">
+                    <span className="oh-avatar" aria-hidden="true">{name.trim().charAt(0).toUpperCase()}</span>
+                    <div className="oh-guest-info">
+                      <span className="oh-guest-name">{name}{booking.isWalkIn ? ' (vãng lai)' : ''}</span>
+                      <span className="oh-guest-meta">{booking.courtName} · {toClock(booking.startTime)} – {toClock(booking.endTime)}</span>
+                    </div>
+                    <span className={`oh-guest-when${started ? ' is-late' : ''}`}>
+                      {started ? 'Đã tới giờ' : untilText(new Date(booking.startTime) - now)}
+                    </span>
+                  </li>
+                )
+              })}
+            </ul>
+            {upcoming.length > UPCOMING_LIMIT + 1 && (
+              <Link to="/owner/bookings" className="oh-link oh-more">Còn {upcoming.length - UPCOMING_LIMIT - 1} khách khác</Link>
+            )}
+          </section>
+        </div>
+
+        {/* Việc cần để ý */}
+        {attention.length > 0 && (
+          <section className="oh-section" aria-labelledby="oh-attention-title">
+            <div className="oh-section-head">
+              <h2 id="oh-attention-title">Cần bạn để ý</h2>
+            </div>
+            <ul className="oh-attention">
+              {attention.map((item) => (
+                <li key={item.key}>
+                  <Link to={item.to} className={`oh-notice oh-notice--${item.tone}`}>
+                    <span className="material-symbols-outlined" aria-hidden="true">{item.icon}</span>
+                    <span>
+                      <span className="oh-notice-title">{item.title}</span>
+                      <span className="oh-notice-desc">{item.desc}</span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {/* Lịch cả ngày theo từng sân */}
+        {courtCards.length > 0 && bookings && !bookings.error && (
+          <section className="oh-section" aria-labelledby="oh-day-title">
+            <div className="oh-section-head">
+              <h2 id="oh-day-title">Lịch cả ngày</h2>
+              <div className="oh-legend">
+                <span><i className="oh-key oh-key--in" />Khách đã đến</span>
+                <span><i className="oh-key oh-key--paid" />Chưa check-in</span>
+                <Link to="/owner/schedule" className="oh-link">Mở lịch đầy đủ</Link>
+              </div>
+            </div>
+            {/* Nền trắng đặc để lịch nổi trên ảnh nền; vạch chia từng giờ theo --oh-span */}
+            <div className="oh-day-panel">
+            <div className="oh-day-scroll">
+              <div className="oh-day" style={{ '--oh-span': span }}>
+                <div className="oh-day-axis">
+                  {hourMarks.map((h) => (
+                    <span key={h} style={{ left: pct(h) }}>{String(h).padStart(2, '0')}:00</span>
+                  ))}
                 </div>
-              )
-            })}
-          </div>
+                {courtCards.map(({ court }) => (
+                  <div key={court.id} className="oh-day-row">
+                    <span className="oh-day-court">{court.name}</span>
+                    <div className="oh-day-track">
+                      {byCourt(court.id).map((b) => {
+                        const from = Math.max(startHour, dayHours(b.startTime))
+                        const to = Math.min(endHour, dayHours(b.endTime) || 24)
+                        return (
+                          <span
+                            key={b.bookingId}
+                            className={`oh-bar${isCheckedIn(b) ? ' oh-bar--in' : ''}`}
+                            style={{ left: pct(from), width: `${((to - from) / span) * 100}%` }}
+                            title={`${customerOf(b)} · ${toClock(b.startTime)} – ${toClock(b.endTime)}`}
+                          >
+                            <strong>{customerOf(b)}</strong>
+                            <span className="oh-bar-time"> · {toClock(b.startTime)} – {toClock(b.endTime)}</span>
+                          </span>
+                        )
+                      })}
+                    </div>
+                  </div>
+                ))}
+                {nowHours >= startHour && nowHours <= endHour && (
+                  <span className="oh-now" style={{ left: `calc(var(--oh-court-col) + (100% - var(--oh-court-col)) * ${(nowHours - startHour) / span})` }} aria-hidden="true">
+                    <span className="oh-now-label">{toClock(now)}</span>
+                  </span>
+                )}
+              </div>
+            </div>
+            </div>
+          </section>
+        )}
 
-          <Link to="/owner/schedule" className="owner-panel-footer">
-            <span className="material-symbols-outlined">calendar_month</span>
-            Xem chi tiết lưới lịch {facility?.courtCount ?? 0} Sân
+        {/* Tiền hôm nay + số dư ví; số liệu theo kỳ ở trang Thống kê */}
+        <section className="oh-money">
+          <p>
+            {stats ? <>Giá trị đơn hôm nay <strong>{formatPoints(stats.totalRevenue)}</strong></> : 'Chưa tải được số liệu hôm nay'}
+            {wallet ? <> · ví đang có <strong>{formatPoints(wallet.availableBalance ?? wallet.balance)}</strong> có thể rút</> : ''}
+          </p>
+          <Link to="/owner/statistics" className="oh-link">
+            Xem thống kê kinh doanh
+            <span className="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
           </Link>
         </section>
       </div>
-
-      {/* SECTION 3: BẢNG THỐNG KÊ DOANH THU TỪNG SÂN CON (?from&to) */}
-      {facilityId && (
-        <CourtRevenueTablePanel
-          facilityId={facilityId}
-          periodDays={periodDays}
-          dashboardCourts={data?.revenueByCourt}
-          dashboardLoading={!data && !statsLoadError}
-          dashboardError={statsLoadError}
-          formatVND={formatVND}
-        />
-      )}
     </div>
-  )
-}
-
-function CourtRevenueTablePanel({ facilityId, periodDays, dashboardCourts, dashboardLoading, dashboardError, formatVND }) {
-  const defaultFrom = daysAgoVN(periodDays - 1)
-  const defaultTo = todayVN()
-  const [rangeState, setRangeState] = useState({ periodDays, from: defaultFrom, to: defaultTo })
-  const activeFrom = rangeState.periodDays === periodDays ? rangeState.from : defaultFrom
-  const activeTo = rangeState.periodDays === periodDays ? rangeState.to : defaultTo
-  const isCustomRange = activeFrom !== defaultFrom || activeTo !== defaultTo
-  const invalidRange = Boolean(activeFrom && activeTo && activeFrom > activeTo)
-
-  const customKey = isCustomRange && !invalidRange ? `${facilityId}|${activeFrom}|${activeTo}` : ''
-  const [customResult, setCustomResult] = useState({ key: '', courts: [], error: '' })
-
-  useEffect(() => {
-    if (!customKey) return undefined
-    let cancelled = false
-    getOwnerDashboard({ facilityId, from: activeFrom || undefined, to: activeTo || undefined })
-      .then((res) => !cancelled && setCustomResult({ key: customKey, courts: res?.revenueByCourt || [], error: '' }))
-      .catch((error) => !cancelled && setCustomResult({ key: customKey, courts: [], error: error.message }))
-    return () => {
-      cancelled = true
-    }
-  }, [customKey, facilityId, activeFrom, activeTo])
-
-  const loading = isCustomRange ? Boolean(customKey) && customResult.key !== customKey : dashboardLoading
-  const error = invalidRange
-    ? 'Ngày kết thúc phải bằng hoặc sau ngày bắt đầu.'
-    : isCustomRange
-    ? customResult.key === customKey
-      ? customResult.error
-      : ''
-    : dashboardError
-  const rawCourts = isCustomRange ? (customResult.key === customKey ? customResult.courts : []) : dashboardCourts || []
-  const rows = rawCourts.slice().sort((a, b) => (Number(b.revenue) || 0) - (Number(a.revenue) || 0))
-  const totalBookings = rows.reduce((sum, item) => sum + (Number(item.bookings) || 0), 0)
-  const totalBookedSlots = rows.reduce((sum, item) => sum + (Number(item.bookedSlots) || 0), 0)
-  const totalSellableSlots = rows.reduce((sum, item) => sum + (Number(item.sellableSlots) || 0), 0)
-  const totalRevenue = rows.reduce((sum, item) => sum + (Number(item.revenue) || 0), 0)
-  const totalOccupancy = totalSellableSlots ? Math.round((totalBookedSlots / totalSellableSlots) * 100) : 0
-
-  return (
-    <section className="owner-panel owner-panel--trend" aria-label="Bảng thống kê doanh thu từng sân con">
-      <div className="owner-panel-heading">
-        <div>
-          <h3>Thống kê doanh thu từng sân con</h3>
-          <p>
-            Chi tiết số đơn, tỷ lệ lấp đầy và doanh thu từng sân từ {activeFrom || '—'} đến {activeTo || '—'}
-          </p>
-        </div>
-        <div className="owner-court-table-filters">
-          <label>
-            Từ ngày
-            <input
-              type="date"
-              value={activeFrom}
-              onChange={(e) => setRangeState({ periodDays, from: e.target.value, to: activeTo })}
-            />
-          </label>
-          <label>
-            Đến ngày
-            <input
-              type="date"
-              value={activeTo}
-              onChange={(e) => setRangeState({ periodDays, from: activeFrom, to: e.target.value })}
-            />
-          </label>
-          {isCustomRange && (
-            <button
-              type="button"
-              className="owner-court-table-reset"
-              onClick={() => setRangeState({ periodDays, from: defaultFrom, to: defaultTo })}
-            >
-              Theo kỳ ({periodDays} ngày)
-            </button>
-          )}
-        </div>
-      </div>
-
-      <div className="owner-panel-body">
-        {error ? (
-          <div className="owner-empty" style={{ color: '#B91C1C' }} role="alert">
-            {error}
-          </div>
-        ) : loading && !rows.length ? (
-          <div className="owner-empty">Đang tải thống kê doanh thu từng sân con...</div>
-        ) : rows.length === 0 ? (
-          <div className="owner-empty">Chưa có dữ liệu doanh thu từng sân trong khoảng thời gian này.</div>
-        ) : (
-          <div className="owner-court-table-wrap">
-            <table className="owner-court-table">
-              <thead>
-                <tr>
-                  <th>Sân con</th>
-                  <th>Số đơn</th>
-                  <th>Ca đã đặt / Mở bán</th>
-                  <th>Tỷ lệ lấp đầy</th>
-                  <th>Doanh thu</th>
-                </tr>
-              </thead>
-              <tbody style={loading ? { opacity: 0.55 } : undefined}>
-                {rows.map((court, idx) => {
-                  const occ = court.sellableSlots ? Math.round((Number(court.bookedSlots || 0) / court.sellableSlots) * 100) : 0
-                  return (
-                    <tr key={court.courtId || `${court.courtName}-${idx}`}>
-                      <td><strong>{court.courtName || '—'}</strong></td>
-                      <td>{Number(court.bookings || 0).toLocaleString('vi-VN')}</td>
-                      <td>{Number(court.bookedSlots || 0).toLocaleString('vi-VN')} / {Number(court.sellableSlots || 0).toLocaleString('vi-VN')}</td>
-                      <td>{occ}%</td>
-                      <td><strong>{formatVND(court.revenue)}</strong></td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-              <tfoot>
-                <tr>
-                  <th>Tổng cộng ({rows.length} sân)</th>
-                  <th>{totalBookings.toLocaleString('vi-VN')}</th>
-                  <th>{totalBookedSlots.toLocaleString('vi-VN')} / {totalSellableSlots.toLocaleString('vi-VN')}</th>
-                  <th>{totalOccupancy}%</th>
-                  <th>{formatVND(totalRevenue)}</th>
-                </tr>
-              </tfoot>
-            </table>
-          </div>
-        )}
-      </div>
-    </section>
   )
 }

@@ -1,81 +1,233 @@
+import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useApi } from '../../hooks/useApi.js'
+import { useSport } from '../Context/sportContext.js'
+import { categoryToSportKey } from '../../api/player/facilityApi.js'
+import { sportStyle } from '../Context/sportStyle.js'
 import { getRecommendedCourts, getRecommendedLfgs, getRecommendedTournaments } from '../../api/player/recommendationApi.js'
+import { extractLfgTeamInfo, lfgSkillLabel } from '../../api/player/lfgApi.js'
 import { buildPaymentState, vnClock, vnDayLabel } from '../Booking/AIChat/aiRealBooking.js'
-import { RecommendedLfgCard } from '../LFG/RecommendedLfg.jsx'
 
-// Gợi ý trên trang chủ theo khảo sát người chơi: kèo phù hợp, sân có ca trống trong giờ rảnh, giải hợp Elo.
-// Mỗi khối tự ẩn khi lỗi / không có dữ liệu để không làm vỡ trang chủ.
+// Gợi ý trên trang chủ theo khảo sát người chơi, chia 3 nhóm: kèo phù hợp, sân trống trong giờ rảnh, giải hợp Elo.
+// Lọc theo môn đang chọn như các khu khác. Chờ cả 3 yêu cầu xong mới chọn nhóm mặc định để nội dung không nhảy.
 const money = (value) => `${new Intl.NumberFormat('vi-VN').format(Number(value) || 0)} Điểm`
 const TIER = { AMATEUR: 'Phong trào', SEMI_PRO: 'Bán chuyên', PRO: 'Chuyên nghiệp' }
+const when = (iso) => (iso ? `${vnClock(iso)} · ${vnDayLabel(iso)}` : '—')
+const sportKeyOf = (name) => categoryToSportKey(name || '')
+// Số ngày còn lại tới hạn (làm tròn lên); null nếu không có ngày
+const daysLeft = (iso) => {
+  const at = new Date(iso).getTime()
+  return Number.isFinite(at) ? Math.ceil((at - Date.now()) / 86400000) : null
+}
 
-function Block({ title, icon, link, linkLabel, children }) {
+// Lỗi tải của một khu trên Trang chủ + nút "Thử lại" (Dashboard dùng chung)
+export function ZoneError({ children, onRetry }) {
   return (
-    <section className="snx-card" style={{ padding: 18, marginBottom: 20 }}>
-      <div className="snx-row" style={{ marginBottom: 10 }}>
-        <h2 className="snx-card-title" style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 16 }}>
-          <span className="material-symbols-outlined" style={{ color: '#15803d' }}>{icon}</span>{title}
-        </h2>
-        <span className="snx-spacer" />
-        {link && <Link className="snx-btn snx-btn--ghost snx-btn--sm" to={link}>{linkLabel}</Link>}
+    <div className="hm-note hm-note--error" role="alert">
+      <span className="material-symbols-outlined" aria-hidden="true">error</span>
+      <div>
+        {children}
+        <div style={{ marginTop: 10 }}>
+          <button type="button" className="hm-btn hm-btn--sm" onClick={onRetry}>Thử lại</button>
+        </div>
       </div>
-      {children}
-    </section>
+    </div>
   )
 }
 
-export default function HomeRecommendations() {
+// Dải đầu thẻ: nền màu môn, tên môn chữ màu đậm (thẻ ngoài đã gắn sportStyle)
+function SportBand({ sportName, children }) {
+  return (
+    <div className="hm-card-band">
+      <span className="hm-sport">{sportName || 'Môn khác'}</span>
+      {children}
+    </div>
+  )
+}
+
+// Kèo gợi ý (GET /lfgs/recommended → { card, score, reasons[] })
+function LfgCard({ item }) {
   const navigate = useNavigate()
+  const c = item.card || {}
+  const team = extractLfgTeamInfo(c)
+  const score = Math.round(Number(item.score) || 0)
+  return (
+    <article className="hm-card hm-card--sport" style={sportStyle(sportKeyOf(c.sportName))}>
+      <SportBand sportName={`${c.sportName || ''}${c.format ? ` · ${c.format}` : ''}`}>
+        <span className="hm-badge hm-badge--match" title="Mức phù hợp với hồ sơ và khảo sát của bạn">Hợp {score}%</span>
+      </SportBand>
+      <div className="hm-card-body">
+        <strong className="hm-card-title">{when(c.startTime)}</strong>
+        <span className="hm-card-meta">
+          {[c.facilityName, c.distanceKm != null && `${Number(c.distanceKm).toFixed(1)} km`, `còn ${c.remainingSlots}/${c.totalSlots} suất`].filter(Boolean).join(' · ')}
+        </span>
+        <span className="hm-card-meta">
+          {[
+            c.skillLevelTag && lfgSkillLabel(c.skillLevelTag),
+            team.isTeamMatch
+              ? `${team.hostTeamName || 'Đội chủ kèo'} vs ${team.challengerTeamName || 'Chờ đối thủ'}`
+              : c.hostName && `Chủ kèo ${c.hostName}`,
+          ].filter(Boolean).join(' · ')}
+        </span>
+        {item.reasons?.length > 0 && <span className="hm-card-why">{item.reasons.slice(0, 2).join(' · ')}</span>}
+        <div className="hm-card-foot">
+          <span className="hm-card-price">{money(c.pricePerPerson)}/người</span>
+          <button type="button" className="hm-btn hm-btn--sm hm-btn--primary" onClick={() => navigate(`/flash-claim?cardId=${encodeURIComponent(c.id)}`)}>
+            {c.requireApproval ? 'Xin vào kèo' : 'Nhận suất'}
+          </button>
+        </div>
+      </div>
+    </article>
+  )
+}
+
+function CourtCard({ c }) {
+  const navigate = useNavigate()
+  return (
+    <article className="hm-card hm-card--sport" style={sportStyle(sportKeyOf(c.sportName))}>
+      <SportBand sportName={c.sportName}>
+        {c.distanceKm != null && <span className="hm-badge">{Number(c.distanceKm).toFixed(1)} km</span>}
+      </SportBand>
+      <div className="hm-card-body">
+        <strong className="hm-card-title">{vnClock(c.startTime)} – {vnClock(c.endTime)} · {vnDayLabel(c.startTime)}</strong>
+        <span className="hm-card-meta">{[c.facilityName, c.courtName].filter(Boolean).join(' · ')}</span>
+        {c.address && <span className="hm-card-meta">{c.address}</span>}
+        <div className="hm-card-foot">
+          <span className="hm-card-price">{money(c.price)}</span>
+          <button type="button" className="hm-btn hm-btn--sm hm-btn--primary" onClick={() => navigate('/split-payment', { state: buildPaymentState(c, c) })}>Đặt ca này</button>
+        </div>
+      </div>
+    </article>
+  )
+}
+
+// Giải gợi ý: một dòng trong danh sách (không đóng khung), ngăn bằng đường kẻ mảnh
+function TournamentRow({ t, showReason }) {
+  const left = t.registrationDeadline ? daysLeft(t.registrationDeadline) : null
+  const urgent = left != null && left >= 0 && left <= 3
+  const tier = TIER[t.tier] || t.tier
+  return (
+    <li className="hm-list-row" style={sportStyle(sportKeyOf(t.sportName))}>
+      <div className="hm-list-main">
+        <span className="hm-list-kicker">{[t.sportName || 'Môn khác', tier].filter(Boolean).join(' · ')}</span>
+        <Link className="hm-list-title" to={`/tournament?tournamentId=${encodeURIComponent(t.tournamentId)}`}>{t.name}</Link>
+        <span className="hm-card-meta">
+          {[t.facilityName, t.startDate && `Khởi tranh ${new Date(t.startDate).toLocaleDateString('vi-VN')}`].filter(Boolean).join(' · ')}
+        </span>
+        {showReason && t.reason && <span className="hm-card-why">{t.reason}</span>}
+      </div>
+      <div className="hm-list-side">
+        {urgent ? (
+          <span className="hm-badge hm-badge--warn">{left === 0 ? 'Hạn đăng ký hôm nay' : `Còn ${left} ngày đăng ký`}</span>
+        ) : (
+          t.registrationDeadline && (
+            <span className="hm-card-meta">Hạn đăng ký {new Date(t.registrationDeadline).toLocaleDateString('vi-VN')}</span>
+          )
+        )}
+        <span className="hm-list-arrow material-symbols-outlined" aria-hidden="true">chevron_right</span>
+      </div>
+    </li>
+  )
+}
+
+export default function HomeRecommendations({ level }) {
+  const { isSportActive, isAllActive, selectAllSports, SPORTS_LIST } = useSport()
   const lfgs = useApi(getRecommendedLfgs, [], { initialData: [] })
-  const courts = useApi(() => getRecommendedCourts(6), [], { initialData: [] })
+  const courts = useApi(() => getRecommendedCourts(8), [], { initialData: [] })
   const tournaments = useApi(() => getRecommendedTournaments(4), [], { initialData: [] })
-  const lfgItems = (lfgs.error ? [] : lfgs.data || []).slice(0, 3)
-  const courtItems = courts.error ? [] : courts.data || []
-  const tournamentItems = tournaments.error ? [] : tournaments.data || []
+  const [picked, setPicked] = useState(null)
+
+  // Môn lạ (không nhận ra khóa) chỉ hiện khi xem tất cả môn
+  const bySport = (name) => {
+    const key = sportKeyOf(name)
+    return key ? isSportActive(key) : isAllActive
+  }
+  const sources = [
+    { key: 'lfg', label: 'Kèo hợp bạn', api: lfgs, items: (lfgs.data || []).filter((i) => bySport(i.card?.sportName)).slice(0, 8) },
+    { key: 'courts', label: 'Sân trống giờ bạn rảnh', api: courts, items: (courts.data || []).filter((c) => bySport(c.sportName)) },
+    { key: 'tournaments', label: 'Giải đấu hợp bạn', api: tournaments, items: (tournaments.data || []).filter((t) => bySport(t.sportName)) },
+  ]
+  const tabs = sources.filter((s) => !s.api.error && s.items.length > 0)
+  const active = tabs.find((t) => t.key === picked) || tabs[0]
+
+  const settled = !lfgs.loading && !courts.loading && !tournaments.loading
+  // Đã xong lượt tải đầu: từ đó giữ thẻ đang xem khi bấm Thử lại (không quay về khung đang tải)
+  const [hasSettled, setHasSettled] = useState(false)
+  if (settled && !hasSettled) setHasSettled(true)
+  const failed = sources.filter((s) => s.api.error)
+  const hiddenByFilter = !isAllActive && sources.some((s) => !s.api.error && (s.api.data || []).length > 0)
+  const errorText = [...new Set(failed.map((s) => s.api.error))].join(' ')
+  const retryFailed = () => failed.forEach((s) => s.api.refresh())
+
+  // Lý do giống hệt nhau trên mọi thẻ giải thì nói một lần ở đầu khu
+  const tournamentReasons = new Set((active?.key === 'tournaments' ? active.items : []).map((t) => t.reason).filter(Boolean))
+  const sharedReason = active?.key === 'tournaments' && active.items.length > 1 && tournamentReasons.size === 1 ? [...tournamentReasons][0] : ''
 
   return (
-    <>
-      {lfgItems.length > 0 && (
-        <Block title="Kèo phù hợp với bạn" icon="auto_awesome" link="/community" linkLabel="Xem trên sàn ghép trận">
-          <div className="snx-grid snx-grid--3">{lfgItems.map((item) => <RecommendedLfgCard key={item.card?.id} item={item} compact />)}</div>
-        </Block>
-      )}
-      {courtItems.length > 0 && (
-        <Block title="Sân trống trong giờ rảnh của bạn" icon="event_available" link="/court-finder" linkLabel="Tìm sân khác">
-          <div className="snx-list">
-            {courtItems.map((c) => (
-              <div key={c.courtSlotId} className="snx-list-item">
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <strong style={{ fontSize: 14 }}>{c.facilityName}</strong>
-                  <div className="snx-muted">
-                    {[c.sportName, c.courtName, `${vnClock(c.startTime)} – ${vnClock(c.endTime)} ${vnDayLabel(c.startTime)}`, c.distanceKm != null && `${Number(c.distanceKm).toFixed(1)} km`].filter(Boolean).join(' · ')}
-                  </div>
-                </div>
-                <strong style={{ fontSize: 14 }}>{money(c.price)}</strong>
-                <button type="button" className="snx-btn snx-btn--primary snx-btn--sm" onClick={() => navigate('/split-payment', { state: buildPaymentState(c, c) })}>Đặt ca</button>
-              </div>
+    <section className="hm-section" aria-label="Gợi ý cho bạn">
+      <div className="hm-head">
+        <div className="hm-head-copy">
+          <h2>{hasSettled && tabs.length === 1 ? `Gợi ý cho bạn · ${tabs[0].label}` : 'Gợi ý cho bạn'}</h2>
+          {level && <p className="hm-level">Gợi ý theo trình của bạn: {level}</p>}
+          {sharedReason && <p>{sharedReason}</p>}
+        </div>
+        {hasSettled && tabs.length > 1 && (
+          <div className="hm-tabs" role="group" aria-label="Loại gợi ý">
+            {tabs.map((t) => (
+              <button key={t.key} type="button" className="hm-tab" aria-pressed={t.key === active.key} onClick={() => setPicked(t.key)}>
+                {t.label}<small>{t.items.length}</small>
+              </button>
             ))}
           </div>
-        </Block>
+        )}
+      </div>
+
+      {!hasSettled && (
+        <div className="hm-cards" aria-busy="true" aria-label="Đang tải gợi ý">
+          <div className="hm-skeleton" style={{ height: 210 }} />
+          <div className="hm-skeleton" style={{ height: 210 }} />
+          <div className="hm-skeleton" style={{ height: 210 }} />
+        </div>
       )}
-      {tournamentItems.length > 0 && (
-        <Block title="Giải đấu hợp với bạn" icon="emoji_events" link="/tournament" linkLabel="Xem giải">
-          <div className="snx-list">
-            {tournamentItems.map((t) => (
-              <div key={t.tournamentId} className="snx-list-item">
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <strong style={{ fontSize: 14 }}>{t.name}</strong>
-                  <div className="snx-muted">
-                    {[t.sportName, t.facilityName, TIER[t.tier] || t.tier, t.registrationDeadline && `Hạn đăng ký ${new Date(t.registrationDeadline).toLocaleDateString('vi-VN')}`].filter(Boolean).join(' · ')}
-                  </div>
-                  {t.reason && <div style={{ fontSize: 12.5, color: '#15803d', marginTop: 2 }}>{t.reason}</div>}
-                </div>
-                <button type="button" className="snx-btn snx-btn--secondary snx-btn--sm" onClick={() => navigate(`/tournament?tournamentId=${encodeURIComponent(t.tournamentId)}`)}>Xem giải</button>
-              </div>
-            ))}
+
+      {settled && !tabs.length && failed.length === sources.length && (
+        <ZoneError onRetry={retryFailed}>Không tải được gợi ý: {errorText}</ZoneError>
+      )}
+      {settled && !tabs.length && failed.length < sources.length && (
+        hiddenByFilter ? (
+          <div className="hm-note">
+            Không có gợi ý nào cho môn đang chọn.
+            <button type="button" className="hm-btn hm-btn--sm" onClick={selectAllSports}>Xem tất cả {SPORTS_LIST.length} môn</button>
           </div>
-        </Block>
+        ) : (
+          <div className="hm-note">
+            Chưa có kèo, sân hay giải nào hợp với bạn lúc này. Khảo sát trình độ và giờ rảnh càng đầy đủ, gợi ý càng sát.
+            <div className="hm-note-actions">
+              <Link className="hm-btn hm-btn--sm hm-btn--primary" to="/community">Xem kèo đang mở</Link>
+              <Link className="hm-btn hm-btn--sm hm-btn--ghost" to="/assessment">Cập nhật khảo sát</Link>
+            </div>
+          </div>
+        )
       )}
-    </>
+
+      {hasSettled && active && active.key !== 'tournaments' && (
+        <div className="hm-cards" aria-label={active.label}>
+          {active.key === 'lfg' && active.items.map((item) => <LfgCard key={item.card?.id} item={item} />)}
+          {active.key === 'courts' && active.items.map((c) => <CourtCard key={c.courtSlotId} c={c} />)}
+        </div>
+      )}
+      {hasSettled && active?.key === 'tournaments' && (
+        <ul className="hm-list" aria-label={active.label}>
+          {active.items.map((t) => <TournamentRow key={t.tournamentId} t={t} showReason={!sharedReason} />)}
+        </ul>
+      )}
+
+      {settled && tabs.length > 0 && failed.length > 0 && (
+        <p className="hm-inline-warn" role="status">
+          Một số gợi ý chưa tải được.{' '}
+          <button type="button" className="hm-link-btn" onClick={retryFailed}>Thử lại</button>
+        </p>
+      )}
+    </section>
   )
 }

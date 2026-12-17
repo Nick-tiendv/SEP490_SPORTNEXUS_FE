@@ -11,14 +11,14 @@ import { confirmAiLfg } from '../../../api/player/aiApi.js'
 import { handleInsufficientBalance } from '../../Wallet/insufficientBalance.js'
 
 const cardStyle = { marginTop: 8, padding: '10px 12px', border: '1px solid #E5E7EB', borderRadius: 12, background: '#fff' }
-const chipStyle = { padding: '6px 10px', borderRadius: 10, border: '1px solid #A7F3D0', background: '#ECFDF5', color: '#065F46', fontSize: 12, fontWeight: 700, cursor: 'pointer', textAlign: 'left' }
+const chipStyle = { padding: '6px 10px', borderRadius: 12, border: '1px solid #A7F3D0', background: '#ECFDF5', color: '#065F46', fontSize: 13, fontWeight: 700, cursor: 'pointer', textAlign: 'left' }
 const activeChip = { ...chipStyle, border: '2px solid #059669', background: '#D1FAE5' }
 // Ca / kèo / giải BE báo isAvailable = false (tính lại khi tải lịch sử): làm mờ, không bấm được
 const goneChip = { ...chipStyle, opacity: 0.5, cursor: 'not-allowed', textDecoration: 'line-through', border: '1px solid #D1D5DB', background: '#F3F4F6', color: '#6B7280' }
 const goneCard = { ...cardStyle, opacity: 0.6 }
 const isGone = (item) => item?.isAvailable === false
-const primaryBtn = { padding: '7px 12px', borderRadius: 10, border: 'none', background: '#15803D', color: '#fff', fontSize: 12, fontWeight: 800, cursor: 'pointer' }
-const inputStyle = { padding: '6px 8px', borderRadius: 8, border: '1px solid #D1D5DB', fontSize: 12 }
+const primaryBtn = { padding: '7px 12px', borderRadius: 12, border: 'none', background: '#15803D', color: '#fff', fontSize: 13, fontWeight: 800, cursor: 'pointer' }
+const inputStyle = { padding: '6px 8px', borderRadius: 8, border: '1px solid #D1D5DB', fontSize: 13 }
 const TIER_TEXT = { AMATEUR: 'Phong trào', SEMI_PRO: 'Bán chuyên', PRO: 'Chuyên nghiệp' }
 const isGuid = value => /^[0-9a-f-]{36}$/i.test(String(value || ''))
 
@@ -39,7 +39,7 @@ function LfgSlotAction({ slot, messageId, intent, onDone, onRefresh }) {
     setBusy(true)
     try {
       await confirmAiLfg(messageId, body)
-      toast.success('Đã mở kèo! Hệ thống báo cho những người chơi phù hợp.')
+      toast.success('Đã mở kèo. Hệ thống báo cho những người chơi phù hợp.')
       window.dispatchEvent(new Event('escrow_balance_updated'))
       onDone?.('lfg')
     } catch (error) {
@@ -57,8 +57,8 @@ function LfgSlotAction({ slot, messageId, intent, onDone, onRefresh }) {
   }
 
   return (
-    <div style={{ marginTop: 8, padding: 8, borderRadius: 10, background: '#F9FAFB', border: '1px dashed #D1D5DB', display: 'grid', gap: 6 }}>
-      <div style={{ fontSize: 12, fontWeight: 700, color: '#111827' }}>
+    <div style={{ marginTop: 8, padding: 8, borderRadius: 12, background: '#F9FAFB', border: '1px dashed #D1D5DB', display: 'grid', gap: 6 }}>
+      <div style={{ fontSize: 13, fontWeight: 700, color: '#111827' }}>
         {slot.courtName} • {vnClock(slot.startTime)} - {vnClock(slot.endTime)} {vnDayLabel(slot.startTime)} • {formatVnd(slot.price)}
       </div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
@@ -69,7 +69,7 @@ function LfgSlotAction({ slot, messageId, intent, onDone, onRefresh }) {
         </select>
         <input style={{ ...inputStyle, flex: '1 1 140px' }} maxLength={300} placeholder="Ghi chú (không bắt buộc)" value={description} onChange={e => setDescription(e.target.value)} />
       </div>
-      <div style={{ fontSize: 11, color: '#6B7280' }}>
+      <div style={{ fontSize: 13, color: '#6B7280' }}>
         Kèo phải mở trước giờ chơi một khoảng tối thiểu. Tới mốc chốt mà chưa đủ người thì kèo tự hủy và hoàn tiền.
       </div>
       <div style={{ display: 'flex', gap: 6 }}>
@@ -92,7 +92,7 @@ export default function AiSuggestions({ facilities, lfgCards, tournaments, messa
       {courts.map((f) => (
         <div key={f.facilityId} style={cardStyle}>
           <div style={{ fontWeight: 800, color: '#111827' }}>{f.facilityName}</div>
-          <div style={{ fontSize: 12, color: '#6B7280', margin: '2px 0 8px' }}>
+          <div style={{ fontSize: 13, color: '#6B7280', margin: '2px 0 8px' }}>
             {f.sportName}
             {f.address ? ` • ${f.address}` : ''}
             {f.distanceKm != null ? ` • ${Number(f.distanceKm).toFixed(1)} km` : ''} • từ {formatVnd(f.minPricePerHour ?? f.minPrice)}/giờ
@@ -104,7 +104,7 @@ export default function AiSuggestions({ facilities, lfgCards, tournaments, messa
                 onClick={() => (createLfg ? setPicked(picked === s.courtSlotId ? null : s.courtSlotId) : onBookSlot(f, s))}
                 title={isGone(s) ? 'Ca này không còn trống' : createLfg ? 'Mở kèo ở ca này' : 'Đặt ca này (sang màn thanh toán)'}>
                 {vnClock(s.startTime)}–{vnClock(s.endTime)} {vnDayLabel(s.startTime).slice(0, 5)}
-                <span style={{ display: 'block', fontSize: 11, fontWeight: 600, color: '#047857' }}>
+                <span style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#047857' }}>
                   {s.courtName} • {formatVnd(s.price)}
                 </span>
               </button>
@@ -120,7 +120,7 @@ export default function AiSuggestions({ facilities, lfgCards, tournaments, messa
           <div style={{ fontWeight: 800, color: '#111827' }}>
             {c.sportName} tại {c.facilityName}
           </div>
-          <div style={{ fontSize: 12, color: '#6B7280', margin: '2px 0 8px' }}>
+          <div style={{ fontSize: 13, color: '#6B7280', margin: '2px 0 8px' }}>
             {vnClock(c.startTime)} - {vnClock(c.endTime)} {vnDayLabel(c.startTime)} • còn {c.remainingSlots} suất • {formatVnd(c.pricePerPerson)}/người
             {c.skillLevelTag ? ` • ${lfgSkillLabel(c.skillLevelTag)}` : ''} • chủ kèo {c.hostName}
           </div>
@@ -135,8 +135,8 @@ export default function AiSuggestions({ facilities, lfgCards, tournaments, messa
       ))}
       {events.map((t) => (
         <div key={t.tournamentId} style={isGone(t) ? goneCard : cardStyle}>
-          <div style={{ fontWeight: 800, color: '#111827' }}>🏆 {t.name}</div>
-          <div style={{ fontSize: 12, color: '#6B7280', margin: '2px 0 8px' }}>
+          <div style={{ fontWeight: 800, color: '#111827' }}>{t.name}</div>
+          <div style={{ fontSize: 13, color: '#6B7280', margin: '2px 0 8px' }}>
             {[t.sportName, t.facilityName, TIER_TEXT[String(t.tier || '').toUpperCase()],
               t.startDate && `Khai mạc ${vnDayLabel(t.startDate)}`,
               t.registrationDeadline && `Hạn đăng ký ${vnDayLabel(t.registrationDeadline)}`,

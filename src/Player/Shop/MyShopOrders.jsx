@@ -63,26 +63,24 @@ export default function MyShopOrders() {
         <div className="snx-empty"><span className="material-symbols-outlined">shopping_bag</span>Bạn chưa đặt sản phẩm nào. Xem shop ở trang chi tiết sân.<div className="snx-row" style={{ justifyContent: 'center', marginTop: 12 }}><Link className="snx-btn snx-btn--primary" to="/court-finder">Tìm sân</Link></div></div>
       )}
       {orders.data?.length > 0 && (
-        <div className="snx-card">
-          <div className="snx-list">
-            {orders.data.map((o) => {
-              const key = String(o.status).toUpperCase()
-              const [label, tone] = SHOP_ORDER_STATUS[key] || [o.status, 'gray']
-              return (
-                <div key={o.id} className="snx-list-item">
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <strong style={{ fontSize: 14 }}>{o.quantity} × {o.productName}</strong>
-                    <div className="snx-muted">{o.facilityName} · {dateTime(o.createdAt)}{o.note ? ` · ${o.note}` : ''}</div>
-                    {/* Đơn chưa nhận quá 24 giờ kể từ lúc đặt sẽ tự hủy */}
-                    {(key === 'PENDING' || key === 'READY') && o.createdAt && <div className="snx-muted">Hạn nhận: {dateTime(new Date(new Date(o.createdAt).getTime() + 24 * 3600 * 1000))}</div>}
-                  </div>
-                  <strong style={{ fontSize: 14 }}>{money(o.totalAmount)}</strong>
-                  <span className={`snx-badge snx-badge--${tone}`}>{label}</span>
-                  {key === 'PENDING' && <button type="button" className="snx-btn snx-btn--ghost snx-btn--sm" disabled={busyId === o.id} onClick={() => cancel(o)}>{busyId === o.id ? 'Đang hủy…' : 'Hủy'}</button>}
+        <div className="snx-list" style={{ borderTop: '1px solid var(--snx-player-line-2)' }}>
+          {orders.data.map((o) => {
+            const key = String(o.status).toUpperCase()
+            const [label, tone] = SHOP_ORDER_STATUS[key] || [o.status, 'gray']
+            return (
+              <div key={o.id} className="snx-list-item">
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <strong style={{ fontSize: 14 }}>{o.quantity} × {o.productName}</strong>
+                  <div className="snx-muted">{o.facilityName} · {dateTime(o.createdAt)}{o.note ? ` · ${o.note}` : ''}</div>
+                  {/* Đơn chưa nhận quá 24 giờ kể từ lúc đặt sẽ tự hủy */}
+                  {(key === 'PENDING' || key === 'READY') && o.createdAt && <div className="snx-muted">Hạn nhận: {dateTime(new Date(new Date(o.createdAt).getTime() + 24 * 3600 * 1000))}</div>}
                 </div>
-              )
-            })}
-          </div>
+                <strong style={{ fontSize: 14 }}>{money(o.totalAmount)}</strong>
+                <span className={`snx-badge snx-badge--${tone}`}>{label}</span>
+                {key === 'PENDING' && <button type="button" className="snx-btn snx-btn--ghost snx-btn--sm" disabled={busyId === o.id} onClick={() => cancel(o)}>{busyId === o.id ? 'Đang hủy…' : 'Hủy'}</button>}
+              </div>
+            )
+          })}
         </div>
       )}
       {/* Shop của các cơ sở tôi có trận sắp tới (FacilityShop tự ẩn khi cơ sở chưa có sản phẩm) */}

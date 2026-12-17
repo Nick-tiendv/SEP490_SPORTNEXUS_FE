@@ -10,7 +10,8 @@ import { getMyCheckInHistory, getMyTickets } from '../../api/player/checkInApi.j
 import { TICKET_TABS, TICKET_TYPE_LABEL, defaultTicketOf, isOfflineError, readTicketCache, ticketSearchParams, ticketStatusOf, ticketsOfTab, writeTicketCache } from './myTickets.js'
 import { getTournamentQrTicket } from '../../api/player/tournamentApi.js'
 import { LIVE_REFRESH_EVENT } from '../../hooks/useLiveRefresh.js'
-import { getFacilityById } from '../../api/player/facilityApi.js'
+import { categoryToSportKey, getFacilityById } from '../../api/player/facilityApi.js'
+import { sportStyle } from '../Context/sportStyle.js'
 import { resolveBookingPlayWindow } from '../../api/player/bookingApi.js'
 import { vnDateKey } from '../../utils/vnTime.js'
 import { isValidEmail } from '../../utils/email.js'
@@ -18,6 +19,7 @@ import { RECURRING_CANCEL_LOCKED_TEXT, isRecurringCancelLocked } from '../Bookin
 import FacilityShop from '../Shop/FacilityShop.jsx'
 import TournamentMatchQrList from './TournamentMatchQrList.jsx'
 import TicketInfoPanel from './TicketInfoPanel.jsx'
+import { overtimeLine } from '../../utils/bookingOvertime.js'
 
 const clockVN = (value) => (value ? new Date(value).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '—')
 
@@ -43,13 +45,15 @@ function checkInWindowOf(ticket, nowMs) {
 const dateVN = (value) => (value ? new Date(value).toLocaleDateString('vi-VN') : '—')
 
 // Dữ liệu vé từ BE (booking detail / LFG qr-ticket / tournament qr-ticket) -> dạng giao diện đang dùng
-const toTicket = ({ id, queryId, qrCode, facilityId, facilityName, facilityAddress, facilityImageUrl, courtName, sportName, startTime, endTime, checkInOpensAt, status, amount, sportType, timeRangeLabel, groupedBookingIds, isNoShow, anyCheckedIn, isRecurring, voucherDiscountAmount, voucherReturned, matches }) => ({
+const toTicket = ({ id, queryId, qrCode, facilityId, facilityName, facilityAddress, facilityImageUrl, courtName, sportName, startTime, endTime, checkInOpensAt, status, amount, sportType, timeRangeLabel, groupedBookingIds, isNoShow, anyCheckedIn, isRecurring, voucherDiscountAmount, voucherReturned, overtimeText, matches }) => ({
   id,
   // Vé giải: mã QR từng trận (TM-...)
   matches: Array.isArray(matches) ? matches : [],
   // Voucher của đơn: số tiền đã giảm, và đã được trả lại ví chưa (đơn hủy có hoàn)
   voucherDiscountAmount: Number(voucherDiscountAmount) || 0,
   voucherReturned: Boolean(voucherReturned),
+  // Giờ ra thực tế + phụ phí chơi lố (thu tại quầy), null khi chưa ghi nhận
+  overtimeText: overtimeText || null,
   isRecurring: Boolean(isRecurring),
   queryId: queryId || id,
   qrCode: qrCode || '',
@@ -237,6 +241,7 @@ function CheckInQR() {
               isRecurring: detail?.isRecurring,
               voucherDiscountAmount: detail?.voucherDiscountAmount,
               voucherReturned: detail?.voucherReturned,
+              overtimeText: overtimeLine(detail),
             })
           }
         } else if (ticketType === 'lfg') {
@@ -264,7 +269,7 @@ function CheckInQR() {
               status: lfgCheckedIn ? 'CHECKED_IN' : (res?.status || 'PENDING_CHECKIN'),
               anyCheckedIn: lfgCheckedIn,
               isNoShow: Boolean(res?.isNoShow),
-              sportType: 'KÈO GHÉP TRẬN LFG',
+              sportType: 'Kèo ghép trận',
             })
           }
         } else if (ticketType === 'tournament') {
@@ -290,7 +295,7 @@ function CheckInQR() {
               courtName: res?.teamName || res?.fullName,
               startTime: res?.startTime,
               endTime: res?.endTime,
-              sportType: res?.tournamentName || 'GIẢI ĐẤU',
+              sportType: res?.tournamentName || 'Giải đấu',
               status: tournamentCheckedIn ? 'CHECKED_IN' : res?.tournamentStatus,
               anyCheckedIn: tournamentCheckedIn,
               matches: res?.matches,
@@ -435,12 +440,12 @@ function CheckInQR() {
 
   const handleOpenCancelModal = async () => {
     if (checkInDone) {
-      setToastMessage('❌ Đơn đã check-in tại sân không thể hủy!')
+      setToastMessage('Đơn đã check-in tại sân không thể hủy.')
       setTimeout(() => setToastMessage(null), 3500)
       return
     }
     if (isExpiredNoCheckIn) {
-      setToastMessage('❌ Đơn đã vượt quá giờ thi đấu, không thể hủy!')
+      setToastMessage('Đơn đã vượt quá giờ thi đấu, không thể hủy.')
       setTimeout(() => setToastMessage(null), 3500)
       return
     }
@@ -520,8 +525,8 @@ function CheckInQR() {
 
       setToastMessage(
         isEligibleRefund
-          ? `✅ Đã hủy đơn thành công! Hoàn ${refundText} vào ví Escrow.`
-          : '⚠️ Đã hủy đơn thành công. Hủy dưới 48h: Không được hoàn Điểm theo quy định.'
+          ? `Đã hủy đơn thành công. Hoàn ${refundText} vào ví Escrow.`
+          : 'Đã hủy đơn thành công. Hủy dưới 48h: Không được hoàn Điểm theo quy định.'
       )
       setTimeout(() => setToastMessage(null), 5000)
     } catch (err) {
@@ -613,7 +618,7 @@ function CheckInQR() {
           })
           // Chỉ báo khi vừa chuyển sang đã check-in (vé giải vẫn hỏi lại khi đã điểm danh)
           if (!isQrDisabled && (String(nextState.status).toUpperCase() === 'CHECKED_IN' || nextState.isBookingCheckedIn)) {
-            setToastMessage(ticketType === 'tournament' ? '🎉 Bạn đã được điểm danh vào giải đấu!' : '🎉 Chủ sân đã quét vé, bạn đã check-in thành công!')
+            setToastMessage(ticketType === 'tournament' ? 'Bạn đã được điểm danh vào giải đấu.' : 'Chủ sân đã quét vé, bạn đã check-in thành công.')
           }
         })
         .catch(() => { /* lỗi mạng tạm thời: thử lại ở lượt sau */ })
@@ -667,16 +672,16 @@ function CheckInQR() {
     if (isQrDisabled) {
       setToastMessage(
         checkInDone
-          ? '⚠️ Sân đã được check-in, mã vé đã bị vô hiệu hóa!'
+          ? 'Sân đã được check-in, mã vé đã bị vô hiệu hóa.'
           : isExpiredNoCheckIn
-          ? '⚠️ Sân đã quá giờ mà không ai check-in, mã vé đã bị vô hiệu hóa!'
-          : '⚠️ Đơn đặt sân đã bị hủy, mã vé đã bị vô hiệu hóa!'
+          ? 'Sân đã quá giờ mà không ai check-in, mã vé đã bị vô hiệu hóa.'
+          : 'Đơn đặt sân đã bị hủy, mã vé đã bị vô hiệu hóa.'
       )
       setTimeout(() => setToastMessage(null), 3000)
       return
     }
     if (!ticketData?.qrCode) {
-      setToastMessage('⚠️ Chưa có mã vé để sao chép.')
+      setToastMessage('Chưa có mã vé để sao chép.')
       setTimeout(() => setToastMessage(null), 3000)
       return
     }
@@ -685,7 +690,7 @@ function CheckInQR() {
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
     } catch {
-      setToastMessage('⚠️ Trình duyệt chặn sao chép, hãy đọc mã cho chủ sân.')
+      setToastMessage('Trình duyệt chặn sao chép, hãy đọc mã cho chủ sân.')
       setTimeout(() => setToastMessage(null), 3000)
     }
   }
@@ -695,13 +700,13 @@ function CheckInQR() {
     const trimmed = emailInput.trim()
     if (!trimmed) return
     if (!isValidEmail(trimmed)) {
-      setToastMessage('⚠️ Email không hợp lệ (ví dụ: ten@gmail.com).')
+      setToastMessage('Email không hợp lệ (ví dụ: ten@gmail.com).')
       setTimeout(() => setToastMessage(null), 3000)
       return
     }
     const selectedCount = matchParticipants.filter((p) => p.isSelected).length
     if (selectedCount >= 3) {
-      setToastMessage('⚠️ Tối đa 3 người nhận mã check-in!')
+      setToastMessage('Tối đa 3 người nhận mã check-in.')
       setTimeout(() => setToastMessage(null), 3000)
       return
     }
@@ -736,7 +741,7 @@ function CheckInQR() {
     if (!target.isSelected) {
       const selectedCount = matchParticipants.filter((p) => p.isSelected).length
       if (selectedCount >= 3) {
-        setToastMessage('⚠️ Tối đa 3 người nhận mã check-in!')
+        setToastMessage('Tối đa 3 người nhận mã check-in.')
         setTimeout(() => setToastMessage(null), 3000)
         return
       }
@@ -750,7 +755,7 @@ function CheckInQR() {
   const handleConfirmSend = () => {
     const selected = matchParticipants.filter((p) => p.isSelected)
     if (selected.length === 0) {
-      setToastMessage('⚠️ Vui lòng chọn hoặc thêm ít nhất một người chơi để gửi mã!')
+      setToastMessage('Vui lòng chọn hoặc thêm ít nhất một người chơi để gửi mã.')
       setTimeout(() => setToastMessage(null), 3500)
       return
     }
@@ -787,16 +792,16 @@ function CheckInQR() {
         <div style={{ display: 'flex', gap: '8px', marginBottom: '20px' }}>
           {[['booking', 'Đặt sân'], ['lfg', 'Kèo LFG'], ['tournament', 'Giải đấu']].map(([type, label]) => (
             <button key={type} type="button" onClick={() => handleSelectTicketType(type)}
-              style={{ padding: '8px 16px', borderRadius: '10px', border: '1px solid #E2E8F0', fontWeight: 700, cursor: 'pointer',
+              style={{ padding: '8px 16px', borderRadius: '12px', border: '1px solid #E2E8F0', fontWeight: 700, cursor: 'pointer',
                 background: ticketType === type ? '#15803D' : '#FFFFFF', color: ticketType === type ? '#FFFFFF' : '#334155' }}>
               {label}
             </button>
           ))}
         </div>
-        <div style={{ background: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: '16px', padding: '32px', textAlign: 'center' }}>
+        <div style={{ background: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: '20px', padding: '32px', textAlign: 'center' }}>
           <h2 style={{ margin: '0 0 8px', fontSize: '20px' }}>Chưa có vé check-in</h2>
           <p style={{ margin: '0 0 20px', color: '#64748B' }}>{ticketError || 'Không tìm thấy vé.'}</p>
-          <Link to="/court-finder" style={{ padding: '10px 18px', borderRadius: '10px', background: '#15803D', color: '#FFFFFF', fontWeight: 700, textDecoration: 'none' }}>
+          <Link to="/court-finder" style={{ padding: '10px 18px', borderRadius: '12px', background: '#15803D', color: '#FFFFFF', fontWeight: 700, textDecoration: 'none' }}>
             Tìm sân để đặt
           </Link>
         </div>
@@ -850,31 +855,26 @@ function CheckInQR() {
         {/* Left: Title & Subtitle */}
         <div>
           <h1 className="snx-page-title">
-            Check-in QR &amp; Chấm Fair Play
+            Vé check-in QR
           </h1>
         </div>
 
-        {/* Right: Trạng thái sân hiện tại Card */}
+        {/* Right: Trạng thái vé hiện tại, một dòng cạnh tiêu đề (không khung) */}
         <div
           style={{
-            background: '#ffffff',
-            borderRadius: '18px',
-            border: '1px solid #E5E7EB',
-            boxShadow: '0 2px 12px rgba(0, 0, 0, 0.04)',
-            padding: '10px 20px',
             display: 'flex',
             alignItems: 'center',
-            gap: '14px',
+            gap: '10px',
           }}
         >
           {/* Radar Glowing Indicator */}
           <div
             style={{
               position: 'relative',
-              width: '36px',
-              height: '36px',
+              width: '28px',
+              height: '28px',
               borderRadius: '50%',
-              background: isExpiredNoCheckIn || isCancelled ? '#FEE2E2' : '#DCFCE7',
+              background: isExpiredNoCheckIn || isCancelled ? '#FEE2E2' : checkInWindow === 'early' && !checkInDone ? '#FEF3C7' : '#DCFCE7',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -886,12 +886,12 @@ function CheckInQR() {
                 width: '12px',
                 height: '12px',
                 borderRadius: '50%',
-                background: isExpiredNoCheckIn || isCancelled ? '#EF4444' : '#10B981',
-                boxShadow: isExpiredNoCheckIn || isCancelled ? '0 0 8px #EF4444' : '0 0 10px #10B981',
+                background: isExpiredNoCheckIn || isCancelled ? '#EF4444' : checkInWindow === 'early' && !checkInDone ? '#F59E0B' : '#10B981',
               }}
             />
-            {!isExpiredNoCheckIn && !isCancelled && (
+            {!isExpiredNoCheckIn && !isCancelled && !checkInDone && checkInWindow === 'open' && (
               <span
+                className="checkin-live-ring"
                 style={{
                   position: 'absolute',
                   inset: 0,
@@ -907,14 +907,12 @@ function CheckInQR() {
           <div style={{ lineHeight: 1.35 }}>
             <div
               style={{
-                fontSize: '10.5px',
+                fontSize: '13px',
                 fontWeight: 700,
                 color: '#6B7280',
-                textTransform: 'uppercase',
-                letterSpacing: '0.6px',
               }}
             >
-              TRẠNG THÁI SÂN HIỆN TẠI
+              Trạng thái
             </div>
             <div
               style={{
@@ -925,19 +923,23 @@ function CheckInQR() {
             >
               {checkInDone ? (
                 <>
-                  <span style={{ color: '#0284C7' }}>Đã Check-in (Mã QR Đã Khóa)</span> • {ticketData?.gate || '—'}
+                  <span style={{ color: '#0284C7' }}>Đã check-in, mã QR đã khóa</span> • {ticketData?.gate || '—'}
                 </>
               ) : isExpiredNoCheckIn ? (
                 <>
-                  <span style={{ color: '#DC2626' }}>Quá Giờ Check-in (Đã Vô Hiệu)</span> • {ticketData?.gate || '—'}
+                  <span style={{ color: '#DC2626' }}>Quá giờ check-in, vé hết hiệu lực</span> • {ticketData?.gate || '—'}
                 </>
               ) : isCancelled ? (
                 <>
-                  <span style={{ color: '#64748B' }}>Đơn Đã Bị Hủy</span> • {ticketData?.gate || '—'}
+                  <span style={{ color: '#64748B' }}>Đơn đã hủy</span> • {ticketData?.gate || '—'}
+                </>
+              ) : checkInWindow === 'early' ? (
+                <>
+                  <span style={{ color: '#B45309' }}>Mở check-in lúc {ticketData?.allowedCheckInStart || '—'}</span> • {ticketData?.gate || '—'}
                 </>
               ) : (
                 <>
-                  <span style={{ color: '#15803D' }}>Sẵn Sàng Check-in</span> • {ticketData?.gate || '—'}
+                  <span style={{ color: '#15803D' }}>Sẵn sàng check-in</span> • {ticketData?.gate || '—'}
                 </>
               )}
             </div>
@@ -945,20 +947,16 @@ function CheckInQR() {
         </div>
       </div>
 
-      {/* ===================== BƯỚC 1: CHỌN LOẠI VÉ QR (ĐẶT SÂN / KÈO / GIẢI ĐẤU) ===================== */}
+      {/* ===================== BƯỚC 1: CHỌN Loại vé QR (ĐẶT SÂN / KÈO / GIẢI ĐẤU) ===================== */}
+      {/* Chỉ còn thanh tab chọn loại vé, bỏ khung trắng bao ngoài */}
       <div
         style={{
-          background: '#ffffff',
-          borderRadius: '16px',
-          border: '1px solid #E5E7EB',
-          padding: '8px 12px',
           marginBottom: '24px',
           display: 'inline-flex',
           alignItems: 'center',
-          boxShadow: '0 2px 8px rgba(0,0,0,0.03)',
         }}
       >
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', background: '#F1F5F9', padding: '4px', borderRadius: '12px' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', background: '#DCEBE1', padding: '4px', borderRadius: '12px' }}>
           <button
             type="button"
             onClick={() => handleSelectTicketType('booking')}
@@ -969,17 +967,17 @@ function CheckInQR() {
               background: ticketType === 'booking' ? '#ffffff' : 'transparent',
               color: ticketType === 'booking' ? '#15803D' : '#64748B',
               fontWeight: 700,
-              fontSize: '12.5px',
+              fontSize: '13px',
               cursor: 'pointer',
               boxShadow: ticketType === 'booking' ? '0 2px 6px rgba(0,0,0,0.08)' : 'none',
               display: 'flex',
               alignItems: 'center',
               gap: '5px',
-              transition: 'all 0.15s',
+              transition: 'background-color 150ms ease, color 150ms ease',
             }}
           >
-            <span>🏟️</span>
-            <span>Vé Đặt Sân (Booking)</span>
+            <span className="material-symbols-outlined" style={{ fontSize: '18px' }} aria-hidden="true">stadium</span>
+            <span>Đặt sân</span>
           </button>
           <button
             type="button"
@@ -989,19 +987,19 @@ function CheckInQR() {
               borderRadius: '8px',
               border: 'none',
               background: ticketType === 'lfg' ? '#ffffff' : 'transparent',
-              color: ticketType === 'lfg' ? '#0284C7' : '#64748B',
+              color: ticketType === 'lfg' ? '#15803D' : '#64748B',
               fontWeight: 700,
-              fontSize: '12.5px',
+              fontSize: '13px',
               cursor: 'pointer',
               boxShadow: ticketType === 'lfg' ? '0 2px 6px rgba(0,0,0,0.08)' : 'none',
               display: 'flex',
               alignItems: 'center',
               gap: '5px',
-              transition: 'all 0.15s',
+              transition: 'background-color 150ms ease, color 150ms ease',
             }}
           >
-            <span>🤝</span>
-            <span>Vé Kèo LFG (Ghép Trận)</span>
+            <span className="material-symbols-outlined" style={{ fontSize: '18px' }} aria-hidden="true">groups</span>
+            <span>Kèo ghép trận</span>
           </button>
           <button
             type="button"
@@ -1011,19 +1009,19 @@ function CheckInQR() {
               borderRadius: '8px',
               border: 'none',
               background: ticketType === 'tournament' ? '#ffffff' : 'transparent',
-              color: ticketType === 'tournament' ? '#D97706' : '#64748B',
+              color: ticketType === 'tournament' ? '#15803D' : '#64748B',
               fontWeight: 700,
-              fontSize: '12.5px',
+              fontSize: '13px',
               cursor: 'pointer',
               boxShadow: ticketType === 'tournament' ? '0 2px 6px rgba(0,0,0,0.08)' : 'none',
               display: 'flex',
               alignItems: 'center',
               gap: '5px',
-              transition: 'all 0.15s',
+              transition: 'background-color 150ms ease, color 150ms ease',
             }}
           >
-            <span>🏆</span>
-            <span>Vé Giải Đấu (Tournament)</span>
+            <span className="material-symbols-outlined" style={{ fontSize: '18px' }} aria-hidden="true">emoji_events</span>
+            <span>Giải đấu</span>
           </button>
         </div>
 
@@ -1034,32 +1032,32 @@ function CheckInQR() {
           style={{
             marginLeft: 'auto',
             padding: '7px 14px',
-            borderRadius: '10px',
+            borderRadius: '12px',
             border: '1px solid #10B981',
             background: '#ECFDF5',
             color: '#065F46',
             fontWeight: 700,
-            fontSize: '12.5px',
+            fontSize: '13px',
             cursor: 'pointer',
             display: 'flex',
             alignItems: 'center',
             gap: '6px',
-            transition: 'all 0.15s',
+            transition: 'background-color 0.15s, border-color 0.15s, color 0.15s, box-shadow 0.15s, transform 0.15s, opacity 0.15s',
           }}
         >
           <span className="material-symbols-outlined" style={{ fontSize: '18px', color: '#10B981' }}>confirmation_number</span>
-          <span>Danh Sách Vé Của Tôi ({upcomingTickets.length})</span>
+          <span>Vé của tôi ({upcomingTickets.length})</span>
         </button>
       </div>
 
       {/* Dải gợi ý nhanh các vé sắp tới (đặt sân / kèo / giải) */}
-      {upcomingTickets.length > 0 && (
+      {upcomingTickets.some((t) => String(t.refId) !== String(ticketData?.queryId)) && (
         <div
           style={{
             marginBottom: '20px',
             background: '#F0FDF4',
             border: '1px solid #BBF7D0',
-            borderRadius: '14px',
+            borderRadius: '12px',
             padding: '10px 16px',
             display: 'flex',
             alignItems: 'center',
@@ -1067,11 +1065,11 @@ function CheckInQR() {
             overflowX: 'auto',
           }}
         >
-          <span style={{ fontSize: '12px', fontWeight: 800, color: '#166534', whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: '4px' }}>
-            <span>⚡</span> Trận sắp tới của bạn:
+          <span style={{ fontSize: '13px', fontWeight: 800, color: '#166534', whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: '4px' }}>
+            Vé sắp tới khác:
           </span>
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'nowrap' }}>
-            {upcomingTickets.slice(0, 5).map((b) => {
+            {upcomingTickets.filter((t) => String(t.refId) !== String(ticketData?.queryId)).slice(0, 5).map((b) => {
               const cName = b.title || b.courtName || TICKET_TYPE_LABEL[b.ticketType] || 'Vé'
               const fName = b.facilityName || '—'
               const time = b.startTime && b.endTime ? `${clockVN(b.startTime)} - ${clockVN(b.endTime)} ${dateVN(b.startTime)}` : '—'
@@ -1086,7 +1084,7 @@ function CheckInQR() {
                     border: '1px solid #86EFAC',
                     background: '#ffffff',
                     color: '#15803D',
-                    fontSize: '12px',
+                    fontSize: '13px',
                     fontWeight: 700,
                     cursor: 'pointer',
                     whiteSpace: 'nowrap',
@@ -1096,7 +1094,7 @@ function CheckInQR() {
                     boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
                   }}
                 >
-                  <span style={{ color: '#047857' }}>⏰ {time}</span>
+                  <span style={{ color: '#047857' }}>{time}</span>
                   <span>•</span>
                   <span>{cName} ({fName})</span>
                 </button>
@@ -1161,7 +1159,7 @@ function CheckInQR() {
                 >
                   <span
                     style={{
-                      fontSize: '10.5px',
+                      fontSize: '13px',
                       fontWeight: 800,
                       color: checkInDone
                         ? '#0369A1'
@@ -1170,17 +1168,15 @@ function CheckInQR() {
                         : isCancelled
                         ? '#475569'
                         : '#15803D',
-                      textTransform: 'uppercase',
-                      letterSpacing: '0.4px',
                     }}
                   >
                     {checkInDone
-                      ? 'ĐÃ CHECK-IN VÀO SÂN'
+                      ? 'Đã check-in'
                       : isExpiredNoCheckIn
-                      ? 'ĐÃ QUÁ GIỜ CHECK-IN'
+                      ? 'Đã quá giờ check-in'
                       : isCancelled
-                      ? 'ĐƠN ĐÃ BỊ HỦY'
-                      : 'TRẬN ĐẤU SẮP TỚI'}
+                      ? 'Đơn đã hủy'
+                      : 'Trận sắp tới'}
                   </span>
                   <span
                     style={{
@@ -1191,51 +1187,23 @@ function CheckInQR() {
                         : isCancelled
                         ? '#64748B'
                         : '#EA580C',
-                      fontSize: '11px',
+                      fontSize: '13px',
                       fontWeight: 700,
                     }}
                   >
                     {checkInDone
-                      ? '🔒 Mã QR đã khóa'
+                      ? 'Mã QR đã khóa'
                       : isExpiredNoCheckIn
-                      ? '⛔ Mã QR đã vô hiệu hóa'
+                      ? 'Mã QR đã vô hiệu hóa'
                       : isCancelled
-                      ? '⛔ Vé không còn hiệu lực'
-                      : `🕒 ${ticketData?.startTime || '—'}`}
+                      ? 'Vé không còn hiệu lực'
+                      : ticketData?.startTime || '—'}
                   </span>
                 </div>
 
-                {/* Right ticket code */}
-                <div
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    background: '#F0F9FF',
-                    border: '1px solid #BAE6FD',
-                    padding: '3px 8px',
-                    borderRadius: '8px',
-                    whiteSpace: 'nowrap',
-                    flexShrink: 0,
-                  }}
-                >
-                  <span style={{ fontSize: '10.5px', fontWeight: 700, color: '#0369A1' }}>
-                    #{ticketData?.ticketCode || '—'}
-                  </span>
-                  <span
-                    style={{
-                      fontSize: '9.5px',
-                      fontWeight: 800,
-                      color: '#0284C7',
-                      background: '#E0F2FE',
-                      padding: '1px 5px',
-                      borderRadius: '4px',
-                      textTransform: 'uppercase',
-                    }}
-                  >
-                    {ticketData?.sportType || '—'}
-                  </span>
-                </div>
+                {ticketData?.sport && ticketData.sport !== '—' && (
+                  <span className="snx-sport-tag" style={sportStyle(categoryToSportKey(ticketData.sport))}>{ticketData.sport}</span>
+                )}
               </div>
 
               {/* Row 2: Court Title with sport icon */}
@@ -1244,7 +1212,7 @@ function CheckInQR() {
                   style={{
                     width: '38px',
                     height: '38px',
-                    borderRadius: '10px',
+                    borderRadius: '12px',
                     background: '#DCFCE7',
                     display: 'flex',
                     alignItems: 'center',
@@ -1293,7 +1261,7 @@ function CheckInQR() {
                   display: 'flex',
                   flexDirection: 'column',
                   gap: '4px',
-                  fontSize: '12px',
+                  fontSize: '13px',
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: '5px', color: '#374151', fontWeight: 600 }}>
@@ -1302,10 +1270,10 @@ function CheckInQR() {
                   </span>
                   <span>{ticketData?.venueName || '—'}</span>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#6B7280', fontSize: '11.5px', fontWeight: 500 }}>
-                  <span>🕒 {(ticketType === 'booking' && ticketData?.timeRangeLabel) || `${ticketData?.startTime || '—'} - ${ticketData?.endTime || '—'}`}</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#6B7280', fontSize: '13px', fontWeight: 500 }}>
+                  <span>{(ticketType === 'booking' && ticketData?.timeRangeLabel) || `${ticketData?.startTime || '—'} - ${ticketData?.endTime || '—'}`}</span>
                   <span>•</span>
-                  <span>📅 {ticketData?.playDate || '—'}</span>
+                  <span>{ticketData?.playDate || '—'}</span>
                 </div>
               </div>
             </div>
@@ -1360,7 +1328,7 @@ function CheckInQR() {
                     backdropFilter: 'blur(8px)',
                     WebkitBackdropFilter: 'blur(8px)',
                     color: '#ffffff',
-                    fontSize: '11px',
+                    fontSize: '13px',
                     fontWeight: 500,
                     padding: '4px 9px',
                     borderRadius: '8px',
@@ -1396,9 +1364,8 @@ function CheckInQR() {
                     borderRadius: '8px',
                     whiteSpace: 'nowrap',
                     color: '#34D399',
-                    fontSize: '11px',
+                    fontSize: '13px',
                     fontWeight: 800,
-                    letterSpacing: '0.4px',
                     boxShadow: '0 2px 6px rgba(0,0,0,0.3)',
                     flexShrink: 0,
                   }}
@@ -1411,6 +1378,7 @@ function CheckInQR() {
 
           {/* Card 2: Fixed Booking Check-in QR Code */}
           <div
+            className="checkin-qr-card"
             style={{
               background: '#ffffff',
               borderRadius: '20px',
@@ -1430,7 +1398,7 @@ function CheckInQR() {
                 cursor: isQrDisabled ? 'not-allowed' : 'default',
                 padding: '12px',
                 background: isQrDisabled ? '#F8FAFC' : '#ffffff',
-                borderRadius: '16px',
+                borderRadius: '20px',
                 border: isQrDisabled ? '1.5px dashed #CBD5E1' : '1px solid #E5E7EB',
                 boxShadow: isQrDisabled ? 'none' : '0 4px 20px rgba(0, 0, 0, 0.04)',
                 position: 'relative',
@@ -1446,28 +1414,12 @@ function CheckInQR() {
                   : 'Đưa mã QR này cho chủ sân quét khi tới sân'
               }
             >
-              {/* Laser scan line effect (chỉ hiển thị khi mã QR còn hiệu lực) */}
-              {!isQrDisabled && (
-                <div
-                  style={{
-                    position: 'absolute',
-                    left: '12px',
-                    right: '12px',
-                    height: '2px',
-                    background: 'linear-gradient(90deg, transparent, #22C55E, transparent)',
-                    boxShadow: '0 0 10px #22C55E',
-                    animation: 'laserScan 2.4s ease-in-out infinite',
-                    pointerEvents: 'none',
-                  }}
-                />
-              )}
-
               {/* Mã QR thật của vé (qrCode do BE cấp); bị làm mờ và vô hiệu hóa nếu đã check-in hoặc đã quá giờ */}
               {ticketData?.qrCode || isQrDisabled ? (
                 <div
                   style={{
                     background: '#ffffff',
-                    borderRadius: 14,
+                    borderRadius: 12,
                     padding: 12,
                     filter: isQrDisabled ? 'blur(5px) grayscale(100%)' : 'none',
                     opacity: isQrDisabled ? 0.28 : 1,
@@ -1483,7 +1435,7 @@ function CheckInQR() {
                   />
                 </div>
               ) : (
-                <div style={{ width: 190, height: 190, display: 'grid', placeItems: 'center', background: '#ffffff', borderRadius: 14, color: '#6b7280', fontSize: 12, textAlign: 'center', padding: 12 }}>Chưa có mã vé</div>
+                <div style={{ width: 190, height: 190, display: 'grid', placeItems: 'center', background: '#ffffff', borderRadius: 12, color: '#6b7280', fontSize: 13, textAlign: 'center', padding: 12 }}>Chưa có mã vé</div>
               )}
 
               {/* Lớp phủ thông báo trạng thái vô hiệu hóa trực tiếp trên mã QR bị làm mờ */}
@@ -1492,7 +1444,7 @@ function CheckInQR() {
                   style={{
                     position: 'absolute',
                     inset: 0,
-                    borderRadius: '16px',
+                    borderRadius: '20px',
                     background: checkInDone
                       ? 'rgba(240, 253, 244, 0.45)'
                       : 'rgba(248, 250, 252, 0.5)',
@@ -1514,7 +1466,7 @@ function CheckInQR() {
                         : isExpiredNoCheckIn
                         ? '1.5px solid #FCA5A5'
                         : '1.5px solid #CBD5E1',
-                      borderRadius: '14px',
+                      borderRadius: '12px',
                       padding: '10px 14px',
                       boxShadow: '0 8px 20px rgba(15, 23, 42, 0.12)',
                       display: 'flex',
@@ -1535,23 +1487,21 @@ function CheckInQR() {
                     </span>
                     <span
                       style={{
-                        fontSize: '11px',
+                        fontSize: '13px',
                         fontWeight: 800,
                         color: checkInDone ? '#166534' : isExpiredNoCheckIn ? '#991B1B' : '#334155',
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.3px',
                         lineHeight: 1.25,
                       }}
                     >
                       {checkInDone
-                        ? 'Đã Check-in • Đã Vô Hiệu Hóa'
+                        ? 'Đã check-in, mã hết hiệu lực'
                         : isExpiredNoCheckIn
-                        ? 'Quá Giờ • Đã Vô Hiệu Hóa'
-                        : 'Vé Đã Bị Hủy'}
+                        ? 'Quá giờ, mã hết hiệu lực'
+                        : 'Vé đã hủy'}
                     </span>
                     <span
                       style={{
-                        fontSize: '10px',
+                        fontSize: '13px',
                         fontWeight: 600,
                         color: checkInDone ? '#15803D' : isExpiredNoCheckIn ? '#B91C1C' : '#64748B',
                         lineHeight: 1.35,
@@ -1569,14 +1519,14 @@ function CheckInQR() {
             </div>
 
             {ticketLoad.offline && (
-              <div role="status" style={{ marginTop: 12, padding: '6px 12px', borderRadius: 8, background: '#F1F5F9', border: '1px solid #CBD5E1', color: '#334155', fontSize: 12, fontWeight: 700, textAlign: 'center' }}>
+              <div role="status" style={{ marginTop: 12, padding: '6px 12px', borderRadius: 8, background: '#F1F5F9', border: '1px solid #CBD5E1', color: '#334155', fontSize: 13, fontWeight: 700, textAlign: 'center' }}>
                 Đang mất mạng: hiện vé đã lưu, trạng thái check-in có thể chưa mới nhất.
               </div>
             )}
 
             {/* Chưa tới khung check-in: BE chỉ nhận từ checkInOpensAt */}
             {!checkInDone && !isCancelled && checkInWindow === 'early' && (
-              <div role="status" style={{ marginTop: 12, padding: '6px 12px', borderRadius: 8, background: '#FFFBEB', border: '1px solid #FDE68A', color: '#92400E', fontSize: 12, fontWeight: 700, textAlign: 'center' }}>
+              <div role="status" style={{ marginTop: 12, padding: '6px 12px', borderRadius: 8, background: '#FFFBEB', border: '1px solid #FDE68A', color: '#92400E', fontSize: 13, fontWeight: 700, textAlign: 'center' }}>
                 Chưa tới giờ check-in. Mã QR dùng được từ {ticketData?.allowedCheckInStart} ngày {ticketData?.playDate}.
               </div>
             )}
@@ -1627,14 +1577,14 @@ function CheckInQR() {
                 </span>
               </div>
 
-              <div style={{ fontSize: '11.5px', fontWeight: 600, color: '#64748B' }}>
+              <div style={{ fontSize: '13px', fontWeight: 600, color: '#64748B' }}>
                 Không chia sẻ mã QR, mỗi vé chỉ check-in được 1 lần.
               </div>
 
               {/* Tên cơ sở & địa chỉ sân */}
               <div
                 style={{
-                  fontSize: '12px',
+                  fontSize: '13px',
                   fontWeight: 600,
                   color: '#374151',
                   display: 'flex',
@@ -1667,21 +1617,27 @@ function CheckInQR() {
                     border: '1px solid #E2E8F0',
                     padding: '5px 12px',
                     borderRadius: '8px',
-                    fontSize: '11.5px',
+                    fontSize: '13px',
                   }}
                 >
-                  <span style={{ color: '#64748B', fontWeight: 600 }}>🕒 Giờ chơi:</span>
+                  <span style={{ color: '#64748B', fontWeight: 600 }}>Giờ chơi:</span>
                   <span style={{ color: '#0F172A', fontWeight: 700 }}>
                     {(ticketType === 'booking' && ticketData?.timeRangeLabel) || `${ticketData?.startTime || '—'} - ${ticketData?.endTime || '—'}`}
                   </span>
                 </div>
 
                 {ticketType === 'booking' && ticketData?.voucherDiscountAmount > 0 && (
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px', padding: '0 2px' }}>
-                    <span style={{ color: '#64748B', fontWeight: 600 }}>🎟️ Voucher giảm:</span>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', padding: '0 2px' }}>
+                    <span style={{ color: '#64748B', fontWeight: 600 }}>Voucher giảm:</span>
                     <span style={{ color: '#B45309', fontWeight: 700 }}>
                       −{ticketData.voucherDiscountAmount.toLocaleString('vi-VN')} Điểm{ticketData.voucherReturned ? ' (voucher đã được trả lại ví)' : ''}
                     </span>
+                  </div>
+                )}
+
+                {ticketType === 'booking' && ticketData?.overtimeText && (
+                  <div style={{ fontSize: '13px', padding: '8px 10px', borderRadius: '8px', background: '#FFFBEB', border: '1px solid #FDE68A', color: '#92400E', fontWeight: 600 }}>
+                    {ticketData.overtimeText}
                   </div>
                 )}
 
@@ -1702,7 +1658,7 @@ function CheckInQR() {
                       : '1px solid #BBF7D0',
                     padding: '5px 12px',
                     borderRadius: '8px',
-                    fontSize: '11.5px',
+                    fontSize: '13px',
                   }}
                 >
                   <span
@@ -1715,7 +1671,7 @@ function CheckInQR() {
                       fontWeight: 600,
                     }}
                   >
-                    🎟️ {isQrDisabled ? 'Trạng thái mã QR:' : 'Khung check-in mở:'}
+                    {isQrDisabled ? 'Trạng thái mã QR:' : 'Khung check-in:'}
                   </span>
                   <span
                     style={{
@@ -1733,7 +1689,7 @@ function CheckInQR() {
                       ? 'Quá giờ • Không thể check-in'
                       : isCancelled
                       ? 'Đã hủy • Vô hiệu hóa'
-                      : (ticketType === 'booking' && ticketData?.timeRangeLabel) || `${ticketData?.allowedCheckInStart || '—'} - ${ticketData?.allowedCheckInEnd || '—'}`}
+                      : `${ticketData?.allowedCheckInStart || '—'} - ${ticketData?.allowedCheckInEnd || '—'}`}
                   </span>
                 </div>
               </div>
@@ -1765,7 +1721,7 @@ function CheckInQR() {
                   justifyContent: 'center',
                   gap: '8px',
                   boxShadow: '0 4px 14px rgba(22, 163, 74, 0.3)',
-                  transition: 'all 0.2s',
+                  transition: 'background-color 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.2s, transform 0.2s, opacity 0.2s',
                 }}
                 onMouseEnter={(e) => {
                   e.currentTarget.style.transform = 'translateY(-1px)'
@@ -1779,11 +1735,11 @@ function CheckInQR() {
                 <span className="material-symbols-outlined" style={{ fontSize: '19px' }}>
                   rate_review
                 </span>
-                <span>Đánh Giá Bạn Chơi Cùng Sân (Fair Play)</span>
+                <span>Chấm Fair Play bạn chơi cùng</span>
               </button>
             )}
 
-            {/* Nút Hủy đơn & Hoàn tiền / Trạng thái Check-in (Image 2 & 2.7) */}
+            {/* Nút hủy đơn: nút phụ, hoàn tiền tùy thời điểm hủy (chính sách hiện trong hộp xác nhận) */}
             <button
               type="button"
               onClick={handleOpenCancelModal}
@@ -1798,12 +1754,12 @@ function CheckInQR() {
                   ? '1px solid #CBD5E1'
                   : checkInDone || isExpiredNoCheckIn || recurringCancelLocked
                   ? '1px solid #E2E8F0'
-                  : '1.5px solid #EF4444',
+                  : '1px solid #FECACA',
                 background: isCancelled
                   ? '#F1F5F9'
                   : checkInDone || isExpiredNoCheckIn || recurringCancelLocked
                   ? '#F8FAFC'
-                  : '#FEF2F2',
+                  : '#FFFFFF',
                 color: isCancelled
                   ? '#64748B'
                   : checkInDone || isExpiredNoCheckIn || recurringCancelLocked
@@ -1814,29 +1770,14 @@ function CheckInQR() {
                 cursor: cancelDisabled ? 'not-allowed' : 'pointer',
                 opacity: checkInDone || isExpiredNoCheckIn || recurringCancelLocked ? 0.55 : 1,
                 filter: checkInDone || isExpiredNoCheckIn || recurringCancelLocked ? 'grayscale(0.6)' : 'none',
-                boxShadow: cancelDisabled
-                  ? 'none'
-                  : '0 4px 14px rgba(239, 68, 68, 0.16)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 gap: '8px',
-                transition: 'all 0.2s',
+                transition: 'background-color 150ms ease',
               }}
-              onMouseEnter={(e) => {
-                if (!cancelDisabled) {
-                  e.currentTarget.style.background = '#FEE2E2'
-                  e.currentTarget.style.transform = 'translateY(-1px)'
-                  e.currentTarget.style.boxShadow = '0 6px 18px rgba(239, 68, 68, 0.24)'
-                }
-              }}
-              onMouseLeave={(e) => {
-                if (!cancelDisabled) {
-                  e.currentTarget.style.background = '#FEF2F2'
-                  e.currentTarget.style.transform = 'none'
-                  e.currentTarget.style.boxShadow = '0 4px 14px rgba(239, 68, 68, 0.16)'
-                }
-              }}
+              onMouseEnter={(e) => { if (!cancelDisabled) e.currentTarget.style.background = '#FEF2F2' }}
+              onMouseLeave={(e) => { if (!cancelDisabled) e.currentTarget.style.background = '#FFFFFF' }}
               title={
                 isCancelled
                   ? 'Đơn đặt sân này đã được hủy'
@@ -1846,7 +1787,7 @@ function CheckInQR() {
                   ? 'Sân đã vượt quá giờ thi đấu mà không ai check-in (Không thể hủy đơn)'
                   : recurringCancelLocked
                   ? RECURRING_CANCEL_LOCKED_TEXT
-                  : 'Chưa check-in: Hủy trước giờ chơi từ 48 giờ trở lên được hoàn 100% Điểm'
+                  : 'Hủy trước giờ chơi từ 48 giờ trở lên được hoàn 100% Điểm, dưới 48 giờ không được hoàn'
               }
             >
               <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
@@ -1861,7 +1802,7 @@ function CheckInQR() {
                   ? 'Đã quá giờ (Không thể hủy)'
                   : recurringCancelLocked
                   ? 'Gói định kỳ: không hủy được dưới 48h'
-                  : 'Hủy đơn & Hoàn tiền'}
+                  : 'Hủy đơn'}
               </span>
             </button>
           </div>
@@ -1871,9 +1812,10 @@ function CheckInQR() {
 
           {/* Card 3: Backup OTP Code Card */}
           <div
+            className="checkin-backup-card"
             style={{
               background: '#F8FAFC',
-              borderRadius: '16px',
+              borderRadius: '20px',
               border: '1px solid #E2E8F0',
               padding: '12px 18px',
               display: 'flex',
@@ -1885,21 +1827,18 @@ function CheckInQR() {
             <div>
               <div
                 style={{
-                  fontSize: '10px',
+                  fontSize: '13px',
                   fontWeight: 800,
                   color: '#6B7280',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.6px',
                 }}
               >
-                MÃ VÉ DỰ PHÒNG (NẾU CAMERA LỖI)
+                Mã vé dự phòng (khi camera lỗi)
               </div>
               <div
                 style={{
                   fontSize: '15px',
                   fontWeight: 800,
                   color: isQrDisabled ? '#94A3B8' : '#111827',
-                  letterSpacing: '1px',
                   wordBreak: 'break-all',
                   fontFamily: 'monospace',
                   marginTop: '2px',
@@ -1922,14 +1861,14 @@ function CheckInQR() {
                 gap: '6px',
                 background: isQrDisabled ? '#F1F5F9' : '#ffffff',
                 border: '1px solid #D1D5DB',
-                borderRadius: '10px',
+                borderRadius: '12px',
                 padding: '7px 14px',
-                fontSize: '12.5px',
+                fontSize: '13px',
                 fontWeight: 700,
                 color: isQrDisabled ? '#94A3B8' : '#374151',
                 cursor: isQrDisabled ? 'not-allowed' : 'pointer',
                 boxShadow: isQrDisabled ? 'none' : '0 1px 3px rgba(0,0,0,0.05)',
-                transition: 'all 0.2s',
+                transition: 'background-color 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.2s, transform 0.2s, opacity 0.2s',
               }}
               onMouseEnter={(e) => {
                 if (isQrDisabled) return
@@ -1950,7 +1889,7 @@ function CheckInQR() {
           </div>
         </div>
 
-        {/* ================= RIGHT COLUMN: Đánh Giá Fair Play Bạn Chơi & Lịch Sử Check-in + Shop tại sân ================= */}
+        {/* ================= RIGHT COLUMN: Đánh Giá Fair Play Bạn Chơi & Lịch sử check-in + Shop tại sân ================= */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', minWidth: 0 }}>
         <div
           id="post-match-rating-panel"
@@ -1962,7 +1901,7 @@ function CheckInQR() {
             padding: '22px 24px',
           }}
         >
-          {/* Top Tabs Switcher: Đánh Giá Fair Play & Lịch Sử Check-in */}
+          {/* Top Tabs Switcher: Đánh Giá Fair Play & Lịch sử check-in */}
           <div
             style={{
               display: 'flex',
@@ -1981,24 +1920,24 @@ function CheckInQR() {
                 onClick={() => setRightTab('info')}
                 style={{
                   padding: '7px 16px',
-                  borderRadius: '9px',
+                  borderRadius: '8px',
                   border: 'none',
                   background: rightTab === 'info' ? '#15803D' : 'transparent',
                   color: rightTab === 'info' ? '#ffffff' : '#64748B',
                   fontWeight: 700,
-                  fontSize: '12.5px',
+                  fontSize: '13px',
                   cursor: 'pointer',
                   display: 'flex',
                   alignItems: 'center',
                   gap: '6px',
                   boxShadow: rightTab === 'info' ? '0 2px 6px rgba(21, 128, 61, 0.25)' : 'none',
-                  transition: 'all 0.15s',
+                  transition: 'background-color 0.15s, border-color 0.15s, color 0.15s, box-shadow 0.15s, transform 0.15s, opacity 0.15s',
                 }}
               >
                 <span className="material-symbols-outlined" style={{ fontSize: '17px' }}>
                   confirmation_number
                 </span>
-                <span>Thông Tin Vé</span>
+                <span>Thông tin vé</span>
               </button>
 
               {canRatePlayers && (
@@ -2007,24 +1946,24 @@ function CheckInQR() {
                 onClick={() => setRightTab('rating')}
                 style={{
                   padding: '7px 16px',
-                  borderRadius: '9px',
+                  borderRadius: '8px',
                   border: 'none',
                   background: rightTab === 'rating' ? '#15803D' : 'transparent',
                   color: rightTab === 'rating' ? '#ffffff' : '#64748B',
                   fontWeight: 700,
-                  fontSize: '12.5px',
+                  fontSize: '13px',
                   cursor: 'pointer',
                   display: 'flex',
                   alignItems: 'center',
                   gap: '6px',
                   boxShadow: rightTab === 'rating' ? '0 2px 6px rgba(21, 128, 61, 0.25)' : 'none',
-                  transition: 'all 0.15s',
+                  transition: 'background-color 0.15s, border-color 0.15s, color 0.15s, box-shadow 0.15s, transform 0.15s, opacity 0.15s',
                 }}
               >
                 <span className="material-symbols-outlined" style={{ fontSize: '17px' }}>
                   stars
                 </span>
-                <span>Đánh Giá Bạn Chơi (Fair Play)</span>
+                <span>Chấm Fair Play</span>
               </button>
               )}
 
@@ -2033,30 +1972,30 @@ function CheckInQR() {
                 onClick={() => setRightTab('history')}
                 style={{
                   padding: '7px 16px',
-                  borderRadius: '9px',
+                  borderRadius: '8px',
                   border: 'none',
                   background: rightTab === 'history' ? '#15803D' : 'transparent',
                   color: rightTab === 'history' ? '#ffffff' : '#64748B',
                   fontWeight: 700,
-                  fontSize: '12.5px',
+                  fontSize: '13px',
                   cursor: 'pointer',
                   display: 'flex',
                   alignItems: 'center',
                   gap: '6px',
                   boxShadow: rightTab === 'history' ? '0 2px 6px rgba(21, 128, 61, 0.25)' : 'none',
-                  transition: 'all 0.15s',
+                  transition: 'background-color 0.15s, border-color 0.15s, color 0.15s, box-shadow 0.15s, transform 0.15s, opacity 0.15s',
                 }}
               >
                 <span className="material-symbols-outlined" style={{ fontSize: '17px' }}>
                   history
                 </span>
-                <span>Lịch Sử Check-in ({checkInHistory.totalItems})</span>
+                <span>Lịch sử check-in ({checkInHistory.totalItems})</span>
               </button>
             </div>
 
             <div
               style={{
-                fontSize: '11.5px',
+                fontSize: '13px',
                 color: '#6B7280',
                 fontWeight: 600,
                 display: 'flex',
@@ -2067,7 +2006,7 @@ function CheckInQR() {
               <span className="material-symbols-outlined" style={{ fontSize: '15px', color: '#10B981' }}>
                 confirmation_number
               </span>
-              <span>Vé #{ticketData?.ticketCode || '—'}</span>
+              <span>Mã đơn #{ticketData?.ticketCode || '—'}</span>
             </div>
           </div>
 
@@ -2084,17 +2023,17 @@ function CheckInQR() {
           {rightTab === 'rating' && (
             <div>
               <div style={{ marginBottom: '14px' }}>
-                <span style={{ background: '#DCFCE7', color: '#15803D', fontSize: '11px', fontWeight: 800, padding: '3px 9px', borderRadius: '6px', letterSpacing: '0.4px' }}>
-                  HỆ THỐNG FAIRPLAY SPORTNEXUS
+                <span style={{ background: '#DCFCE7', color: '#15803D', fontSize: '13px', fontWeight: 800, padding: '3px 9px', borderRadius: '8px', }}>
+                  Fair Play
                 </span>
                 <h3 style={{ margin: '8px 0 2px', fontSize: '16px', fontWeight: 800, color: '#111827' }}>Đánh giá bạn chơi cùng sân</h3>
-                <div style={{ fontSize: '12px', color: '#6B7280' }}>
+                <div style={{ fontSize: '13px', color: '#6B7280' }}>
                   Chỉ chấm được những người <strong>đã cùng check-in</strong> trong trận này, mỗi người một lần.
                 </div>
               </div>
 
               {!checkInDone ? (
-                <div style={{ padding: '22px', borderRadius: '16px', border: '1.5px dashed #CBD5E1', textAlign: 'center', color: '#64748B', fontSize: '13px' }}>
+                <div style={{ padding: '22px', borderRadius: '20px', border: '1.5px dashed #CBD5E1', textAlign: 'center', color: '#64748B', fontSize: '13px' }}>
                   <span className="material-symbols-outlined" style={{ fontSize: '34px', color: isExpiredNoCheckIn ? '#DC2626' : '#D97706' }}>
                     {isExpiredNoCheckIn ? 'timer_off' : 'lock_clock'}
                   </span>
@@ -2106,18 +2045,18 @@ function CheckInQR() {
                     : 'Đưa mã QR cho chủ sân quét để check-in, sau đó bạn có thể chấm Fair Play cho bạn chơi.'}
                 </div>
               ) : !ticketPending || ticketPending.players.length === 0 ? (
-                <div style={{ padding: '22px', borderRadius: '16px', background: '#F8FAFC', border: '1px solid #E2E8F0', textAlign: 'center', color: '#64748B', fontSize: '13px' }}>
+                <div style={{ padding: '22px', borderRadius: '20px', background: '#F8FAFC', border: '1px solid #E2E8F0', textAlign: 'center', color: '#64748B', fontSize: '13px' }}>
                   <span className="material-symbols-outlined" style={{ fontSize: '34px', color: '#15803D' }}>task_alt</span>
                   <div style={{ fontWeight: 800, color: '#1E293B', margin: '6px 0 4px' }}>Không có ai chờ bạn chấm điểm</div>
                   Trận này chưa có người khác check-in, hoặc bạn đã chấm hết.
                 </div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                  <div style={{ fontSize: '12px', color: '#475569' }}>
+                  <div style={{ fontSize: '13px', color: '#475569' }}>
                     Hạn chấm điểm: <strong>{clockVN(ticketPending.ratingDeadline)} {dateVN(ticketPending.ratingDeadline)}</strong>
                   </div>
                   {ticketPending.players.map((p) => (
-                    <div key={p.userId} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 14px', borderRadius: '14px', background: '#F8FAFC', border: '1px solid #E2E8F0' }}>
+                    <div key={p.userId} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 14px', borderRadius: '12px', background: '#F8FAFC', border: '1px solid #E2E8F0' }}>
                       <img
                         src={p.avatarUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(p.fullName)}&background=DCFCE7&color=15803D`}
                         alt={p.fullName}
@@ -2125,7 +2064,7 @@ function CheckInQR() {
                       />
                       <div style={{ flex: 1 }}>
                         <div style={{ fontSize: '14px', fontWeight: 800, color: '#111827' }}>{p.fullName}</div>
-                        <div style={{ fontSize: '11.5px', color: '#64748B' }}>Đã cùng check-in • Chưa được bạn chấm</div>
+                        <div style={{ fontSize: '13px', color: '#64748B' }}>Đã cùng check-in • Chưa được bạn chấm</div>
                       </div>
                     </div>
                   ))}
@@ -2160,9 +2099,9 @@ function CheckInQR() {
                       color: '#111827',
                     }}
                   >
-                    Lịch Sử Check-in Của Tôi
+                    Lịch sử check-in Của Tôi
                   </h3>
-                  <div style={{ fontSize: '12px', color: '#6B7280', fontWeight: 500, marginTop: '2px' }}>
+                  <div style={{ fontSize: '13px', color: '#6B7280', fontWeight: 500, marginTop: '2px' }}>
                     {ticketData?.venueName || '—'} • {ticketData?.startTime || '—'}, {ticketData?.playDate || '—'}
                   </div>
                 </div>
@@ -2171,7 +2110,7 @@ function CheckInQR() {
                   style={{
                     background: '#F1F5F9',
                     color: '#475569',
-                    fontSize: '11px',
+                    fontSize: '13px',
                     fontWeight: 700,
                     padding: '3px 10px',
                     borderRadius: '20px',
@@ -2197,73 +2136,63 @@ function CheckInQR() {
                       <th
                         style={{
                           padding: '8px 12px 10px 4px',
-                          fontSize: '11px',
+                          fontSize: '13px',
                           fontWeight: 800,
                           color: '#9CA3AF',
-                          textTransform: 'uppercase',
-                          letterSpacing: '0.6px',
                           whiteSpace: 'nowrap',
                           width: '28%',
                         }}
                       >
-                        THỜI GIAN &amp; ĐỊA ĐIỂM
+                        Thời gian và địa điểm
                       </th>
                       <th
                         style={{
                           padding: '8px 12px 10px 12px',
-                          fontSize: '11px',
+                          fontSize: '13px',
                           fontWeight: 800,
                           color: '#9CA3AF',
-                          textTransform: 'uppercase',
-                          letterSpacing: '0.6px',
                           whiteSpace: 'nowrap',
                           width: '18%',
                         }}
                       >
-                        MÔN THỂ THAO
+                        Môn
                       </th>
                       <th
                         style={{
                           padding: '8px 12px 10px 12px',
-                          fontSize: '11px',
+                          fontSize: '13px',
                           fontWeight: 800,
                           color: '#9CA3AF',
-                          textTransform: 'uppercase',
-                          letterSpacing: '0.6px',
                           whiteSpace: 'nowrap',
                           width: '18%',
                         }}
                       >
-                        LOẠI VÉ
+                        Loại vé
                       </th>
                       <th
                         style={{
                           padding: '8px 12px 10px 12px',
-                          fontSize: '11px',
+                          fontSize: '13px',
                           fontWeight: 800,
                           color: '#9CA3AF',
-                          textTransform: 'uppercase',
-                          letterSpacing: '0.6px',
                           whiteSpace: 'nowrap',
                           width: '18%',
                         }}
                       >
-                        XÁC THỰC CHECK-IN
+                        Check-in
                       </th>
                       <th
                         style={{
                           padding: '8px 4px 10px 12px',
-                          fontSize: '11px',
+                          fontSize: '13px',
                           fontWeight: 800,
                           color: '#9CA3AF',
-                          textTransform: 'uppercase',
-                          letterSpacing: '0.6px',
                           textAlign: 'right',
                           whiteSpace: 'nowrap',
                           width: '18%',
                         }}
                       >
-                        ĐÚNG GIỜ
+                        Đúng giờ
                       </th>
                     </tr>
                   </thead>
@@ -2303,7 +2232,7 @@ function CheckInQR() {
                             </div>
                             <div
                               style={{
-                                fontSize: '11.5px',
+                                fontSize: '13px',
                                 color: '#6B7280',
                                 fontWeight: 500,
                                 whiteSpace: 'nowrap',
@@ -2313,7 +2242,7 @@ function CheckInQR() {
                             </div>
                           </td>
 
-                          {/* 2. MÔN THỂ THAO */}
+                          {/* 2. Môn */}
                           <td style={{ padding: '11px 12px', whiteSpace: 'nowrap' }}>
                             <span
                               style={{
@@ -2322,19 +2251,19 @@ function CheckInQR() {
                                 gap: '5px',
                                 padding: '4px 10px',
                                 borderRadius: '8px',
-                                fontSize: '11.5px',
+                                fontSize: '13px',
                                 fontWeight: 700,
                                 background: isCyan ? '#E0F2FE' : '#DCFCE7',
                                 color: isCyan ? '#0284C7' : '#15803D',
                                 whiteSpace: 'nowrap',
                               }}
                             >
-                              <span>{item.sportIcon === 'badminton' ? '🏸' : '🏓'}</span>
+                              <span className="material-symbols-outlined" style={{ fontSize: '16px' }} aria-hidden="true">{item.sportIcon === 'badminton' ? 'sports_tennis' : 'sports'}</span>
                               <span>{item.sport}</span>
                             </span>
                           </td>
 
-                          {/* 3. LOẠI VÉ */}
+                          {/* 3. Loại vé */}
                           <td style={{ padding: '11px 12px', whiteSpace: 'nowrap' }}>
                             <div
                               style={{
@@ -2348,7 +2277,7 @@ function CheckInQR() {
                             </div>
                             <div
                               style={{
-                                fontSize: '11px',
+                                fontSize: '13px',
                                 fontWeight: 600,
                                 color: '#16A34A',
                                 marginTop: '2px',
@@ -2358,19 +2287,19 @@ function CheckInQR() {
                                 gap: '4px',
                               }}
                             >
-                              <span style={{ fontSize: '10px' }}>✓</span>
+                              <span style={{ fontSize: '13px' }}>✓</span>
                               <span>{item.status}</span>
                             </div>
                           </td>
 
-                          {/* 4. XÁC THỰC CHECK-IN */}
+                          {/* 4. Check-in */}
                           <td style={{ padding: '11px 12px', whiteSpace: 'nowrap' }}>
                             <div
                               style={{
                                 display: 'inline-flex',
                                 alignItems: 'center',
                                 gap: '6px',
-                                fontSize: '12px',
+                                fontSize: '13px',
                                 fontWeight: 600,
                                 color: item.authIcon === 'kiosk' ? '#4D7C0F' : '#15803D',
                                 whiteSpace: 'nowrap',
@@ -2403,20 +2332,19 @@ function CheckInQR() {
                               <span
                                 style={{
                                   color: '#EAB308',
-                                  fontSize: '12.5px',
-                                  letterSpacing: '1px',
+                                  fontSize: '13px',
                                 }}
                               >
-                                {item.isLate ? '⏰' : '✓'}
+                                {item.isLate ? <span className="material-symbols-outlined" style={{ fontSize: '14px' }} aria-label="Trễ giờ">schedule</span> : '✓'}
                               </span>
                               <span
                                 style={{
-                                  fontSize: '10.5px',
+                                  fontSize: '13px',
                                   fontWeight: 800,
                                   color: '#15803D',
                                   background: '#DCFCE7',
                                   padding: '2px 7px',
-                                  borderRadius: '6px',
+                                  borderRadius: '8px',
                                 }}
                               >
                                 {item.isLate ? 'Check-in muộn' : 'Đúng giờ'}
@@ -2432,14 +2360,12 @@ function CheckInQR() {
             </div>
           )}
 
-          {/* Banner bảo chứng hệ thống phía dưới */}
+          {/* Dòng chú thích Fair Play phía dưới (không khung, ngăn bằng đường kẻ) */}
           <div
             style={{
               marginTop: '20px',
-              padding: '14px 18px',
-              borderRadius: '14px',
-              background: '#F0FDF4',
-              border: '1px solid #BBF7D0',
+              paddingTop: '14px',
+              borderTop: '1px solid #cfe0d5',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
@@ -2464,15 +2390,15 @@ function CheckInQR() {
                   verified_user
                 </span>
               </div>
-              <div style={{ fontSize: '12.5px', color: '#166534', fontWeight: 600 }}>
-                Hệ thống xác thực mã hóa hai lớp • Điểm Fair Play bảo chứng uy tín tài khoản
+              <div style={{ fontSize: '13px', color: '#166534', fontWeight: 600 }}>
+                Điểm Fair Play phản ánh uy tín tài khoản của bạn
               </div>
             </div>
 
             <Link
-              to="/wallet"
+              to="/profile"
               style={{
-                fontSize: '12px',
+                fontSize: '13px',
                 fontWeight: 700,
                 color: '#15803D',
                 textDecoration: 'none',
@@ -2481,7 +2407,7 @@ function CheckInQR() {
                 gap: '4px',
               }}
             >
-              <span>Chi tiết ví Escrow</span>
+              <span>Xem lịch sử Fair Play</span>
               <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>
                 arrow_forward
               </span>
@@ -2518,7 +2444,7 @@ function CheckInQR() {
               width: '100%',
               maxWidth: '520px',
               background: '#ffffff',
-              borderRadius: '24px',
+              borderRadius: '20px',
               boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
               overflow: 'hidden',
               border: '1px solid #E5E7EB',
@@ -2541,7 +2467,7 @@ function CheckInQR() {
                   style={{
                     width: '46px',
                     height: '46px',
-                    borderRadius: '14px',
+                    borderRadius: '12px',
                     background: '#DCFCE7',
                     display: 'flex',
                     alignItems: 'center',
@@ -2569,15 +2495,13 @@ function CheckInQR() {
                   </h3>
                   <div
                     style={{
-                      fontSize: '11px',
+                      fontSize: '13px',
                       fontWeight: 700,
                       color: '#6B7280',
-                      textTransform: 'uppercase',
-                      letterSpacing: '0.6px',
                       marginTop: '3px',
                     }}
                   >
-                    VÉ #TK-8849 • SÂN CẦU LÔNG 01
+                    {[ticketData?.ticketCode && `Mã đơn #${ticketData.ticketCode}`, ticketData?.courtName !== '—' && ticketData?.courtName].filter(Boolean).join(' • ')}
                   </div>
                 </div>
               </div>
@@ -2637,7 +2561,7 @@ function CheckInQR() {
               >
                 <label
                   style={{
-                    fontSize: '12.5px',
+                    fontSize: '13px',
                     fontWeight: 700,
                     color: '#1F2937',
                   }}
@@ -2646,7 +2570,7 @@ function CheckInQR() {
                 </label>
                 <span
                   style={{
-                    fontSize: '11px',
+                    fontSize: '13px',
                     fontWeight: 700,
                     color: '#166534',
                   }}
@@ -2659,7 +2583,7 @@ function CheckInQR() {
               <div
                 style={{
                   background: '#F0F4FF',
-                  borderRadius: '14px',
+                  borderRadius: '12px',
                   padding: '6px 8px 6px 14px',
                   display: 'flex',
                   alignItems: 'center',
@@ -2697,9 +2621,9 @@ function CheckInQR() {
                     background: '#DCFCE7',
                     color: '#166534',
                     border: 'none',
-                    borderRadius: '10px',
+                    borderRadius: '12px',
                     padding: '7px 14px',
-                    fontSize: '12px',
+                    fontSize: '13px',
                     fontWeight: 700,
                     cursor: 'pointer',
                     transition: 'background 0.15s',
@@ -2720,15 +2644,13 @@ function CheckInQR() {
               <div style={{ marginTop: '16px' }}>
                 <div
                   style={{
-                    fontSize: '10.5px',
+                    fontSize: '13px',
                     fontWeight: 800,
                     color: '#6B7280',
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.6px',
                     marginBottom: '10px',
                   }}
                 >
-                  NGƯỜI THAM GIA TRONG TRẬN (GỢI Ý)
+                  Người chơi trong trận
                 </div>
 
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center' }}>
@@ -2737,6 +2659,7 @@ function CheckInQR() {
                     const isSelected = item.isSelected
                     return (
                       <div
+                        role="button" tabIndex={0} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click() } }}
                         key={item.id}
                         onClick={() => handleToggleSelectParticipant(item.id)}
                         style={{
@@ -2747,11 +2670,11 @@ function CheckInQR() {
                           display: 'inline-flex',
                           alignItems: 'center',
                           gap: '8px',
-                          fontSize: '12.5px',
+                          fontSize: '13px',
                           fontWeight: 600,
                           color: isSelected ? '#1E293B' : '#475569',
                           cursor: 'pointer',
-                          transition: 'all 0.15s',
+                          transition: 'background-color 0.15s, border-color 0.15s, color 0.15s, box-shadow 0.15s, transform 0.15s, opacity 0.15s',
                           boxShadow: isSelected ? '0 1px 4px rgba(99, 102, 241, 0.12)' : 'none',
                         }}
                         title={isSelected ? 'Đang chọn gửi mã (Nhấp để bỏ chọn)' : 'Nhấp để chọn gửi mã'}
@@ -2797,7 +2720,7 @@ function CheckInQR() {
                             alignItems: 'center',
                             justifyContent: 'center',
                             color: '#64748B',
-                            transition: 'all 0.15s',
+                            transition: 'background-color 0.15s, border-color 0.15s, color 0.15s, box-shadow 0.15s, transform 0.15s, opacity 0.15s',
                           }}
                           onMouseEnter={(e) => {
                             e.currentTarget.style.background = '#FEE2E2'
@@ -2820,7 +2743,7 @@ function CheckInQR() {
                   {/* Empty state & restore if all participants are deleted */}
                   {matchParticipants.length === 0 && (
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', width: '100%', padding: '4px 0' }}>
-                      <span style={{ fontSize: '12px', color: '#9CA3AF', fontStyle: 'italic' }}>
+                      <span style={{ fontSize: '13px', color: '#9CA3AF', fontStyle: 'italic' }}>
                         Chưa có người nhận. Nhập email ở trên để thêm người chơi.
                       </span>
                     </div>
@@ -2834,7 +2757,7 @@ function CheckInQR() {
                   marginTop: '18px',
                   background: '#E8F8F0',
                   border: '1px solid #A7F3D0',
-                  borderRadius: '14px',
+                  borderRadius: '12px',
                   padding: '12px 16px',
                   display: 'flex',
                   gap: '12px',
@@ -2847,7 +2770,7 @@ function CheckInQR() {
                 <div>
                   <div
                     style={{
-                      fontSize: '12.5px',
+                      fontSize: '13px',
                       fontWeight: 800,
                       color: '#065F46',
                       marginBottom: '2px',
@@ -2857,7 +2780,7 @@ function CheckInQR() {
                   </div>
                   <div
                     style={{
-                      fontSize: '12px',
+                      fontSize: '13px',
                       color: '#047857',
                       lineHeight: 1.45,
                     }}
@@ -2994,9 +2917,9 @@ function CheckInQR() {
               </div>
               <div>
                 <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 800, color: '#0F172A' }}>
-                  Xác Nhận Hủy Đơn Đặt Sân
+                  Hủy đơn đặt sân?
                 </h3>
-                <p style={{ margin: '2px 0 0', fontSize: '12.5px', color: '#64748B' }}>
+                <p style={{ margin: '2px 0 0', fontSize: '13px', color: '#64748B' }}>
                   Áp dụng chính sách hoàn tiền tự động theo quy định của SportNexus
                 </p>
               </div>
@@ -3007,7 +2930,7 @@ function CheckInQR() {
               style={{
                 padding: '14px 16px',
                 borderRadius: '12px',
-                fontSize: '12.5px',
+                fontSize: '13px',
                 lineHeight: 1.5,
                 background: getHoursUntilMatch() >= 48 ? '#F0FDF4' : '#FEF2F2',
                 border: getHoursUntilMatch() >= 48 ? '1px solid #86EFAC' : '1px solid #FCA5A5',
@@ -3020,8 +2943,8 @@ function CheckInQR() {
                 </span>
                 <span>
                   {getHoursUntilMatch() >= 48
-                    ? 'ĐỦ ĐIỀU KIỆN HOÀN 100% ĐIỂM'
-                    : 'KHÔNG HOÀN ĐIỂM (0%)'}
+                    ? 'Được hoàn 100% điểm'
+                    : 'Không được hoàn điểm'}
                 </span>
               </div>
               <div>
@@ -3049,7 +2972,7 @@ function CheckInQR() {
                   width: '100%',
                   padding: '11px 14px',
                   border: '1.5px solid #CBD5E1',
-                  borderRadius: '10px',
+                  borderRadius: '12px',
                   fontSize: '13.5px',
                   background: '#FFFFFF',
                   color: '#0F172A',
@@ -3070,7 +2993,7 @@ function CheckInQR() {
             {/* Custom reason text */}
             {selectedReasonCode === 6 && (
               <div>
-                <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 600, color: '#475569', marginBottom: '4px' }}>
+                <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#475569', marginBottom: '4px' }}>
                   Chi tiết lý do của bạn:
                 </label>
                 <textarea
@@ -3078,7 +3001,7 @@ function CheckInQR() {
                     width: '100%',
                     padding: '10px 14px',
                     border: '1.5px solid #CBD5E1',
-                    borderRadius: '10px',
+                    borderRadius: '12px',
                     fontSize: '13px',
                     background: '#FFFFFF',
                     color: '#0F172A',
@@ -3095,8 +3018,8 @@ function CheckInQR() {
             )}
 
             {cancelError && (
-              <div style={{ padding: '8px 12px', background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: '8px', color: '#DC2626', fontSize: '12px' }}>
-                ⚠️ {cancelError}
+              <div style={{ padding: '8px 12px', background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: '8px', color: '#DC2626', fontSize: '13px' }}>
+                {cancelError}
               </div>
             )}
 
@@ -3106,7 +3029,7 @@ function CheckInQR() {
                 style={{
                   flex: 1,
                   padding: '11px 16px',
-                  borderRadius: '10px',
+                  borderRadius: '12px',
                   border: '1px solid #CBD5E1',
                   background: '#FFFFFF',
                   color: '#334155',
@@ -3125,7 +3048,7 @@ function CheckInQR() {
                 style={{
                   flex: 1,
                   padding: '11px 16px',
-                  borderRadius: '10px',
+                  borderRadius: '12px',
                   border: 'none',
                   background: '#DC2626',
                   color: '#FFFFFF',
@@ -3143,7 +3066,7 @@ function CheckInQR() {
                 <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
                   {isCanceling ? 'sync' : 'event_busy'}
                 </span>
-                <span>{isCanceling ? 'Đang xử lý hủy...' : 'Xác Nhận Hủy Đơn'}</span>
+                <span>{isCanceling ? 'Đang xử lý hủy...' : 'Hủy đơn'}</span>
               </button>
             </div>
           </div>
@@ -3198,9 +3121,9 @@ function CheckInQR() {
                 </span>
                 <div>
                   <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 800, color: '#111827' }}>
-                    Danh Sách Vé Của Tôi
+                    Vé của tôi
                   </h3>
-                  <p style={{ margin: 0, fontSize: '12px', color: '#6B7280' }}>
+                  <p style={{ margin: 0, fontSize: '13px', color: '#6B7280' }}>
                     Chọn một vé để nạp mã QR check-in &amp; quản lý đơn
                   </p>
                 </div>
@@ -3211,7 +3134,7 @@ function CheckInQR() {
                 style={{
                   background: '#F3F4F6',
                   border: 'none',
-                  borderRadius: '10px',
+                  borderRadius: '12px',
                   width: '32px',
                   height: '32px',
                   display: 'flex',
@@ -3243,7 +3166,7 @@ function CheckInQR() {
                   onClick={() => setTicketTab(tab)}
                   style={{
                     padding: '7px 16px',
-                    borderRadius: '10px',
+                    borderRadius: '12px',
                     border: 'none',
                     background: ticketTab === tab ? '#10B981' : '#E5E7EB',
                     color: ticketTab === tab ? '#ffffff' : '#374151',
@@ -3300,7 +3223,7 @@ function CheckInQR() {
                         key={`${item.ticketType}-${item.refId}`}
                         style={{
                           border: '1px solid #E5E7EB',
-                          borderRadius: '14px',
+                          borderRadius: '12px',
                           padding: '16px',
                           display: 'flex',
                           alignItems: 'center',
@@ -3317,33 +3240,33 @@ function CheckInQR() {
                         )}
                         <div style={{ flex: 1, minWidth: 0 }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px', flexWrap: 'wrap' }}>
-                            <span style={{ fontSize: '11px', fontWeight: 800, padding: '2px 8px', borderRadius: '6px', background: '#EFF6FF', color: '#1D4ED8' }}>
+                            <span style={{ fontSize: '13px', fontWeight: 800, padding: '2px 8px', borderRadius: '8px', background: '#EFF6FF', color: '#1D4ED8' }}>
                               {TICKET_TYPE_LABEL[item.ticketType] || item.ticketType}
                             </span>
                             <span
                               style={{
-                                fontSize: '11px',
+                                fontSize: '13px',
                                 fontWeight: 800,
                                 padding: '2px 8px',
-                                borderRadius: '6px',
+                                borderRadius: '8px',
                                 background: active ? '#DCFCE7' : item.status === 'PENDING_PAYMENT' ? '#FEF3C7' : item.status === 'CANCELLED' ? '#FEE2E2' : '#F1F5F9',
                                 color: active ? '#15803D' : item.status === 'PENDING_PAYMENT' ? '#B45309' : item.status === 'CANCELLED' ? '#B91C1C' : '#475569',
                               }}
                             >
                               {state.label}
                             </span>
-                            <span style={{ fontSize: '12px', color: '#6B7280', fontWeight: 600 }}>
-                              📅 {formattedDate} • ⏰ {formattedTime}
+                            <span style={{ fontSize: '13px', color: '#6B7280', fontWeight: 600 }}>
+                              {formattedDate} • {formattedTime}
                             </span>
                           </div>
                           <div style={{ fontSize: '15px', fontWeight: 800, color: '#111827' }}>
                             {item.title || item.courtName || '—'}
                           </div>
-                          <div style={{ fontSize: '12px', color: '#6B7280', marginTop: '2px' }}>
-                            📍 {[item.title ? item.courtName : null, item.facilityName].filter(Boolean).join(' • ') || '—'}
+                          <div style={{ fontSize: '13px', color: '#6B7280', marginTop: '2px' }}>
+                            {[item.title ? item.courtName : null, item.facilityName].filter(Boolean).join(' • ') || '—'}
                           </div>
                           {item.qrCode && state.qr !== 'none' && (
-                            <div style={{ fontSize: '12px', color: '#334155', fontFamily: 'monospace', fontWeight: 700, marginTop: '4px' }}>{item.qrCode}</div>
+                            <div style={{ fontSize: '13px', color: '#334155', fontFamily: 'monospace', fontWeight: 700, marginTop: '4px' }}>{item.qrCode}</div>
                           )}
                         </div>
 
@@ -3355,8 +3278,8 @@ function CheckInQR() {
                             background: active ? '#10B981' : '#64748B',
                             color: '#ffffff',
                             fontWeight: 700,
-                            fontSize: '12.5px',
-                            borderRadius: '10px',
+                            fontSize: '13px',
+                            borderRadius: '12px',
                             border: 'none',
                             cursor: 'pointer',
                             display: 'flex',
@@ -3392,20 +3315,6 @@ function CheckInQR() {
             opacity: 0;
           }
         }
-        @keyframes laserScan {
-          0% {
-            top: 14px;
-            opacity: 0.2;
-          }
-          50% {
-            top: 200px;
-            opacity: 0.9;
-          }
-          100% {
-            top: 14px;
-            opacity: 0.2;
-          }
-        }
         @keyframes spinSlow {
           from {
             transform: rotate(0deg);
@@ -3424,8 +3333,13 @@ function CheckInQR() {
         }
         @media (max-width: 1080px) {
           .checkin-main-grid {
-            grid-template-columns: 1fr !important;
+            grid-template-columns: minmax(0, 1fr) !important;
           }
+          /* Ở quầy cần mã QR trước: đưa thẻ QR lên đầu cột */
+          .checkin-qr-card, .checkin-backup-card { order: -1; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .checkin-live-ring { animation: none !important; }
         }
         @media (max-width: 900px) {
           .rating-subgrid {

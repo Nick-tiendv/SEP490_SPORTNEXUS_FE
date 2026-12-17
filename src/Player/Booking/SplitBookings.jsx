@@ -139,7 +139,7 @@ export default function SplitBookings() {
                 </div>
                 <div style={{ textAlign: 'right' }}>
                   <strong>{money(b.myAmount)}</strong>
-                  <div className="snx-muted" style={{ fontSize: 12 }}>{needsMyPayment(b) ? 'Bạn chưa góp' : 'Phần của bạn đã trả'}</div>
+                  <div className="snx-muted" style={{ fontSize: 13 }}>{needsMyPayment(b) ? 'Bạn chưa góp' : 'Phần của bạn đã trả'}</div>
                 </div>
                 <button type="button" className="snx-btn snx-btn--ghost snx-btn--sm" onClick={() => setOpenId(open ? '' : id)} aria-expanded={open}>
                   {open ? 'Ẩn chi tiết' : 'Ai đã góp?'}

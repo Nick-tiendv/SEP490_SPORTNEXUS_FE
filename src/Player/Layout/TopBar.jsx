@@ -8,7 +8,7 @@ import { useAuth } from '../../context/authContext.js'
 import { useCurrentUser } from '../../hooks/useCurrentUser.js'
 import { AppTopbar, UserMenu } from '../../components/layout/AppShell.jsx'
 
-// Tên trang hiển thị trên thanh trên (đường dẫn "Người chơi › Tên trang")
+// Tên trang hiển thị trên thanh trên (thanh bên đã ghi "Người chơi" nên không lặp lại)
 const PAGE_TITLES = {
   '/dashboard': 'Trang chủ',
   '/court-finder': 'Đặt sân',
@@ -29,9 +29,11 @@ const PAGE_TITLES = {
   '/wallet/deposit-success': 'Nạp tiền thành công',
   '/wallet/deposit-cancel': 'Đã hủy nạp tiền',
   '/profile': 'Hồ sơ cá nhân',
+  '/assessment': 'Elo & khảo sát trình độ',
+  '/shop-orders': 'Đơn mua tại sân',
 }
 // Các trang có lọc theo môn thể thao (hiện nhãn môn đang lọc cạnh tên trang)
-const SPORT_FILTER_PAGES = ['/dashboard', '/court-finder', '/community']
+const SPORT_FILTER_PAGES = ['/court-finder', '/community']
 
 function TopBar({ onMenu }) {
   const currentUser = useCurrentUser()
@@ -67,14 +69,12 @@ function TopBar({ onMenu }) {
   const sportLabel = isAllActive
     ? 'Tất cả môn'
     : activeSportsList.length === 1
-    ? `${activeSportsList[0].emoji} ${activeSportsList[0].label}`
+    ? activeSportsList[0].label
     : `${activeSportsList.length} môn đang lọc`
 
   return (
     <AppTopbar
       onMenu={onMenu}
-      rootLabel="Người chơi"
-      rootTo="/dashboard"
       title={PAGE_TITLES[pathname] || 'SportNexus'}
       actions={(
         <>

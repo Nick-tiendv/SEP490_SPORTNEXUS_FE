@@ -236,9 +236,9 @@ export default function Settlement() {
     boxShadow: '0 8px 30px rgba(15, 23, 42, 0.05)',
   }
   const cardStyle = { ...panelStyle, padding: '22px 24px' }
-  const labelStyle = { fontSize: '11.5px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.4px' }
-  const inputStyle = { width: '100%', padding: '11px 14px', borderRadius: '10px', border: '1px solid #CBD5E1', fontSize: '14px', boxSizing: 'border-box' }
-  const pagerButton = (disabled) => ({ padding: '6px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', background: '#FFFFFF', fontSize: '12.5px', fontWeight: 700, color: '#334155', cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? 0.5 : 1 })
+  const labelStyle = { fontSize: '13px', fontWeight: 700 }
+  const inputStyle = { width: '100%', padding: '11px 14px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '14px', boxSizing: 'border-box' }
+  const pagerButton = (disabled) => ({ padding: '6px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', background: '#FFFFFF', fontSize: '13px', fontWeight: 700, color: '#334155', cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? 0.5 : 1 })
   const value = (v) => (e ? formatVND(v) : earnings.error ? '—' : '...')
 
   // Chi tiết thu nhập trong kỳ: dòng âm là khoản trừ
@@ -268,7 +268,7 @@ export default function Settlement() {
               value={periodDays}
               onChange={(event) => setPeriodDays(Number(event.target.value))}
               title="Kỳ báo cáo"
-              style={{ padding: '4px 10px', borderRadius: '20px', border: '1px solid #86EFAC', background: '#DCFCE7', color: '#15803D', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
+              style={{ padding: '4px 10px', borderRadius: '20px', border: '1px solid #86EFAC', background: '#DCFCE7', color: '#15803D', fontSize: '13px', fontWeight: 600, cursor: 'pointer' }}
             >
               {PERIOD_OPTIONS.map((days) => (
                 <option key={days} value={days}>{days} ngày gần nhất</option>
@@ -311,13 +311,13 @@ export default function Settlement() {
         <div style={{ background: 'linear-gradient(135deg, #064E3B 0%, #15803D 55%, #047857 100%)', borderRadius: '20px', padding: '22px 24px', color: '#FFFFFF', boxShadow: '0 12px 30px -4px rgba(21, 128, 61, 0.35)' }}>
           <div style={{ ...labelStyle, color: '#A7F3D0' }}>Số dư khả dụng</div>
           <div style={{ fontSize: '28px', fontWeight: 700, margin: '8px 0' }}>{formatVND(availableBalance)}</div>
-          <div style={{ fontSize: '12.5px', color: '#D1FAE5', fontWeight: 600 }}>Đang tạm giữ: {formatVND(wallet?.frozenBalance)}</div>
+          <div style={{ fontSize: '13px', color: '#D1FAE5', fontWeight: 600 }}>Đang tạm giữ: {formatVND(wallet?.frozenBalance)}</div>
         </div>
 
         <div style={cardStyle}>
           <div style={{ ...labelStyle, color: '#B45309' }}>Tiền đặt sân chờ chuyển</div>
           <div style={{ fontSize: '26px', fontWeight: 700, margin: '8px 0', color: '#B45309' }}>{value(e?.pendingBookingAmount)}</div>
-          <div style={{ fontSize: '12.5px', color: '#475569', fontWeight: 600 }}>
+          <div style={{ fontSize: '13px', color: '#475569', fontWeight: 600 }}>
             {e ? `${e.pendingBookings} đơn • chuyển vào ví ${e.settlementHoldHours ?? 24} giờ sau khi hết ca (hạn khiếu nại)` : 'Tiền đơn sân về ví 24 giờ sau khi hết ca (hạn khiếu nại)'}
           </div>
         </div>
@@ -325,15 +325,15 @@ export default function Settlement() {
         <div style={cardStyle}>
           <div style={{ ...labelStyle, color: '#1D4ED8' }}>Thực nhận ({periodDays} ngày)</div>
           <div style={{ fontSize: '26px', fontWeight: 700, margin: '8px 0', color: '#0F172A' }}>{value(e?.netIncome)}</div>
-          <div style={{ fontSize: '12.5px', color: '#475569', fontWeight: 600 }}>
+          <div style={{ fontSize: '13px', color: '#475569', fontWeight: 600 }}>
             {e ? `Tiền mặt tại quầy (ngoài ví): ${formatVND(e.walkInCashRevenue)}` : 'Tiền vào ví trong kỳ'}
           </div>
         </div>
 
         <div style={cardStyle}>
-          <div style={{ ...labelStyle, color: '#6D28D9' }}>Phí nền tảng ({periodDays} ngày)</div>
-          <div style={{ fontSize: '26px', fontWeight: 700, margin: '8px 0', color: '#6D28D9' }}>{value(e?.platformFees)}</div>
-          <div style={{ fontSize: '12.5px', color: '#475569', fontWeight: 600 }}>{e ? `Đã rút về ngân hàng: ${formatVND(e.withdrawn)}` : 'Phí SportNexus thu trên đơn'}</div>
+          <div style={{ ...labelStyle, color: '#334155' }}>Phí nền tảng ({periodDays} ngày)</div>
+          <div style={{ fontSize: '26px', fontWeight: 700, margin: '8px 0', color: '#334155' }}>{value(e?.platformFees)}</div>
+          <div style={{ fontSize: '13px', color: '#475569', fontWeight: 600 }}>{e ? `Đã rút về ngân hàng: ${formatVND(e.withdrawn)}` : 'Phí SportNexus thu trên đơn'}</div>
         </div>
       </div>
 
@@ -350,7 +350,7 @@ export default function Settlement() {
                 <div key={label} style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', padding: '10px 0', borderBottom: '1px solid #F1F5F9' }}>
                   <div>
                     <div style={{ fontSize: '13.5px', fontWeight: 700, color: '#0F172A' }}>{label}</div>
-                    {hint && <div style={{ fontSize: '11.5px', color: '#64748B', fontWeight: 600 }}>{hint}</div>}
+                    {hint && <div style={{ fontSize: '13px', color: '#64748B', fontWeight: 600 }}>{hint}</div>}
                   </div>
                   <strong style={{ fontSize: '14px', color: Number(amount) < 0 ? '#B91C1C' : '#0F172A', whiteSpace: 'nowrap' }}>
                     {Number(amount) > 0 ? '+' : ''}{formatVND(amount)}
@@ -362,7 +362,7 @@ export default function Settlement() {
                 <span>{formatVND(e.netIncome)}</span>
               </div>
               {Number(e.prizeFundsHeld) > 0 && (
-                <div style={{ fontSize: '12px', color: '#475569', fontWeight: 600, marginTop: '6px' }}>
+                <div style={{ fontSize: '13px', color: '#475569', fontWeight: 600, marginTop: '6px' }}>
                   Quỹ thưởng đang giữ cho giải chưa kết thúc: <strong>{formatVND(e.prizeFundsHeld)}</strong>
                 </div>
               )}
@@ -388,7 +388,7 @@ export default function Settlement() {
                   <div style={{ height: '8px', borderRadius: '999px', background: '#E2E8F0', margin: '6px 0 4px', overflow: 'hidden' }}>
                     <div style={{ width: `${(item.total / facilityMax) * 100}%`, height: '100%', background: '#059669', borderRadius: '999px' }} />
                   </div>
-                  <div style={{ fontSize: '11.5px', color: '#64748B', fontWeight: 600 }}>
+                  <div style={{ fontSize: '13px', color: '#64748B', fontWeight: 600 }}>
                     Đặt sân {formatVND(item.bookingEarnings)} • Phí hủy {formatVND(item.cancellationFeeEarnings)} • Chờ chuyển {formatVND(item.pendingBookingAmount)}
                   </div>
                 </div>
@@ -403,14 +403,14 @@ export default function Settlement() {
         <div style={panelStyle}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
             <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 600, color: '#0F172A' }}>Tài khoản nhận tiền</h3>
-            <button onClick={openBankModal} style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', background: '#FFFFFF', fontSize: '12.5px', fontWeight: 700, color: '#334155', cursor: 'pointer' }}>
+            <button onClick={openBankModal} style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', background: '#FFFFFF', fontSize: '13px', fontWeight: 700, color: '#334155', cursor: 'pointer' }}>
               {bankAccount ? 'Sửa' : 'Thêm tài khoản'}
             </button>
           </div>
           {bank.loading && !bank.data ? (
             <div style={{ color: '#475569', fontWeight: 600 }}>Đang tải...</div>
           ) : bankAccount ? (
-            <div style={{ borderRadius: '14px', padding: '16px 18px', background: 'linear-gradient(135deg, #0F172A 0%, #1E293B 100%)', color: '#FFFFFF' }}>
+            <div style={{ borderRadius: '12px', padding: '16px 18px', background: 'linear-gradient(135deg, #0F172A 0%, #1E293B 100%)', color: '#FFFFFF' }}>
               <div style={{ fontSize: '13px', color: '#94A3B8', fontWeight: 700 }}>{bankAccount.bankName}</div>
               <div style={{ fontSize: '20px', fontWeight: 600, letterSpacing: '1.5px', margin: '6px 0', fontFamily: 'monospace' }}>{bankAccount.bankAccountNumber}</div>
               <div style={{ fontSize: '13px', fontWeight: 700 }}>{bankAccount.bankAccountHolder}</div>
@@ -430,7 +430,7 @@ export default function Settlement() {
               Tên chủ tài khoản khác tên đã xác minh danh tính, Quản trị viên có thể từ chối chuyển tiền.
             </div>
           )}
-          <ul style={{ margin: '14px 0 0 0', paddingLeft: '18px', fontSize: '12px', color: '#475569', fontWeight: 600, lineHeight: 1.7 }}>
+          <ul style={{ margin: '14px 0 0 0', paddingLeft: '18px', fontSize: '13px', color: '#475569', fontWeight: 600, lineHeight: 1.7 }}>
             {config && <li>Rút tối thiểu {formatVND(minWithdrawal)}{withdrawFee ? `, phí ${formatVND(withdrawFee)} / lần` : ', không mất phí'}; mỗi lúc chỉ 1 yêu cầu chờ duyệt.</li>}
             <li>Tiền rút bị giữ tạm tới khi Quản trị viên chuyển khoản hoặc từ chối.</li>
             <li>Không rút được khi ví đang âm (do hoàn tiền cho khách hoặc tiền phạt khi bạn hủy đơn của khách).</li>
@@ -454,23 +454,23 @@ export default function Settlement() {
                   <div key={item.id} style={{ border: '1px solid #E2E8F0', borderRadius: '12px', padding: '12px 14px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
                       <strong style={{ fontSize: '15px', color: '#0F172A' }}>{formatVND(item.amount)}</strong>
-                      <span style={{ background: status.bg, color: status.color, fontSize: '11.5px', fontWeight: 600, padding: '3px 10px', borderRadius: '999px' }}>{status.label}</span>
+                      <span style={{ background: status.bg, color: status.color, fontSize: '13px', fontWeight: 600, padding: '3px 10px', borderRadius: '999px' }}>{status.label}</span>
                     </div>
-                    <div style={{ fontSize: '12px', color: '#475569', fontWeight: 600, marginTop: '4px' }}>
+                    <div style={{ fontSize: '13px', color: '#475569', fontWeight: 600, marginTop: '4px' }}>
                       {item.bankName} • {item.bankAccountNumber} • Gửi lúc {formatDateTimeVN(item.createdAt)}
                     </div>
                     {item.processedAt && (
-                      <div style={{ fontSize: '12px', color: '#475569', fontWeight: 600 }}>
+                      <div style={{ fontSize: '13px', color: '#475569', fontWeight: 600 }}>
                         Xử lý lúc {formatDateTimeVN(item.processedAt)}{item.bankTransactionRef ? ` • Mã GD: ${item.bankTransactionRef}` : ''}
                       </div>
                     )}
-                    {String(item.status).toUpperCase() === 'PROCESSING' && <div style={{ fontSize: '12px', color: '#1D4ED8', fontWeight: 700 }}>Đang chuyển tiền tự động, kết quả cập nhật sau vài phút.</div>}
-                    {item.rejectReason && <div style={{ fontSize: '12px', color: '#B91C1C', fontWeight: 700 }}>Lý do từ chối: {item.rejectReason}</div>}
+                    {String(item.status).toUpperCase() === 'PROCESSING' && <div style={{ fontSize: '13px', color: '#1D4ED8', fontWeight: 700 }}>Đang chuyển tiền tự động, kết quả cập nhật sau vài phút.</div>}
+                    {item.rejectReason && <div style={{ fontSize: '13px', color: '#B91C1C', fontWeight: 700 }}>Lý do từ chối: {item.rejectReason}</div>}
                     {String(item.status).toUpperCase() === 'PENDING' && (
                       <button
                         onClick={() => handleCancelWithdrawal(item)}
                         disabled={busy}
-                        style={{ marginTop: '8px', padding: '5px 12px', borderRadius: '8px', border: 'none', background: '#FEE2E2', color: '#B91C1C', fontSize: '12px', fontWeight: 700, cursor: busy ? 'not-allowed' : 'pointer', opacity: busy && cancellingId !== item.id ? 0.6 : 1 }}
+                        style={{ marginTop: '8px', padding: '5px 12px', borderRadius: '8px', border: 'none', background: '#FEE2E2', color: '#B91C1C', fontSize: '13px', fontWeight: 700, cursor: busy ? 'not-allowed' : 'pointer', opacity: busy && cancellingId !== item.id ? 0.6 : 1 }}
                       >
                         {cancellingId === item.id ? 'Đang hủy…' : 'Hủy yêu cầu'}
                       </button>
@@ -481,7 +481,7 @@ export default function Settlement() {
               {withdrawalTotalPages > 1 && (
                 <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '8px' }}>
                   <button style={pagerButton(withdrawalPage <= 1)} disabled={withdrawalPage <= 1} onClick={() => setWithdrawalPage((p) => p - 1)}>‹ Trước</button>
-                  <span style={{ fontSize: '12.5px', fontWeight: 700, color: '#334155' }}>{withdrawalPage}/{withdrawalTotalPages}</span>
+                  <span style={{ fontSize: '13px', fontWeight: 700, color: '#334155' }}>{withdrawalPage}/{withdrawalTotalPages}</span>
                   <button style={pagerButton(withdrawalPage >= withdrawalTotalPages)} disabled={withdrawalPage >= withdrawalTotalPages} onClick={() => setWithdrawalPage((p) => p + 1)}>Sau ›</button>
                 </div>
               )}
@@ -504,11 +504,11 @@ export default function Settlement() {
                 onClick={() => { setTxnType(tab.key); setTxnPage(1) }}
                 style={{
                   padding: '7px 12px',
-                  borderRadius: '10px',
+                  borderRadius: '8px',
                   border: 'none',
                   background: txnType === tab.key ? '#ECFDF5' : '#F1F5F9',
                   color: txnType === tab.key ? '#047857' : '#334155',
-                  fontSize: '12.5px',
+                  fontSize: '13px',
                   fontWeight: 600,
                   cursor: 'pointer',
                 }}
@@ -519,7 +519,7 @@ export default function Settlement() {
             <button
               onClick={handleExportCsv}
               disabled={txnItems.length === 0}
-              style={{ padding: '7px 12px', borderRadius: '10px', border: '1px solid #CBD5E1', background: '#FFFFFF', color: '#334155', fontSize: '12.5px', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px', opacity: txnItems.length ? 1 : 0.5 }}
+              style={{ padding: '7px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', background: '#FFFFFF', color: '#334155', fontSize: '13px', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px', opacity: txnItems.length ? 1 : 0.5 }}
             >
               <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>download</span>
               Xuất CSV
@@ -540,7 +540,7 @@ export default function Settlement() {
                 <thead>
                   <tr style={{ borderBottom: '2px solid #CBD5E1', background: '#F8FAFC' }}>
                     {['Thời gian', 'Loại', 'Mô tả', 'Số tiền', 'Biến động số dư', 'Trạng thái'].map((head) => (
-                      <th key={head} style={{ padding: '12px 14px', fontSize: '12.5px', fontWeight: 600, color: '#0F172A' }}>{head}</th>
+                      <th key={head} style={{ padding: '12px 14px', fontSize: '13px', fontWeight: 600, color: '#0F172A' }}>{head}</th>
                     ))}
                   </tr>
                 </thead>
@@ -549,21 +549,21 @@ export default function Settlement() {
                     const change = Number(txn.balanceChange) || 0
                     return (
                       <tr key={txn.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
-                        <td style={{ padding: '12px 14px', fontSize: '12.5px', color: '#475569', fontWeight: 600, whiteSpace: 'nowrap' }}>{formatDateTimeVN(txn.createdAt)}</td>
+                        <td style={{ padding: '12px 14px', fontSize: '13px', color: '#475569', fontWeight: 600, whiteSpace: 'nowrap' }}>{formatDateTimeVN(txn.createdAt)}</td>
                         <td style={{ padding: '12px 14px' }}>
-                          <span style={{ background: '#F1F5F9', color: '#334155', fontSize: '11.5px', fontWeight: 600, padding: '3px 8px', borderRadius: '6px', whiteSpace: 'nowrap' }}>
+                          <span style={{ background: '#F1F5F9', color: '#334155', fontSize: '13px', fontWeight: 600, padding: '3px 8px', borderRadius: '8px', whiteSpace: 'nowrap' }}>
                             {TXN_TYPE_LABEL[txn.type] || txn.type}
                           </span>
                         </td>
                         <td style={{ padding: '12px 14px', fontSize: '13px', color: '#0F172A', fontWeight: 600 }}>
                           {txn.description || '—'}
-                          {txn.note && <div style={{ fontSize: '11.5px', color: '#64748B' }}>{txn.note}</div>}
+                          {txn.note && <div style={{ fontSize: '13px', color: '#64748B' }}>{txn.note}</div>}
                         </td>
                         <td style={{ padding: '12px 14px', fontSize: '13px', color: '#0F172A', fontWeight: 700, whiteSpace: 'nowrap' }}>{formatVND(txn.amount)}</td>
                         <td style={{ padding: '12px 14px', fontSize: '13px', fontWeight: 600, whiteSpace: 'nowrap', color: change > 0 ? '#047857' : change < 0 ? '#B91C1C' : '#64748B' }}>
                           {change > 0 ? '+' : ''}{formatVND(change)}
                         </td>
-                        <td style={{ padding: '12px 14px', fontSize: '12px', color: '#475569', fontWeight: 700 }}>{txn.status || '—'}</td>
+                        <td style={{ padding: '12px 14px', fontSize: '13px', color: '#475569', fontWeight: 700 }}>{txn.status || '—'}</td>
                       </tr>
                     )
                   })}
@@ -572,7 +572,7 @@ export default function Settlement() {
             </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '8px', marginTop: '14px' }}>
               <button style={pagerButton(txnPage <= 1)} disabled={txnPage <= 1} onClick={() => setTxnPage((p) => p - 1)}>‹ Trước</button>
-              <span style={{ fontSize: '12.5px', fontWeight: 700, color: '#334155' }}>Trang {txnPage}/{txnTotalPages}</span>
+              <span style={{ fontSize: '13px', fontWeight: 700, color: '#334155' }}>Trang {txnPage}/{txnTotalPages}</span>
               <button style={pagerButton(txnPage >= txnTotalPages)} disabled={txnPage >= txnTotalPages} onClick={() => setTxnPage((p) => p + 1)}>Sau ›</button>
             </div>
           </>
@@ -599,8 +599,8 @@ export default function Settlement() {
             <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#0F172A', marginBottom: '6px' }}>Tên chủ tài khoản</label>
             <input required maxLength={100} placeholder="VD: NGUYEN VAN A" value={bankForm.bankAccountHolder} onChange={(event) => setBankForm((f) => ({ ...f, bankAccountHolder: event.target.value.toUpperCase() }))} style={{ ...inputStyle, marginBottom: '20px' }} />
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
-              <button type="button" onClick={() => setShowBankModal(false)} style={{ padding: '10px 18px', borderRadius: '10px', border: '1px solid #CBD5E1', background: '#FFFFFF', color: '#475569', fontSize: '14px', fontWeight: 600, cursor: 'pointer' }}>Hủy</button>
-              <button type="submit" disabled={busy} style={{ padding: '10px 20px', borderRadius: '10px', border: 'none', background: '#15803D', color: '#FFFFFF', fontSize: '14px', fontWeight: 700, cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>
+              <button type="button" onClick={() => setShowBankModal(false)} style={{ padding: '10px 18px', borderRadius: '8px', border: '1px solid #CBD5E1', background: '#FFFFFF', color: '#475569', fontSize: '14px', fontWeight: 600, cursor: 'pointer' }}>Hủy</button>
+              <button type="submit" disabled={busy} style={{ padding: '10px 20px', borderRadius: '8px', border: 'none', background: '#15803D', color: '#FFFFFF', fontSize: '14px', fontWeight: 700, cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>
                 {busy ? 'Đang lưu...' : 'Lưu tài khoản'}
               </button>
             </div>
@@ -646,17 +646,17 @@ export default function Settlement() {
                   key={label}
                   type="button"
                   onClick={() => setWithdrawAmount(new Intl.NumberFormat('vi-VN').format(Math.floor(availableBalance * ratio)))}
-                  style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', background: '#FFFFFF', fontSize: '12.5px', fontWeight: 700, color: '#334155', cursor: 'pointer' }}
+                  style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', background: '#FFFFFF', fontSize: '13px', fontWeight: 700, color: '#334155', cursor: 'pointer' }}
                 >
                   {label}
                 </button>
               ))}
             </div>
 
-            {withdrawFee > 0 && <div style={{ fontSize: '12.5px', color: '#475569', fontWeight: 600, marginBottom: '14px' }}>Phí rút tiền: {formatVND(withdrawFee)}</div>}
+            {withdrawFee > 0 && <div style={{ fontSize: '13px', color: '#475569', fontWeight: 600, marginBottom: '14px' }}>Phí rút tiền: {formatVND(withdrawFee)}</div>}
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
-              <button type="button" onClick={() => setShowWithdrawModal(false)} style={{ padding: '10px 18px', borderRadius: '10px', border: '1px solid #CBD5E1', background: '#FFFFFF', color: '#475569', fontSize: '14px', fontWeight: 600, cursor: 'pointer' }}>Hủy</button>
-              <button type="submit" disabled={busy} style={{ padding: '10px 20px', borderRadius: '10px', border: 'none', background: '#15803D', color: '#FFFFFF', fontSize: '14px', fontWeight: 700, cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>
+              <button type="button" onClick={() => setShowWithdrawModal(false)} style={{ padding: '10px 18px', borderRadius: '8px', border: '1px solid #CBD5E1', background: '#FFFFFF', color: '#475569', fontSize: '14px', fontWeight: 600, cursor: 'pointer' }}>Hủy</button>
+              <button type="submit" disabled={busy} style={{ padding: '10px 20px', borderRadius: '8px', border: 'none', background: '#15803D', color: '#FFFFFF', fontSize: '14px', fontWeight: 700, cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>
                 {busy ? 'Đang gửi...' : 'Gửi yêu cầu rút tiền'}
               </button>
             </div>

@@ -54,7 +54,7 @@ function PeriodForm({ courts, initial, busy, onCancel, onSubmit }) {
           return <button key={id} type="button" className="snx-chip" aria-pressed={form.courtIds.includes(id)} onClick={() => toggleCourt(id)}>{c.name}</button>
         })}
       </div>
-      <p className="snx-muted" style={{ margin: 0, fontSize: 12.5 }}>Áp dụng cho các ca còn trống trong đợt; ca đã có khách đặt giữ nguyên giá cũ.</p>
+      <p className="snx-muted" style={{ margin: 0, fontSize: 13 }}>Áp dụng cho các ca còn trống trong đợt; ca đã có khách đặt giữ nguyên giá cũ.</p>
       <div className="snx-row">
         <span className="snx-spacer" />
         <button type="button" className="snx-btn snx-btn--ghost" onClick={onCancel} disabled={busy}>Hủy</button>

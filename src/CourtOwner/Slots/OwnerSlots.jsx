@@ -309,7 +309,7 @@ function GenerateCard({ facilityId, courts, scoped, allLabel, sportNames, sport,
             <input className="snx-input" type="number" min={30} max={120} step={30} disabled={mixedMinutes}
               placeholder={mixedMinutes ? 'Theo từng sân' : pickedMinutes.length ? `${pickedMinutes[0]} (theo sân)` : 'Theo sân'}
               value={mixedMinutes ? '' : form.durationMinutes} onChange={set('durationMinutes')} />
-            {mixedMinutes && <span className="snx-muted" style={{ fontSize: 12 }}>Mỗi sân sinh theo thời lượng ca riêng ({minutesBySport.join(' · ')}). Chọn 1 môn để nhập thời lượng chung.</span>}
+            {mixedMinutes && <span className="snx-muted" style={{ fontSize: 13 }}>Mỗi sân sinh theo thời lượng ca riêng ({minutesBySport.join(' · ')}). Chọn 1 môn để nhập thời lượng chung.</span>}
           </label>
           <label className="snx-field">Giá mỗi ca (đ)<input className="snx-input" type="number" min={0} step={1000} placeholder="Giá mặc định" value={form.price} onChange={set('price')} /></label>
         </div>
@@ -558,12 +558,12 @@ export default function OwnerSlots() {
         )}
         {range.error && <div className="snx-alert snx-alert--error">{range.error}</div>}
         {availability.data && (
-          <p className="snx-muted" style={{ margin: '0 0 8px', fontSize: 12.5 }}>
+          <p className="snx-muted" style={{ margin: '0 0 8px', fontSize: 13 }}>
             Khách tìm sân hôm nay đặt được: <strong>{availability.data.availableSlots ?? 0}</strong> ca trống trên{' '}
             {(availability.data.courts || []).filter((c) => c.isBookable).length}/{(availability.data.courts || []).length} sân.
           </p>
         )}
-        {r && activeSport && <p className="snx-muted" style={{ margin: '0 0 6px', fontSize: 12 }}>Số liệu dưới đây tính cho toàn cơ sở.</p>}
+        {r && activeSport && <p className="snx-muted" style={{ margin: '0 0 6px', fontSize: 13 }}>Số liệu dưới đây tính cho toàn cơ sở.</p>}
         {r && (
           <div className="snx-stats" style={{ marginBottom: 12 }}>
             <div className="snx-stat"><div className="snx-stat-label">Tổng ca</div><div className="snx-stat-value">{r.totalSlots}</div></div>
@@ -597,7 +597,7 @@ export default function OwnerSlots() {
                           {slots.length === 0 ? <span className="snx-muted">—</span> : (
                             <button type="button" className="snx-btn snx-btn--ghost snx-btn--sm" style={{ padding: '2px 6px', height: 'auto', flexDirection: 'column', alignItems: 'flex-start' }} onClick={() => setOpen({ dayIndex: index, courtId: row.courtId })}>
                               <span>{slots.length} ca</span>
-                              <span className="snx-muted" style={{ fontSize: 11 }}>{booked} đặt • {free} trống</span>
+                              <span className="snx-muted" style={{ fontSize: 13 }}>{booked} đặt • {free} trống</span>
                             </button>
                           )}
                         </td>

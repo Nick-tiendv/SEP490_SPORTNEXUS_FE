@@ -7,14 +7,14 @@ export default function LfgReasonPicker({ label, reasons, picked, onPick, custom
   const hasList = Array.isArray(reasons) && reasons.length > 0
   return (
     <div className="flex flex-col gap-2">
-      <label className="text-xs font-bold text-gray-700">
+      <label className="text-[13px] font-bold text-gray-700">
         {label}{required ? '' : ' (tùy chọn)'}:
       </label>
       {hasList && (
         <select
           value={picked}
           onChange={(e) => onPick(e.target.value)}
-          className="p-2.5 rounded-xl border border-gray-300 text-xs bg-white text-gray-800 focus:outline-none focus:border-[#3B6817]"
+          className="p-2.5 rounded-xl border border-gray-300 text-[13px] bg-white text-gray-800 focus:outline-none focus:border-[#15803D]"
         >
           <option value="">— Chọn lý do —</option>
           {reasons.map((reason) => (
@@ -29,7 +29,7 @@ export default function LfgReasonPicker({ label, reasons, picked, onPick, custom
           placeholder={placeholder}
           value={custom}
           onChange={(e) => onCustom(e.target.value)}
-          className="p-2.5 rounded-xl border border-gray-300 text-xs w-full focus:outline-none focus:border-[#3B6817] resize-none"
+          className="p-2.5 rounded-xl border border-gray-300 text-[13px] w-full focus:outline-none focus:border-[#15803D] resize-none"
         />
       )}
     </div>

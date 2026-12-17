@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 
-// Hệ thống chưa có realtime (BE không có SignalR/WebSocket). NotificationBell kiểm tra số chưa đọc ~15s/lần
-// và phát sự kiện này khi có thông báo mới (đặt sân, hủy, thanh toán…) để các màn đang mở tự tải lại.
+// NotificationBell phát sự kiện này khi có thông báo mới (đặt sân, hủy, thanh toán, check-in…) để các màn đang mở
+// tự tải lại: nhận ngay qua SignalR "notificationReceived", dự phòng kiểm tra số chưa đọc ~15s/lần.
 export const LIVE_REFRESH_EVENT = 'snx:live-refresh'
 
 // Gộp các lần kích hoạt sát nhau (quay lại tab + focus cùng lúc). force: sự kiện thông báo mới luôn chạy.

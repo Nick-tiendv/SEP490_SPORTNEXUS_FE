@@ -33,9 +33,10 @@ import { useOwnerContext } from '../Layout/ownerContext.js'
 import { useCurrentUser } from '../../hooks/useCurrentUser.js'
 import NoFacilityState from '../NoFacilityState.jsx'
 import TournamentManagePanel from './TournamentManagePanel.jsx'
+import SportFormatInfo from '../../components/common/SportFormatInfo.jsx'
 import FacilityPicker from './FacilityPicker.jsx'
 import BracketBoard from '../../components/tournament/BracketBoard.jsx'
-import { FORMAT_LABEL, SESSIONS, TEST_RULES, canOrganizerCancel, checkInGate, organizerBlockReason, dateLimits, dateTimeForApi, deadlineForApi, defaultDeadline, estimateMatches, formatError, formatWarning, minScheduleDate, normalizeFormat, isTeamRegistration, registrationLabel, registrationOptions, suggestFormat, validateSchedule, validateTestTimes, validateTournamentDates } from './tournamentRules.js'
+import { FORMAT_LABEL, SESSIONS, TEST_RULES, canOrganizerCancel, checkInGate, organizerBlockReason, dateLimits, dateTimeForApi, deadlineForApi, defaultDeadline, estimateMatches, formatError, formatWarning, minScheduleDate, normalizeFormat, isTeamRegistration, registrationLabel, registrationOptions, scoreLayout, suggestFormat, validateSchedule, validateTestTimes, validateTournamentDates } from './tournamentRules.js'
 import ScheduleCourtField from './ScheduleCourtField.jsx'
 import TournamentQrCheckIn from '../../components/common/TournamentQrCheckIn.jsx'
 import { formatDateTime, formatTime } from '../shared.js'
@@ -77,7 +78,7 @@ const optionalInt = (value) => (value === '' || value == null ? null : Number(va
 const STATUS = {
   OPEN: { label: 'Đang nhận đăng ký', bg: '#DCFCE7', color: '#15803D' },
   IN_PROGRESS: { label: 'Đang thi đấu', bg: '#DBEAFE', color: '#1D4ED8' },
-  FINISHED: { label: 'Đã kết thúc', bg: '#F3E8FF', color: '#7E22CE' },
+  FINISHED: { label: 'Đã kết thúc', bg: '#F1F5F9', color: '#334155' },
   CANCELLED: { label: 'Đã hủy', bg: '#FEE2E2', color: '#B91C1C' },
 }
 // Nhóm giải trong danh sách: theo trạng thái thật của giải, giải chưa được Admin duyệt (hoặc bị từ chối) gom riêng
@@ -112,7 +113,7 @@ const MIN_PARTICIPANTS = 4
 const emptyForm = (categoryId = '') => ({
   name: '', facilityId: '', categoryId, startDate: '', endDate: '', registrationDeadline: '', startTime: '', deadlineTime: '', rules: '',
   tier: 'AMATEUR', purpose: 'EXCHANGE', minRating: '', maxRating: '', minRatedMatches: '',
-  registration: '', maxParticipants: 8, format: '', entryFee: '', prizes: [{ position: 'Vô địch', rewardAmount: '' }],
+  registration: '', sportFormatId: '', maxParticipants: 8, format: '', entryFee: '', prizes: [{ position: 'Vô địch', rewardAmount: '' }],
   // Hồ sơ gửi Admin duyệt theo ô: { RULES | STAFF_LIST | PLAN | CONTRACT: { url, fileName, size } }
   documents: {}, schedule: [],
   // Nhân sự gửi kèm khi tạo: [{ id, role, phone, fullName, accountId }]. Trọng tài / điểm danh: tìm tài khoản theo số điện thoại
@@ -333,21 +334,30 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
   const gateOf = (match) => (match && String(match.status).toUpperCase() !== 'FINISHED' ? checkInGate([match.a, match.b], participants) : null)
   const scoreGate = gateOf(scoreMatch)
   const scoreGateMode = scoreGate?.mode || 'OK'
-  // Tổng tỉ số các hiệp đang nhập (để biết trận hòa → luân lưu / hòa vòng bảng)
-  const scoreTotals = scoreSets.reduce((sum, set) => ({ a: sum.a + (Number(set.a) || 0), b: sum.b + (Number(set.b) || 0) }), { a: 0, b: 0 })
-  const scoreFilled = scoreSets.some((set) => set.a !== '' || set.b !== '')
   const footballMatch = isFootball(tournament?.categoryName)
   const groupStageMatch = scoreMatch?.stage === 'GROUP' || (rounds.length > 0 && rounds.every((round) => round.stage === 'GROUP'))
+  // Giải có thể thức (detail.scoring): số ván / hiệp cố định, khóa ván thừa, hiệp phụ và luân lưu theo thể thức; không có thì nhập tự do như cũ
+  const scoreFormat = scoreLayout(detail?.scoring, scoreSets, { isGroupStage: groupStageMatch })
+  const scoreRows = scoreFormat ? scoreFormat.rows : scoreSets
+  const scoreMaxPoints = scoreFormat?.maxPoints || null
+  const setScoreCell = (index, side, raw) => {
+    const digits = raw.replace(/\D/g, '')
+    const value = scoreMaxPoints && digits !== '' && Number(digits) > scoreMaxPoints ? String(scoreMaxPoints) : digits
+    setScoreSets(scoreRows.map((item, i) => (i === index ? { ...item, [side]: value } : item)))
+  }
+  // Tổng tỉ số các hiệp đang nhập (để biết trận hòa → luân lưu / hòa vòng bảng)
+  const scoreTotals = scoreRows.reduce((sum, set) => ({ a: sum.a + (Number(set.a) || 0), b: sum.b + (Number(set.b) || 0) }), { a: 0, b: 0 })
+  const scoreFilled = scoreRows.some((set) => set.a !== '' || set.b !== '')
   const scoreLevel = scoreResultType === 'NORMAL' && scoreFilled && scoreTotals.a === scoreTotals.b
-  const needsTiebreak = scoreLevel && footballMatch && !groupStageMatch
-  const isDrawResult = scoreLevel && footballMatch && groupStageMatch
+  const needsTiebreak = scoreFormat ? scoreResultType === 'NORMAL' && scoreFormat.showShootout : scoreLevel && footballMatch && !groupStageMatch
+  const isDrawResult = scoreFormat ? scoreResultType === 'NORMAL' && scoreFormat.isDraw : scoreLevel && footballMatch && groupStageMatch
   const handleSaveScore = (event) => {
     event.preventDefault()
     if (scoreGateMode === 'BLOCKED' || (scoreGateMode === 'WALKOVER_ONLY' && (scoreResultType !== 'WALKOVER' || scoreWinnerId !== scoreGate.present[0].id))) {
       showToast(scoreGate.message, 'error')
       return
     }
-    const sets = scoreSets
+    const sets = (scoreFormat ? scoreFormat.submitRows : scoreSets)
       .filter((set) => set.a !== '' || set.b !== '')
       .map((set, index) => ({ setNumber: index + 1, scoreP1: Number(set.a) || 0, scoreP2: Number(set.b) || 0 }))
     const payload = { sets: [], scoreP1: null, scoreP2: null, winnerId: null, tiebreakP1: null, tiebreakP2: null, resultType: scoreResultType }
@@ -409,8 +419,24 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
   // Danh sách môn về sau khi form đã mở: chọn sẵn môn mặc định.
   const selectedSportId = form.categoryId || defaultSportId()
   // Hình thức đăng ký theo môn: môn vợt đơn / đôi, bóng đá đội 5 / 7 / 11, bóng rổ 3x3 / 5x5. Đổi môn thì về lựa chọn đầu.
-  const registrationChoices = registrationOptions(sports.find((sport) => String(sport.id) === String(selectedSportId))?.scoringRule)
-  const registration = registrationChoices.find((option) => option.value === form.registration) || registrationChoices[0]
+  const selectedSport = sports.find((sport) => String(sport.id) === String(selectedSportId))
+  const registrationChoices = registrationOptions(selectedSport?.scoringRule)
+  const chosenRegistration = registrationChoices.find((option) => option.value === form.registration) || registrationChoices[0]
+  // Thể thức trận của môn (GET /master-data/sports trả formats[]: chỉ thể thức đang dùng và hợp lệ, mặc định đứng đầu).
+  // Môn vợt: giải đơn chỉ hiện thể thức 1 người / bên (hoặc không quy định), giải đôi chỉ hiện 2 người / bên (hoặc không quy định).
+  const isRacketSport = ['BADMINTON', 'TENNIS', 'PICKLEBALL'].includes(String(selectedSport?.scoringRule || '').toUpperCase())
+  const sportFormats = (selectedSport?.formats || []).filter((f) => {
+    if (!isRacketSport || f.playersPerSide == null) return true
+    return Number(f.playersPerSide) === (chosenRegistration.categoryType === 0 ? 1 : 2)
+  })
+  // Chọn sẵn thể thức đầu tiên; formats rỗng thì ẩn ô chọn, giải dùng luật mặc định của môn
+  const sportFormat = sportFormats.find((f) => String(f.id) === String(form.sportFormatId)) || sportFormats[0] || null
+  // Môn đồng đội: thể thức có số người mỗi bên thì minTeamSize = playersPerSide và khóa ô hình thức đăng ký (nhập lệch BE trả 400)
+  const lockedTeamSize = selectedSport?.isTeamSport && sportFormat?.playersPerSide ? Number(sportFormat.playersPerSide) : null
+  const registration = lockedTeamSize
+    ? registrationChoices.find((option) => option.teamSize === lockedTeamSize)
+      || { value: `1-${lockedTeamSize}`, categoryType: 1, teamSize: lockedTeamSize, label: `Đội ${lockedTeamSize} người`, hint: `Đăng ký theo đội, mỗi đội tối thiểu ${lockedTeamSize} thành viên (tính cả đội trưởng)` }
+    : chosenRegistration
   const setField = (key, value) => setForm((prev) => ({ ...prev, [key]: value }))
   const updatePrize = (prizeIndex, changes) => setField('prizes', form.prizes.map((prize, i) => (i === prizeIndex ? { ...prize, ...changes } : prize)))
   // Thể thức: BTC chưa chọn thì theo gợi ý từ số người tối đa.
@@ -552,6 +578,8 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
       // Thể thức thi đấu ở cấp giải (giải 1 tầng)
       categoryType: registration.categoryType,
       ...(registration.teamSize ? { minTeamSize: registration.teamSize } : {}),
+      // Thể thức trận (luật tính điểm, hiệp phụ, điểm danh...) của môn; không gửi thì giải dùng luật mặc định của môn
+      ...(sportFormat ? { sportFormatId: sportFormat.id } : {}),
       maxParticipants: Number(form.maxParticipants),
       minParticipants: MIN_PARTICIPANTS,
       entryFee: parseAmount(form.entryFee),
@@ -603,10 +631,10 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
     boxShadow: '0 8px 32px rgba(15, 23, 42, 0.08)',
   }
   const inputStyle = { width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '13.5px', boxSizing: 'border-box', background: '#FFFFFF' }
-  const smallButton = (bg, color, border = 'none') => ({ padding: '6px 12px', borderRadius: '8px', border, background: bg, color, fontSize: '12.5px', fontWeight: 700, cursor: 'pointer', opacity: busy ? 0.6 : 1 })
+  const smallButton = (bg, color, border = 'none') => ({ padding: '6px 12px', borderRadius: '8px', border, background: bg, color, fontSize: '13px', fontWeight: 700, cursor: 'pointer', opacity: busy ? 0.6 : 1 })
   const badge = (status) => {
     const s = statusOf(status)
-    return <span style={{ background: s.bg, color: s.color, fontSize: '11.5px', fontWeight: 600, padding: '3px 10px', borderRadius: '999px', whiteSpace: 'nowrap' }}>{s.label}</span>
+    return <span style={{ background: s.bg, color: s.color, fontSize: '13px', fontWeight: 600, padding: '3px 10px', borderRadius: '999px', whiteSpace: 'nowrap' }}>{s.label}</span>
   }
   const modalBackdrop = { position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.65)', backdropFilter: 'blur(4px)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }
 
@@ -687,7 +715,7 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
                 const on = activeFilter === group.key
                 return (
                   <button key={group.key} type="button" onClick={() => setListFilter(group.key)} disabled={!count && group.key !== 'ALL'}
-                    style={{ padding: '6px 12px', borderRadius: '999px', fontSize: '12.5px', fontWeight: 700, cursor: count ? 'pointer' : 'default', border: on ? '1px solid #15803D' : '1px solid #E2E8F0', background: on ? '#15803D' : '#FFFFFF', color: on ? '#FFFFFF' : count ? '#334155' : '#CBD5E1' }}>
+                    style={{ padding: '6px 12px', borderRadius: '999px', fontSize: '13px', fontWeight: 700, cursor: count ? 'pointer' : 'default', border: on ? '1px solid #15803D' : '1px solid #E2E8F0', background: on ? '#15803D' : '#FFFFFF', color: on ? '#FFFFFF' : count ? '#334155' : '#CBD5E1' }}>
                     {group.label} ({count})
                   </button>
                 )
@@ -698,7 +726,7 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
               if (!items.length) return null
               return (
                 <div key={group.key} style={{ marginBottom: '14px' }}>
-                  {activeFilter === 'ALL' && <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.03em', marginBottom: '8px' }}>{group.label} ({items.length})</div>}
+                  {activeFilter === 'ALL' && <div style={{ fontSize: '13px', fontWeight: 700, color: '#475569', marginBottom: '8px' }}>{group.label} ({items.length})</div>}
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 240px), 1fr))', gap: '12px' }}>
                     {items.map((item) => {
                       const active = item.id === tournament?.id
@@ -711,7 +739,7 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
                           style={{
                             textAlign: 'left',
                             padding: '12px 14px',
-                            borderRadius: '14px',
+                            borderRadius: '12px',
                             border: active ? '2px solid #D97706' : '1px solid #E2E8F0',
                             background: active ? '#FFFBEB' : done ? '#F8FAFC' : '#FFFFFF',
                             opacity: done && !active ? 0.75 : 1,
@@ -719,18 +747,18 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
                           }}
                         >
                           <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', marginBottom: '6px' }}>
-                            <span style={{ fontSize: '12px', fontWeight: 600, color: '#B45309' }}>{item.categoryName || 'Giải đấu'}</span>
+                            <span style={{ fontSize: '13px', fontWeight: 600, color: '#B45309' }}>{item.categoryName || 'Giải đấu'}</span>
                             {approval
-                              ? <span style={{ padding: '2px 8px', borderRadius: '999px', fontSize: '11px', fontWeight: 700, background: approval.bg, color: approval.color }}>{approval.label}</span>
+                              ? <span style={{ padding: '2px 8px', borderRadius: '999px', fontSize: '13px', fontWeight: 700, background: approval.bg, color: approval.color }}>{approval.label}</span>
                               : badge(item.status)}
                           </div>
                           <div style={{ fontSize: '14.5px', fontWeight: 600, color: '#0F172A' }}>{item.name}</div>
-                          <div style={{ fontSize: '12px', color: '#475569', fontWeight: 600, marginTop: '4px' }}>
+                          <div style={{ fontSize: '13px', color: '#475569', fontWeight: 600, marginTop: '4px' }}>
                             {[item.startDate && `${shortDate(item.startDate)}${item.endDate ? ` – ${shortDate(item.endDate)}` : ''}`, `${item.totalParticipants ?? 0}${item.maxParticipants ? `/${item.maxParticipants}` : ''} ${isTeamRegistration(item.categoryType) ? 'đội' : 'người'}`, registrationLabel(item)].filter(Boolean).join(' • ')}
                           </div>
                           {/* Giải người ngoài tại cơ sở của tôi: tiền thuê sân đã nhận (đã trừ phí) / đang tạm giữ */}
                           {facilityScope && (item.courtRentEarned != null || item.courtRentHeld != null) && (
-                            <div style={{ fontSize: '12px', color: '#15803D', fontWeight: 600, marginTop: '4px' }}>
+                            <div style={{ fontSize: '13px', color: '#15803D', fontWeight: 600, marginTop: '4px' }}>
                               Tiền thuê sân: đã nhận {Number(item.courtRentEarned || 0).toLocaleString('vi-VN')} • đang giữ {Number(item.courtRentHeld || 0).toLocaleString('vi-VN')} Điểm
                             </div>
                           )}
@@ -760,22 +788,22 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
                   {[tournament.categoryName, tournament.facilityName, TIER_LABEL[String(tournament.tier || '').toUpperCase()]].filter(Boolean).join(' • ')}
                 </div>
                 {!canManage && (
-                  <div style={{ marginTop: '8px', padding: '8px 12px', borderRadius: '10px', background: '#EFF6FF', color: '#1E40AF', fontSize: '12.5px', fontWeight: 600 }}>
+                  <div style={{ marginTop: '8px', padding: '8px 12px', borderRadius: '8px', background: '#EFF6FF', color: '#1E40AF', fontSize: '13px', fontWeight: 600 }}>
                     Giải do {tournament.organizerName || 'người khác'} tổ chức tại cơ sở của bạn: bạn xem lịch và giữ khung giờ sân cho giải ở phần bên dưới.
                   </div>
                 )}
                 {isInternal && (
-                  <div style={{ marginTop: '8px', padding: '8px 12px', borderRadius: '10px', background: '#F5F3FF', color: '#5B21B6', fontSize: '12.5px', fontWeight: 600 }}>
+                  <div style={{ marginTop: '8px', padding: '8px 12px', borderRadius: '8px', background: '#EFF6FF', color: '#1E40AF', fontSize: '13px', fontWeight: 600 }}>
                     Giải nội bộ: không hiện công khai, người chơi chỉ tham gia qua lời mời của Ban tổ chức.
                   </div>
                 )}
                 {isPendingApproval(tournament.approvalStatus) && (
-                  <div style={{ marginTop: '8px', padding: '8px 12px', borderRadius: '10px', background: '#FEF3C7', color: '#92400E', fontSize: '12.5px', fontWeight: 600 }}>
+                  <div style={{ marginTop: '8px', padding: '8px 12px', borderRadius: '8px', background: '#FEF3C7', color: '#92400E', fontSize: '13px', fontWeight: 600 }}>
                     Giải đang chờ Admin duyệt: chưa hiện công khai và chưa nhận đăng ký.
                   </div>
                 )}
                 {String(tournament.approvalStatus || '').toUpperCase() === 'REJECTED' && (
-                  <div style={{ marginTop: '8px', padding: '8px 12px', borderRadius: '10px', background: '#FEE2E2', color: '#991B1B', fontSize: '12.5px', fontWeight: 600 }}>
+                  <div style={{ marginTop: '8px', padding: '8px 12px', borderRadius: '8px', background: '#FEE2E2', color: '#991B1B', fontSize: '13px', fontWeight: 600 }}>
                     Admin đã từ chối giải{tournament.approvalNote ? `: ${tournament.approvalNote}` : '.'}
                   </div>
                 )}
@@ -794,20 +822,21 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
 
             {child && (
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', marginTop: '16px', padding: '12px 16px', borderRadius: '12px', background: '#F8FAFC', border: '1px solid #E2E8F0', fontSize: '13px', color: '#1E293B', fontWeight: 600 }}>
-                <span>📋 {registrationLabel(child) || child.categoryTypeName} • {child.registeredCount ?? child.currentParticipants ?? child.totalParticipants ?? 0}/{child.maxParticipants} • Lệ phí {formatVND(child.entryFee)}</span>
+                <span>{registrationLabel(child) || child.categoryTypeName} • {child.registeredCount ?? child.currentParticipants ?? child.totalParticipants ?? 0}/{child.maxParticipants} • Lệ phí {formatVND(child.entryFee)}</span>
                 {child.registrationGuide && <span>{child.registrationGuide}</span>}
                 <span>
-                  🏆 Giải thưởng (BTC trao ngoài hệ thống):{' '}
+                  Giải thưởng (BTC trao ngoài hệ thống):{' '}
                   {child.prizes?.length ? child.prizes.map((prize) => `${prize.position} ${formatVND(prize.rewardAmount)}`).join(' • ') : 'Không có'}
                   {child.prizes?.length > 0 && ` (tổng ${formatVND(prizeTotal(child.prizes))})`}
                 </span>
-                {lockedFormat && <span>⚔ {FORMAT_LABEL[lockedFormat]}</span>}
-                {tournamentDocuments(detail).map((doc) => <a key={doc.url} href={doc.url} target="_blank" rel="noreferrer" style={{ color: '#1D4ED8' }}>📄 {doc.label}{doc.fileName ? `: ${doc.fileName}` : ''}</a>)}
+                {lockedFormat && <span>Thể thức: {FORMAT_LABEL[lockedFormat]}</span>}
+                {tournamentDocuments(detail).map((doc) => <a key={doc.url} href={doc.url} target="_blank" rel="noreferrer" style={{ color: '#1D4ED8' }}>{doc.label}{doc.fileName ? `: ${doc.fileName}` : ''}</a>)}
               </div>
             )}
+            <SportFormatInfo sportFormat={detail?.sportFormat} style={{ marginTop: 12 }} />
             {/* Lịch sân BTC yêu cầu: chủ sân dựa vào đây để giữ khung giờ sân cho giải */}
             {detail?.requestedSchedule?.length > 0 && (
-              <div style={{ marginTop: '10px', fontSize: '12.5px', color: '#334155', fontWeight: 600 }}>
+              <div style={{ marginTop: '10px', fontSize: '13px', color: '#334155', fontWeight: 600 }}>
                 Lịch sân yêu cầu:{' '}
                 {detail.requestedSchedule.map((row) => `${String(row.date).split('-').reverse().join('/')} ${row.startTime && row.endTime ? `${row.startTime}–${row.endTime}` : SESSIONS[row.session] || row.session} (${row.courtCount} sân)`).join(' • ')}
               </div>
@@ -825,7 +854,7 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
             <div style={{ borderRadius: '20px', padding: '22px 28px', marginBottom: '24px', background: 'linear-gradient(135deg, #F59E0B 0%, #B45309 100%)', color: '#FFFFFF', display: 'flex', alignItems: 'center', gap: '16px', boxShadow: '0 10px 30px rgba(180, 83, 9, 0.3)' }}>
               <span className="material-symbols-outlined" style={{ fontSize: '48px' }}>emoji_events</span>
               <div>
-                <div style={{ fontSize: '12px', fontWeight: 600, textTransform: 'uppercase', opacity: 0.9 }}>Nhà vô địch {child.name}</div>
+                <div style={{ fontSize: '13px', fontWeight: 700, opacity: 0.9 }}>Nhà vô địch {child.name}</div>
                 <div style={{ fontSize: '24px', fontWeight: 700 }}>{champion.name}</div>
               </div>
             </div>
@@ -835,7 +864,7 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
           {child && canManage && (
             <div style={{ ...panelStyle, minWidth: 0, marginBottom: '24px' }}>
               <h3 style={{ margin: '0 0 4px 0', fontSize: '16px', fontWeight: 600, color: '#0F172A' }}>Sơ đồ nhánh đấu</h3>
-              <p style={{ margin: '0 0 14px 0', fontSize: '12.5px', color: '#475569', fontWeight: 600 }}>
+              <p style={{ margin: '0 0 14px 0', fontSize: '13px', color: '#475569', fontWeight: 600 }}>
                 {childStatus === 'IN_PROGRESS' ? 'Bấm vào trận đã đủ 2 đấu thủ để nhập tỉ số.' : childStatus === 'OPEN' ? 'Sơ đồ được sinh khi chốt danh sách.' : ''}
               </p>
               {bracketLoad.error ? (
@@ -859,11 +888,11 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
                           disabled={busy}
                           title="Điểm danh bên này cho trận này"
                           onClick={(event) => { event.stopPropagation(); handleCheckInSide(match, info) }}
-                          style={{ flexShrink: 0, fontSize: '11px', fontWeight: 600, color: '#B45309', background: '#FEF3C7', border: '1px solid #FDE68A', borderRadius: '6px', padding: '0 6px', cursor: 'pointer' }}
+                          style={{ flexShrink: 0, fontSize: '13px', fontWeight: 600, color: '#B45309', background: '#FEF3C7', border: '1px solid #FDE68A', borderRadius: '8px', padding: '0 6px', cursor: 'pointer' }}
                         >
                           Điểm danh
                         </button>
-                      ) : <span style={{ flexShrink: 0, fontSize: '11px', fontWeight: 600, color: '#B45309' }}>chưa điểm danh</span>
+                      ) : <span style={{ flexShrink: 0, fontSize: '13px', fontWeight: 600, color: '#B45309' }}>chưa điểm danh</span>
                     ),
                   })}
                 />
@@ -883,9 +912,9 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
                   {childStatus === 'OPEN' && (
                     <div style={{ display: 'flex', gap: '8px' }}>
                       {child.categoryType === 'RANDOM_DOUBLES' && (
-                        <button onClick={handleRandomPairing} disabled={busy} style={smallButton('#EFF6FF', '#1D4ED8', '1px solid #BFDBFE')}>🎲 Bốc thăm ghép đôi</button>
+                        <button onClick={handleRandomPairing} disabled={busy} style={smallButton('#EFF6FF', '#1D4ED8', '1px solid #BFDBFE')}>Bốc thăm ghép đôi</button>
                       )}
-                      <select value={bracketFormat} disabled={!!lockedFormat} title={lockedFormat ? 'Thể thức đã chốt khi tạo giải' : undefined} onChange={(event) => setBracketChoice({ childId, format: event.target.value })} aria-label="Thể thức thi đấu" style={{ ...inputStyle, width: 'auto', padding: '6px 8px', fontSize: '12.5px' }}>
+                      <select value={bracketFormat} disabled={!!lockedFormat} title={lockedFormat ? 'Thể thức đã chốt khi tạo giải' : undefined} onChange={(event) => setBracketChoice({ childId, format: event.target.value })} aria-label="Thể thức thi đấu" style={{ ...inputStyle, width: 'auto', padding: '6px 8px', fontSize: '13px' }}>
                         {BRACKET_FORMATS.map((f) => <option key={f.key} value={f.key}>{f.label}{!lockedFormat && f.key === suggestFormat(entries.length) ? ' (gợi ý)' : ''}</option>)}
                       </select>
                       <button onClick={handleGenerateBracket} disabled={busy || entries.length < 2 || !!bracketError} style={smallButton('#D97706', '#FFFFFF')}>Chốt danh sách & sinh nhánh</button>
@@ -893,11 +922,11 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
                   )}
                 </div>
                 {childStatus === 'OPEN' && entries.length >= 2 && (
-                  <div style={{ fontSize: '12.5px', color: '#475569', marginBottom: '12px' }}>
+                  <div style={{ fontSize: '13px', color: '#475569', marginBottom: '12px' }}>
                     {FORMAT_LABEL[bracketFormat]}{lockedFormat ? ' (đã chốt khi tạo giải)' : ''} với {entries.length} {isTeamCategory ? 'đội' : 'đấu thủ'}: khoảng {estimateMatches(bracketFormat, entries.length)} trận.
                     {bracketError
-                      ? <div style={{ color: '#B91C1C', fontWeight: 600, marginTop: '4px' }}>✕ {bracketError}{lockedFormat ? ' Thể thức đã chốt nên chưa sinh được sơ đồ: chờ thêm người đăng ký hoặc chọn hủy khi hết hạn.' : ''}</div>
-                      : bracketWarning && <div style={{ color: '#B45309', fontWeight: 600, marginTop: '4px' }}>⚠ {bracketWarning}</div>}
+                      ? <div style={{ color: '#B91C1C', fontWeight: 600, marginTop: '4px' }}>{bracketError}{lockedFormat ? ' Thể thức đã chốt nên chưa sinh được sơ đồ: chờ thêm người đăng ký hoặc chọn hủy khi hết hạn.' : ''}</div>
+                      : bracketWarning && <div style={{ color: '#B45309', fontWeight: 600, marginTop: '4px' }}>{bracketWarning}</div>}
                   </div>
                 )}
 
@@ -914,9 +943,9 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
                     </form>
                     {invitations.length > 0 && (
                       <div style={{ marginBottom: '14px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                        <div style={{ fontSize: '12.5px', fontWeight: 600, color: '#475569' }}>Lời mời đã gửi ({invitations.length})</div>
+                        <div style={{ fontSize: '13px', fontWeight: 600, color: '#475569' }}>Lời mời đã gửi ({invitations.length})</div>
                         {invitations.map((invitation) => (
-                          <div key={invitation.id} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '6px 10px', borderRadius: '10px', border: '1px solid #E2E8F0', fontSize: '12.5px' }}>
+                          <div key={invitation.id} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '6px 10px', borderRadius: '8px', border: '1px solid #E2E8F0', fontSize: '13px' }}>
                             <span style={{ flex: 1, fontWeight: 600, color: '#0F172A' }}>{invitation.teamName ? `${invitation.teamName} (${invitation.inviteeName})` : invitation.inviteeName}</span>
                             <span style={{ color: '#475569' }}>{INVITATION_STATUS[invitation.status] || invitation.status}</span>
                             {invitation.status === 'PENDING' && (
@@ -929,7 +958,7 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
                   </>
                 )}
                 {childStatus === 'OPEN' && !isInternal && (
-                  <div style={{ marginBottom: '14px', fontSize: '12.5px', color: '#475569', fontWeight: 600 }}>
+                  <div style={{ marginBottom: '14px', fontSize: '13px', color: '#475569', fontWeight: 600 }}>
                     Giải công khai: người chơi tự đăng ký. Muốn mời người, hãy tạo giải với mục đích "Nội bộ".
                   </div>
                 )}
@@ -959,7 +988,7 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
                         )}
                         <div style={{ flex: 1, minWidth: 0 }}>
                           <div style={{ fontSize: '13.5px', fontWeight: 600, color: '#0F172A' }}>{participant.teamName || participant.fullName}</div>
-                          <div style={{ fontSize: '11.5px', color: '#475569', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                          <div style={{ fontSize: '13px', color: '#475569', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                             {participant.teamName
                               ? participant.teamMembers?.map((member) => member.fullName).join(', ')
                               : `@${participant.username || ''}`}
@@ -968,7 +997,7 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
                           </div>
                         </div>
                         {participant.isCheckedIn ? (
-                          <span style={{ fontSize: '11.5px', fontWeight: 600, color: '#15803D' }} title="Đã điểm danh trận sắp đá của người này">✓ Đã điểm danh trận hiện tại</span>
+                          <span style={{ fontSize: '13px', fontWeight: 600, color: '#15803D' }} title="Đã điểm danh trận sắp đá của người này">Đã điểm danh trận hiện tại</span>
                         ) : (
                           childStatus !== 'CANCELLED' && childStatus !== 'FINISHED' && (
                             <button onClick={() => handleCheckIn(participant)} disabled={busy} style={smallButton('#F0FDF4', '#15803D', '1px solid #BBF7D0')}>Điểm danh</button>
@@ -996,6 +1025,7 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
             facilityId={isPlayer ? tournament.facilityId : facilityId}
             mode={mode}
             courtOnly={!canManage}
+            suggestedMatchMinutes={detail?.sportFormat?.estimatedMatchMinutes}
             onChanged={() => { setListToken((value) => value + 1); setChildToken((value) => value + 1) }}
           />
           </div>
@@ -1013,11 +1043,11 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
                 <span className="material-symbols-outlined">close</span>
               </button>
             </div>
-            <p style={{ margin: '0 0 12px 0', fontSize: '12.5px', color: '#475569', fontWeight: 600 }}>
+            <p style={{ margin: '0 0 12px 0', fontSize: '13px', color: '#475569', fontWeight: 600 }}>
               Nhập điểm từng hiệp. Hệ thống tự kiểm tra luật điểm của môn {tournament?.categoryName} và tự xác định người thắng. Elo cập nhật sau khi hết hạn khiếu nại (15 – 20 phút).
             </p>
             {scoreGateMode !== 'OK' && (
-              <div style={{ marginBottom: '12px', padding: '10px 12px', borderRadius: '10px', background: scoreGateMode === 'BLOCKED' ? '#FEF2F2' : '#FFFBEB', color: scoreGateMode === 'BLOCKED' ? '#B91C1C' : '#B45309', fontSize: '12.5px', fontWeight: 600 }}>
+              <div style={{ marginBottom: '12px', padding: '10px 12px', borderRadius: '8px', background: scoreGateMode === 'BLOCKED' ? '#FEF2F2' : '#FFFBEB', color: scoreGateMode === 'BLOCKED' ? '#B91C1C' : '#B45309', fontSize: '13px', fontWeight: 600 }}>
                 {scoreGate.message} Điểm danh ở danh sách vận động viên tham gia.
               </div>
             )}
@@ -1028,41 +1058,50 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
               <div style={{ display: 'flex', gap: '8px', marginBottom: '12px' }}>
                 {(scoreGateMode === 'WALKOVER_ONLY' ? scoreGate.present : [scoreMatch.a, scoreMatch.b]).map((side) => (
                   <button key={side.id} type="button" onClick={() => setScoreWinnerId(side.id)}
-                    style={{ flex: 1, padding: '8px', borderRadius: '10px', fontSize: '13px', fontWeight: 700, cursor: 'pointer', border: scoreWinnerId === side.id ? '2px solid #15803D' : '1px solid #CBD5E1', background: scoreWinnerId === side.id ? '#DCFCE7' : '#FFFFFF', color: '#0F172A' }}>
-                    {scoreWinnerId === side.id ? '✓ ' : ''}{side.name} thắng
+                    style={{ flex: 1, padding: '8px', borderRadius: '8px', fontSize: '13px', fontWeight: 700, cursor: 'pointer', border: scoreWinnerId === side.id ? '2px solid #15803D' : '1px solid #CBD5E1', background: scoreWinnerId === side.id ? '#DCFCE7' : '#FFFFFF', color: '#0F172A' }}>
+                    {side.name} thắng
                   </button>
                 ))}
               </div>
             )}
-            <div style={{ display: 'grid', gridTemplateColumns: '70px 1fr 1fr 32px', gap: '8px', alignItems: 'center', marginBottom: '8px', fontSize: '12.5px', fontWeight: 600, color: '#0F172A' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '70px 1fr 1fr 32px', gap: '8px', alignItems: 'center', marginBottom: '8px', fontSize: '13px', fontWeight: 600, color: '#0F172A' }}>
               <span />
               <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{scoreMatch.a.name}</span>
               <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{scoreMatch.b.name}</span>
               <span />
             </div>
-            {scoreResultType !== 'WALKOVER' && scoreSets.map((set, index) => (
-              <div key={index} style={{ display: 'grid', gridTemplateColumns: '70px 1fr 1fr 32px', gap: '8px', alignItems: 'center', marginBottom: '8px' }}>
-                <span style={{ fontSize: '13px', fontWeight: 700, color: '#475569' }}>Hiệp {index + 1}</span>
-                {['a', 'b'].map((side) => (
-                  <input
-                    key={side}
-                    inputMode="numeric"
-                    maxLength={3}
-                    value={set[side]}
-                    onChange={(event) => setScoreSets((prev) => prev.map((item, i) => (i === index ? { ...item, [side]: event.target.value.replace(/\D/g, '') } : item)))}
-                    style={{ ...inputStyle, textAlign: 'center', fontWeight: 600, fontSize: '15px' }}
-                  />
-                ))}
-                {scoreSets.length > 1 ? (
-                  <button type="button" onClick={() => setScoreSets((prev) => prev.filter((_, i) => i !== index))} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#94A3B8', display: 'flex' }}>
-                    <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>close</span>
-                  </button>
-                ) : <span />}
-              </div>
-            ))}
-            {scoreResultType !== 'WALKOVER' && scoreSets.length < 5 && (
-              <button type="button" onClick={() => setScoreSets((prev) => [...prev, { a: '', b: '' }])} style={{ ...smallButton('#FFFFFF', '#334155', '1px dashed #CBD5E1'), marginBottom: '18px' }}>
-                + Thêm hiệp
+            {scoreResultType !== 'WALKOVER' && scoreRows.map((set, index) => {
+              const item = scoreFormat?.items[index]
+              const locked = item?.locked === true
+              return (
+                <div key={index} style={{ display: 'grid', gridTemplateColumns: '70px 1fr 1fr 32px', gap: '8px', alignItems: 'center', marginBottom: '8px', opacity: locked ? 0.5 : 1 }}>
+                  <span style={{ fontSize: '13px', fontWeight: 700, color: '#475569' }}>{item?.label || `Hiệp ${index + 1}`}</span>
+                  {['a', 'b'].map((side) => (
+                    <input
+                      key={side}
+                      inputMode="numeric"
+                      maxLength={3}
+                      disabled={locked}
+                      aria-label={`${item?.label || `Hiệp ${index + 1}`} ${side === 'a' ? scoreMatch.a.name : scoreMatch.b.name}`}
+                      value={set[side]}
+                      onChange={(event) => setScoreCell(index, side, event.target.value)}
+                      style={{ ...inputStyle, textAlign: 'center', fontWeight: 600, fontSize: '15px' }}
+                    />
+                  ))}
+                  {(scoreFormat ? item?.removable : scoreSets.length > 1) ? (
+                    <button type="button" aria-label="Xóa" onClick={() => setScoreSets(scoreRows.filter((_, i) => i !== index))} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#94A3B8', display: 'flex' }}>
+                      <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>close</span>
+                    </button>
+                  ) : <span />}
+                </div>
+              )
+            })}
+            {scoreResultType !== 'WALKOVER' && scoreFormat?.items.some((i) => i.locked) && (
+              <div style={{ marginBottom: '12px', fontSize: '13px', color: '#475569', fontWeight: 600 }}>Đã có bên thắng đủ số ván, các ván còn lại không cần nhập.</div>
+            )}
+            {scoreResultType !== 'WALKOVER' && (scoreFormat ? scoreFormat.canAddExtra : scoreSets.length < 5) && (
+              <button type="button" onClick={() => setScoreSets([...scoreRows, { a: '', b: '' }])} style={{ ...smallButton('#FFFFFF', '#334155', '1px dashed #CBD5E1'), marginBottom: '18px' }}>
+                {scoreFormat ? '+ Thêm hiệp phụ' : '+ Thêm hiệp'}
               </button>
             )}
             {needsTiebreak && (
@@ -1077,13 +1116,13 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
               </div>
             )}
             {isDrawResult && (
-              <div style={{ marginBottom: '14px', padding: '8px 12px', borderRadius: '10px', background: '#EFF6FF', color: '#1D4ED8', fontSize: '12.5px', fontWeight: 600 }}>
+              <div style={{ marginBottom: '14px', padding: '8px 12px', borderRadius: '8px', background: '#EFF6FF', color: '#1D4ED8', fontSize: '13px', fontWeight: 600 }}>
                 Tỉ số bằng nhau ở vòng bảng / vòng tròn: trận được ghi nhận là Hòa (không có người thắng).
               </div>
             )}
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
-              <button type="button" onClick={() => setScoreMatch(null)} style={{ padding: '10px 18px', borderRadius: '10px', border: '1px solid #CBD5E1', background: '#FFFFFF', color: '#475569', fontSize: '14px', fontWeight: 600, cursor: 'pointer' }}>Hủy</button>
-              <button type="submit" disabled={busy || scoreGateMode === 'BLOCKED'} style={{ padding: '10px 20px', borderRadius: '10px', border: 'none', background: '#1D4ED8', color: '#FFFFFF', fontSize: '14px', fontWeight: 700, cursor: 'pointer', opacity: busy || scoreGateMode === 'BLOCKED' ? 0.6 : 1 }}>
+              <button type="button" onClick={() => setScoreMatch(null)} style={{ padding: '10px 18px', borderRadius: '8px', border: '1px solid #CBD5E1', background: '#FFFFFF', color: '#475569', fontSize: '14px', fontWeight: 600, cursor: 'pointer' }}>Hủy</button>
+              <button type="submit" disabled={busy || scoreGateMode === 'BLOCKED'} style={{ padding: '10px 20px', borderRadius: '8px', border: 'none', background: '#1D4ED8', color: '#FFFFFF', fontSize: '14px', fontWeight: 700, cursor: 'pointer', opacity: busy || scoreGateMode === 'BLOCKED' ? 0.6 : 1 }}>
                 {busy ? 'Đang lưu...' : 'Lưu tỉ số'}
               </button>
             </div>
@@ -1109,8 +1148,8 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
               style={{ ...inputStyle, resize: 'vertical', marginBottom: '18px' }}
             />
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
-              <button type="button" onClick={() => setShowCancelModal(false)} style={{ padding: '10px 18px', borderRadius: '10px', border: '1px solid #CBD5E1', background: '#FFFFFF', color: '#475569', fontSize: '14px', fontWeight: 600, cursor: 'pointer' }}>Đóng</button>
-              <button type="submit" disabled={busy} style={{ padding: '10px 20px', borderRadius: '10px', border: 'none', background: '#DC2626', color: '#FFFFFF', fontSize: '14px', fontWeight: 700, cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>
+              <button type="button" onClick={() => setShowCancelModal(false)} style={{ padding: '10px 18px', borderRadius: '8px', border: '1px solid #CBD5E1', background: '#FFFFFF', color: '#475569', fontSize: '14px', fontWeight: 600, cursor: 'pointer' }}>Đóng</button>
+              <button type="submit" disabled={busy} style={{ padding: '10px 20px', borderRadius: '8px', border: 'none', background: '#DC2626', color: '#FFFFFF', fontSize: '14px', fontWeight: 700, cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>
                 {busy ? 'Đang hủy...' : 'Xác nhận hủy giải'}
               </button>
             </div>
@@ -1162,7 +1201,7 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
                   ))}
                 </select>
                 {sportsLoad.error && !sports.length && (
-                  <button type="button" onClick={() => setSportsToken((value) => value + 1)} style={{ marginTop: '4px', background: 'none', border: 'none', padding: 0, color: '#1D4ED8', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}>
+                  <button type="button" onClick={() => setSportsToken((value) => value + 1)} style={{ marginTop: '4px', background: 'none', border: 'none', padding: 0, color: '#1D4ED8', fontSize: '13px', fontWeight: 700, cursor: 'pointer' }}>
                     Tải lại danh sách môn
                   </button>
                 )}
@@ -1186,7 +1225,7 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
                 </div>
               ))}
             </div>
-            <div style={{ fontSize: '11.5px', color: '#64748B', fontWeight: 600, marginBottom: '12px' }}>
+            <div style={{ fontSize: '13px', color: '#64748B', fontWeight: 600, marginBottom: '12px' }}>
               {TEST_RULES
                 ? 'Chế độ test: giải bắt đầu từ hôm nay, nhập giờ bắt đầu và giờ hạn đăng ký (hạn đăng ký trước giờ bắt đầu). Ca sân phải cách lúc gửi đủ mốc BE đang cấu hình.'
                 : `Bắt đầu sớm nhất ${showDateKey(createMinStart)} (sân được giữ trước ít nhất 96 giờ). Giải kéo dài tối đa 1 tháng. Hạn đăng ký phải trước ngày bắt đầu ít nhất 48 giờ.`}
@@ -1205,12 +1244,12 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
                 </select>
               </div>
             </div>
-            <div style={{ fontSize: '11.5px', color: '#64748B', fontWeight: 600, marginBottom: '10px' }}>{TIERS.find((tier) => tier.key === (form.tier || 'AMATEUR'))?.hint}</div>
+            <div style={{ fontSize: '13px', color: '#64748B', fontWeight: 600, marginBottom: '10px' }}>{TIERS.find((tier) => tier.key === (form.tier || 'AMATEUR'))?.hint}</div>
             {form.tier && form.tier !== 'AMATEUR' && (
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: '12px', marginBottom: '12px' }}>
                 {[['minRating', 'Elo tối thiểu'], ['maxRating', 'Elo tối đa'], ['minRatedMatches', 'Số trận giải tối thiểu']].map(([key, label]) => (
                   <div key={key}>
-                    <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '6px' }}>{label}</label>
+                    <label style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#334155', marginBottom: '6px' }}>{label}</label>
                     <input type="number" required min={0} max={key === 'minRatedMatches' ? 500 : 3000} value={form[key] ?? ''} onChange={(event) => setForm((prev) => ({ ...prev, [key]: event.target.value }))} style={inputStyle} />
                   </div>
                 ))}
@@ -1220,10 +1259,18 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '12px', marginBottom: '4px' }}>
               <div>
                 <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#0F172A', marginBottom: '6px' }}>Hình thức đăng ký</label>
-                <select value={registration.value} onChange={(event) => setField('registration', event.target.value)} style={inputStyle}>
-                  {registrationChoices.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                <select value={registration.value} disabled={!!lockedTeamSize} title={lockedTeamSize ? 'Số người mỗi đội theo thể thức trận đã chọn' : undefined} onChange={(event) => setField('registration', event.target.value)} style={inputStyle}>
+                  {(registrationChoices.includes(registration) ? registrationChoices : [registration]).map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                 </select>
               </div>
+              {sportFormats.length > 0 && (
+                <div>
+                  <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#0F172A', marginBottom: '6px' }}>Thể thức trận (luật tính điểm)</label>
+                  <select value={sportFormat?.id || ''} onChange={(event) => setField('sportFormatId', event.target.value)} style={inputStyle}>
+                    {sportFormats.map((f) => <option key={f.id} value={f.id}>{f.name}{f.isDefault ? ' (mặc định)' : ''}</option>)}
+                  </select>
+                </div>
+              )}
               <div>
                 <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#0F172A', marginBottom: '6px' }}>Số {registration.categoryType === 1 ? 'đội' : 'người'} tham gia tối đa</label>
                 <input required type="number" min={MIN_PARTICIPANTS} max={128} value={form.maxParticipants} onChange={(event) => setField('maxParticipants', event.target.value)} style={inputStyle} />
@@ -1235,12 +1282,19 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
                 </select>
               </div>
             </div>
-            <div style={{ fontSize: '11.5px', color: '#64748B', fontWeight: 600, marginBottom: '12px' }}>
+            <div style={{ fontSize: '13px', color: '#64748B', fontWeight: 600, marginBottom: '12px' }}>
+              {sportFormat && (
+                <div style={{ color: '#0F172A', marginBottom: '4px' }}>
+                  {sportFormat.summary}
+                  {sportFormat.estimatedMatchMinutes ? <span style={{ color: '#475569' }}> · Thời lượng trận ≈ {sportFormat.estimatedMatchMinutes} phút</span> : null}
+                  {lockedTeamSize ? <span style={{ color: '#475569' }}> · Mỗi đội tối thiểu {lockedTeamSize} người theo thể thức</span> : null}
+                </div>
+              )}
               {registration.hint}. Cần tối thiểu {MIN_PARTICIPANTS}; hết hạn đăng ký mà chưa đủ, hệ thống hỏi Ban tổ chức có tiếp tục không.
               {Number(form.maxParticipants) >= 2 && <div style={{ color: '#1D4ED8', marginTop: '2px' }}>{FORMAT_LABEL[createFormat]} với tối đa {form.maxParticipants}: khoảng {estimateMatches(createFormat, form.maxParticipants)} trận.</div>}
               {formatError(createFormat, form.maxParticipants)
-                ? <div style={{ color: '#B91C1C', marginTop: '2px' }}>✕ {formatError(createFormat, form.maxParticipants)}</div>
-                : formatWarning(createFormat, form.maxParticipants) && <div style={{ color: '#B45309', marginTop: '2px' }}>⚠ {formatWarning(createFormat, form.maxParticipants)}</div>}
+                ? <div style={{ color: '#B91C1C', marginTop: '2px' }}>{formatError(createFormat, form.maxParticipants)}</div>
+                : formatWarning(createFormat, form.maxParticipants) && <div style={{ color: '#B45309', marginTop: '2px' }}>{formatWarning(createFormat, form.maxParticipants)}</div>}
               <div style={{ marginTop: '2px' }}>Thể thức chốt khi tạo giải, không đổi được ở bước sinh sơ đồ.</div>
             </div>
 
@@ -1277,15 +1331,15 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
                   + Thêm ngày thi đấu
                 </button>
                 {noScheduleDay && (
-                  <div style={{ fontSize: '12px', color: '#B91C1C', fontWeight: 600, marginTop: '6px' }}>
-                    ✕ Ngày có chọn sân phải từ {showDateKey(scheduleMinDate)} trở đi (cách lúc gửi ít nhất 96 giờ), nhưng giải kết thúc ngày {showDateKey(scheduleMaxDate)}. Dời ngày kết thúc (hoặc ngày bắt đầu) tới ít nhất {showDateKey(scheduleMinDate)} để chọn sân.
+                  <div style={{ fontSize: '13px', color: '#B91C1C', fontWeight: 600, marginTop: '6px' }}>
+                    Ngày có chọn sân phải từ {showDateKey(scheduleMinDate)} trở đi (cách lúc gửi ít nhất 96 giờ), nhưng giải kết thúc ngày {showDateKey(scheduleMaxDate)}. Dời ngày kết thúc (hoặc ngày bắt đầu) tới ít nhất {showDateKey(scheduleMinDate)} để chọn sân.
                   </div>
                 )}
-                <div style={{ fontSize: '11.5px', color: '#64748B', fontWeight: 600, marginTop: '4px' }}>
+                <div style={{ fontSize: '13px', color: '#64748B', fontWeight: 600, marginTop: '4px' }}>
                   {form.startDate ? `Mỗi ngày không trùng buổi. Chọn ${isPlayer ? 'cơ sở, ' : ''}bộ môn, ngày và buổi rồi bấm "Chọn sân". ${TEST_RULES ? 'Ca quá gần lúc gửi sẽ báo "Quá gần" khi chọn sân.' : 'Ngày có chọn sân phải cách lúc gửi ít nhất 96 giờ (4 ngày).'} Sân được giữ ngay khi gửi, Admin duyệt thì giữ hẳn cho giải.` : 'Chọn ngày bắt đầu trước.'}
                 </div>
                 {scheduleConflicts.length > 0 && (
-                  <div style={{ marginTop: '8px', padding: '10px 12px', borderRadius: '8px', background: '#FEF2F2', border: '1px solid #FECACA', color: '#991B1B', fontSize: '12.5px', display: 'grid', gap: '2px' }}>
+                  <div style={{ marginTop: '8px', padding: '10px 12px', borderRadius: '8px', background: '#FEF2F2', border: '1px solid #FECACA', color: '#991B1B', fontSize: '13px', display: 'grid', gap: '2px' }}>
                     <strong>{scheduleConflicts.length} ca vừa có người đặt hoặc đang được giữ. Vui lòng chọn lại sân:</strong>
                     {scheduleConflicts.map((c) => <span key={c.slotId}>{c.courtName} {formatDateTime(c.startTime)}–{formatTime(c.endTime)}: {c.reason}</span>)}
                   </div>
@@ -1335,7 +1389,7 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
                     {/* Đổi số điện thoại thì phải tìm lại tài khoản */}
                     <input aria-label="Số điện thoại tài khoản nhân sự" maxLength={15} inputMode="tel" value={staff.phone} onChange={(event) => updateStaff(staff.id, { phone: event.target.value, accountId: '', fullName: '' })} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); if (staff.phone.trim()) findStaffAccount(staff) } }} placeholder="Số điện thoại tài khoản SportNexus" style={inputStyle} />
                     {staff.accountId ? (
-                      <div title={staff.fullName} style={{ ...inputStyle, display: 'flex', alignItems: 'center', gap: '4px', background: '#F0FDF4', borderColor: '#BBF7D0', color: '#15803D', fontWeight: 600, overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>✓ {staff.fullName || 'Đã tìm thấy'}</div>
+                      <div title={staff.fullName} style={{ ...inputStyle, display: 'flex', alignItems: 'center', gap: '4px', background: '#F0FDF4', borderColor: '#BBF7D0', color: '#15803D', fontWeight: 600, overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>{staff.fullName || 'Đã tìm thấy'}</div>
                     ) : (
                       <button type="button" onClick={() => findStaffAccount(staff)} disabled={!staff.phone.trim() || lookingStaffId === staff.id} style={{ ...smallButton('#FFFFFF', '#334155', '1px solid #CBD5E1'), cursor: staff.phone.trim() ? 'pointer' : 'not-allowed' }}>
                         {lookingStaffId === staff.id ? 'Đang tìm…' : 'Tìm'}
@@ -1355,7 +1409,7 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
             >
               + Thêm nhân sự
             </button>
-            <div style={{ fontSize: '11.5px', color: '#64748B', fontWeight: 600, margin: '4px 0 16px' }}>
+            <div style={{ fontSize: '13px', color: '#64748B', fontWeight: 600, margin: '4px 0 16px' }}>
               Nhân sự điểm danh quét mã QR từng trận, tối đa số sân × 2 người{maxCheckInStaff ? ` (lịch sân hiện tại: ${maxCheckInStaff} người)` : ''}. Trọng tài nhập tỉ số các trận được phân công.
             </div>
 
@@ -1371,8 +1425,8 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
             </div>
 
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '18px' }}>
-              <button type="button" onClick={() => setShowCreateModal(false)} style={{ padding: '11px 20px', borderRadius: '10px', border: '1px solid #CBD5E1', background: '#FFFFFF', color: '#475569', fontSize: '14px', fontWeight: 600, cursor: 'pointer' }}>Hủy</button>
-              <button type="submit" disabled={busy} style={{ padding: '11px 22px', borderRadius: '10px', border: 'none', background: 'linear-gradient(135deg, #F59E0B 0%, #D97706 100%)', color: '#FFFFFF', fontSize: '14px', fontWeight: 600, cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>
+              <button type="button" onClick={() => setShowCreateModal(false)} style={{ padding: '11px 20px', borderRadius: '8px', border: '1px solid #CBD5E1', background: '#FFFFFF', color: '#475569', fontSize: '14px', fontWeight: 600, cursor: 'pointer' }}>Hủy</button>
+              <button type="submit" disabled={busy} style={{ padding: '11px 22px', borderRadius: '8px', border: 'none', background: 'linear-gradient(135deg, #F59E0B 0%, #D97706 100%)', color: '#FFFFFF', fontSize: '14px', fontWeight: 600, cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>
                 {busy ? 'Đang tạo...' : 'Tạo giải đấu'}
               </button>
             </div>

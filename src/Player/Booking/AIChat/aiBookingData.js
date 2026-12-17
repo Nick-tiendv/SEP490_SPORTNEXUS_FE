@@ -85,7 +85,7 @@ export function buildWelcomeMessage(userLocation, userProfile = null) {
     'Chưa xác định (bật GPS hoặc nhập khu vực trong câu hỏi)'
   const nowTime = userLocation?.updatedAt || vnClock(new Date())
 
-  const greeting = profile.name ? `Xin chào **${profile.name}**!` : 'Xin chào bạn!'
+  const greeting = profile.name ? `Xin chào **${profile.name}**.` : 'Xin chào bạn.'
   const sportsNote = profile.favoriteSportsLabel ? `• **Môn thể thao trong hồ sơ**: **${profile.favoriteSportsLabel}**.\n` : ''
 
   return {
@@ -94,9 +94,9 @@ export function buildWelcomeMessage(userLocation, userProfile = null) {
     time: nowTime,
     text:
       `${greeting} Tôi là **SportNexus AI Concierge** — trợ lý đặt sân thể thao thời gian thực.\n\n` +
-      `📍 **Khu vực của bạn**: **${addressName}** *(lúc ${nowTime})*.\n` +
+      `**Khu vực của bạn**: **${addressName}** *(lúc ${nowTime})*.\n` +
       sportsNote +
-      `\n💡 *Gõ hoặc bấm Micro để nói (VD: "sân cầu lông tối nay gần tôi", "sân dưới 150k chiều mai", "tìm kèo pickleball cuối tuần").* ` +
+      `\n*Gõ hoặc bấm Micro để nói (VD: "sân cầu lông tối nay gần tôi", "sân dưới 150k chiều mai", "tìm kèo pickleball cuối tuần").* ` +
       `Mình chỉ gợi ý sân và ca còn trống thật trên hệ thống; bấm vào ca để chuyển sang thanh toán.`,
     // Câu gợi ý bấm nhanh ở màn chat trống (FE_AI_CHATBOT_CAP_NHAT_26-11, mục 5.8)
     quickReplies: [

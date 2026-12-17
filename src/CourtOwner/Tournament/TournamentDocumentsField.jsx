@@ -53,10 +53,10 @@ export default function TournamentDocumentsField({ value, onChange, contractRequ
             <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
               <div style={{ minWidth: 0, flex: '1 1 220px' }}>
                 <div style={{ fontSize: 13, fontWeight: 600, color: '#0F172A' }}>{template.label}{required && <span style={{ color: '#DC2626' }}> *</span>}</div>
-                {template.description && <div style={{ fontSize: 11.5, color: '#64748B', fontWeight: 600 }}>{template.description}</div>}
-                {template.requiredNote && <div style={{ fontSize: 11.5, color: '#B45309', fontWeight: 600 }}>{template.requiredNote}</div>}
+                {template.description && <div style={{ fontSize: 13, color: '#64748B', fontWeight: 600 }}>{template.description}</div>}
+                {template.requiredNote && <div style={{ fontSize: 13, color: '#B45309', fontWeight: 600 }}>{template.requiredNote}</div>}
                 {template.templateUrl && (
-                  <a href={templateDownloadUrl(template.templateUrl)} download={template.templateFileName || true} style={{ fontSize: 12, color: '#1D4ED8', fontWeight: 600 }}>
+                  <a href={templateDownloadUrl(template.templateUrl)} download={template.templateFileName || true} style={{ fontSize: 13, color: '#1D4ED8', fontWeight: 600 }}>
                     Tải file mẫu{template.templateFileName ? ` (${template.templateFileName})` : ''}
                   </a>
                 )}
@@ -67,16 +67,16 @@ export default function TournamentDocumentsField({ value, onChange, contractRequ
               </label>
             </div>
             {doc && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6, fontSize: 12.5, flexWrap: 'wrap' }}>
-                <a href={doc.url} target="_blank" rel="noreferrer" style={{ color: '#1D4ED8', fontWeight: 600, wordBreak: 'break-all' }}>📄 {doc.fileName || 'Xem file'}</a>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6, fontSize: 13, flexWrap: 'wrap' }}>
+                <a href={doc.url} target="_blank" rel="noreferrer" style={{ color: '#1D4ED8', fontWeight: 600, wordBreak: 'break-all' }}>{doc.fileName || 'Xem file'}</a>
                 {sizeText(doc.size) && <span className="snx-muted">{sizeText(doc.size)}</span>}
-                {!disabled && <button type="button" onClick={() => remove(template.type)} style={{ background: 'none', border: 'none', padding: 0, color: '#B91C1C', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>Xóa</button>}
+                {!disabled && <button type="button" onClick={() => remove(template.type)} style={{ background: 'none', border: 'none', padding: 0, color: '#B91C1C', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>Xóa</button>}
               </div>
             )}
           </div>
         )
       })}
-      <p className="snx-muted" style={{ margin: 0, fontSize: 11.5 }}>Mỗi ô nộp 1 file PDF. Tải file mẫu, điền rồi xuất ra PDF trước khi nộp.</p>
+      <p className="snx-muted" style={{ margin: 0, fontSize: 13 }}>Mỗi ô nộp 1 file PDF. Tải file mẫu, điền rồi xuất ra PDF trước khi nộp.</p>
     </div>
   )
 }

@@ -96,7 +96,7 @@
   --snx-font-sans: var(--font-admin);
   --snx-font-display: var(--font-admin);
 
-  --fs-xs: 12px;
+  --fs-xs: 13px;
   --fs-sm: 13px;
   --fs-base: 14px;
   --fs-md: 16px;
@@ -127,10 +127,10 @@
   --sp-12: 48px;
 
   /* ---------- Radius ---------- */
-  --radius-xs: 6px;
+  --radius-xs: 8px;
   --radius-sm: 8px;
   --radius-md: 12px;
-  --radius-lg: 16px;
+  --radius-lg: 12px;
   --radius-xl: 20px;
   --radius-pill: 999px;
 

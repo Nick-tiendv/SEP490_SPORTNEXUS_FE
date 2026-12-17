@@ -25,6 +25,9 @@ import RefereeMatches from './RefereeMatches.jsx'
 import ReportModal from '../../components/common/ReportModal.jsx'
 import { TournamentWorkspace } from '../../CourtOwner/Tournament/CreateTournament.jsx'
 import { FORMAT_LABEL, normalizeFormat } from '../../CourtOwner/Tournament/tournamentRules.js'
+import { categoryToSportKey } from '../../api/player/facilityApi.js'
+import { sportStyle } from '../Context/sportStyle.js'
+import SportFormatInfo from '../../components/common/SportFormatInfo.jsx'
 
 // Trận hòa (chỉ vòng bảng / vòng tròn bóng đá): resultType = DRAW, winnerId / winnerName = null
 const isDraw = (match) => String(match?.resultType || '').toUpperCase() === 'DRAW'
@@ -77,9 +80,11 @@ const TABS = [
   { key: 'referee', label: 'Trận tôi làm nhân sự', icon: 'sports' },
 ]
 
-function TournamentCard({ tournament, actions, onOpen }) {
+function TournamentCard({ tournament, actions, onOpen, showRegistration }) {
+  // Tab "Đang mở đăng ký": giải đủ người / đóng đăng ký thì badge nói đúng như nút bên dưới
+  const blocked = showRegistration ? registerBlocked(tournament) : ''
   return (
-    <article className="snx-card snx-stack" style={{ gap: 12 }}>
+    <article className="snx-card snx-stack" style={{ gap: 12, height: '100%' }}>
       {tournament.imageUrl && (
         <button type="button" onClick={onOpen} aria-label={`Xem giải ${tournament.name}`} style={{ padding: 0, border: 0, background: 'none', cursor: 'pointer' }}>
           <img src={tournament.imageUrl} alt="" loading="lazy" style={{ display: 'block', width: '100%', height: 140, objectFit: 'cover', borderRadius: 12 }} />
@@ -90,17 +95,23 @@ function TournamentCard({ tournament, actions, onOpen }) {
           <button type="button" onClick={onOpen} style={{ padding: 0, border: 0, background: 'none', cursor: 'pointer', textAlign: 'left' }}>
             <h3 className="snx-card-title">{tournament.name}</h3>
           </button>
-          <p className="snx-card-subtitle">{[tournament.sport, tournament.facility].filter(Boolean).join(' · ') || '—'}</p>
+          <p className="snx-card-subtitle" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+            {tournament.sport && <span className="snx-sport-tag" style={sportStyle(categoryToSportKey(tournament.sport))}>{tournament.sport}</span>}
+            <span>{tournament.facility || (tournament.sport ? '' : '—')}</span>
+          </p>
         </div>
-        <StatusBadge value={tournament.registrationStatus || tournament.status} />
+        {blocked
+          ? <span className="snx-badge snx-badge--gray">{blocked}</span>
+          : <StatusBadge value={tournament.registrationStatus || tournament.status} />}
       </div>
       <dl className="snx-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: 10, margin: 0, fontSize: 13 }}>
         <div><dt className="snx-muted">Bắt đầu</dt><dd style={{ margin: 0, fontWeight: 600 }}>{dateOrTba(tournament.starts)}</dd></div>
         <div><dt className="snx-muted">Hạn đăng ký</dt><dd style={{ margin: 0, fontWeight: 600 }}>{dateOrTba(tournament.deadline)}</dd></div>
         <div><dt className="snx-muted">Lệ phí</dt><dd style={{ margin: 0, fontWeight: 600 }}>{feeRange(tournament)}</dd></div>
+        {showRegistration && tournament.capacity != null && <div><dt className="snx-muted">Đã đăng ký</dt><dd style={{ margin: 0, fontWeight: 600 }}>{tournament.registered ?? 0}/{tournament.capacity} suất</dd></div>}
         {tournament.teamName && <div><dt className="snx-muted">Đội</dt><dd style={{ margin: 0, fontWeight: 600 }}>{tournament.teamName}</dd></div>}
       </dl>
-      <div className="snx-row">
+      <div className="snx-row" style={{ marginTop: 'auto' }}>
         <button type="button" className="snx-btn snx-btn--ghost snx-btn--sm" onClick={onOpen}><span className="material-symbols-outlined">info</span>Chi tiết</button>
         <span className="snx-spacer" />
         {actions}
@@ -151,14 +162,16 @@ function TournamentDetailModal({ id, onClose, onRegister }) {
                   : []),
               ].map(([label, value]) => (
                 <div key={label}>
-                  <dt className="snx-muted" style={{ fontSize: 12.5 }}>{label}</dt>
+                  <dt className="snx-muted" style={{ fontSize: 13 }}>{label}</dt>
                   <dd style={{ margin: '2px 0 0', fontSize: 14, fontWeight: 600 }}>{value}</dd>
                 </div>
               ))}
             </dl>
 
+            <SportFormatInfo sportFormat={t.sportFormat} />
+
             <section>
-              <h3 className="snx-card-title" style={{ fontSize: 15, marginBottom: 6 }}>Giải thưởng <span className="snx-muted" style={{ fontSize: 12.5, fontWeight: 500 }}>(Ban tổ chức tự trao ngoài hệ thống)</span></h3>
+              <h3 className="snx-card-title" style={{ fontSize: 15, marginBottom: 6 }}>Giải thưởng <span className="snx-muted" style={{ fontSize: 13, fontWeight: 500 }}>(Ban tổ chức tự trao ngoài hệ thống)</span></h3>
               {t.prizes?.length
                 ? <div className="snx-row" style={{ gap: 6 }}>{t.prizes.map((p) => <span key={p.position} className="snx-badge snx-badge--amber">{p.position}: {money(p.amount)}</span>)}</div>
                 : <p className="snx-muted" style={{ margin: 0 }}>Không có giải thưởng.</p>}
@@ -243,7 +256,7 @@ function RegisterModal({ target, teams, onClose, onDone }) {
       // POST /api/v1/tournaments/{id}/join?teamId= : trừ lệ phí và giữ trong ví. teamId chỉ gửi với giải đội.
       // Cần khảo sát người chơi + Elo môn này (cả đội) + đủ điều kiện Elo của cấp giải.
       await joinTournament(target.id, isTeam ? teamId : undefined, target.sportId)
-      toast.success('Đăng ký giải thành công! Lệ phí được giữ trong ví đến khi giải diễn ra.')
+      toast.success('Đăng ký giải thành công. Lệ phí được giữ trong ví đến khi giải diễn ra.')
       window.dispatchEvent(new Event('escrow_balance_updated'))
       onDone()
     } catch (error) {
@@ -262,8 +275,8 @@ function RegisterModal({ target, teams, onClose, onDone }) {
         </div>
         <div className="snx-stack">
           <dl style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px 16px', margin: 0 }}>
-            <div><dt className="snx-muted" style={{ fontSize: 12.5 }}>Hình thức đăng ký (BTC quy định)</dt><dd style={{ margin: '2px 0 0', fontWeight: 600 }}>{target.categoryTypeName || (isTeam ? 'Theo đội' : 'Cá nhân')}</dd></div>
-            <div><dt className="snx-muted" style={{ fontSize: 12.5 }}>Lệ phí</dt><dd style={{ margin: '2px 0 0', fontWeight: 600 }}>{money(target.entryFee)}</dd></div>
+            <div><dt className="snx-muted" style={{ fontSize: 13 }}>Hình thức đăng ký (BTC quy định)</dt><dd style={{ margin: '2px 0 0', fontWeight: 600 }}>{target.categoryTypeName || (isTeam ? 'Theo đội' : 'Cá nhân')}</dd></div>
+            <div><dt className="snx-muted" style={{ fontSize: 13 }}>Lệ phí</dt><dd style={{ margin: '2px 0 0', fontWeight: 600 }}>{money(target.entryFee)}</dd></div>
           </dl>
           {isTeam ? (
             <>
@@ -487,13 +500,15 @@ function TournamentList() {
               <TournamentCard
                 key={tournament.id}
                 tournament={tournament}
+                showRegistration={tab === 'open'}
                 onOpen={() => setDetailId(tab === 'mine' ? tournament.parentId : tournament.id)}
                 actions={
                   tab === 'open' ? (
                     registeredIds.has(tournament.id)
                       ? <span className="snx-badge snx-badge--green">Đã đăng ký</span>
+                      // Đủ người / đóng đăng ký: badge trên thẻ đã báo, không lặp nút bị khóa
                       : registerBlocked(tournament)
-                        ? <button type="button" className="snx-btn snx-btn--secondary snx-btn--sm" disabled>{registerBlocked(tournament)}</button>
+                        ? null
                         : <button type="button" className="snx-btn snx-btn--primary snx-btn--sm" onClick={() => openRegister(tournament)}>Đăng ký tham gia</button>
                   ) : (
                     <>

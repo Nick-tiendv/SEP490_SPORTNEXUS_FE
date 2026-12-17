@@ -28,7 +28,7 @@ test('Vé check-in QR: giữ cố định QR theo từng booking và đã xóa p
   const html = renderToString(
     createElement(MemoryRouter, { initialEntries: ['/qr-pass'] }, createElement(CheckInQR))
   )
-  assert.ok(html.includes('Check-in QR'))
+  assert.ok(html.includes('Vé check-in QR'))
 
   // 2. Đã xóa hoàn toàn phần "Mô phỏng quét mã vào cổng (Check-in)" và modal mô phỏng
   assert.doesNotMatch(checkInSrc, /Mô phỏng quét mã vào cổng/)

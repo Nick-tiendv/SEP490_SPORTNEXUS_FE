@@ -7,11 +7,20 @@ import { AppFooter } from '../../components/layout/AppShell.jsx'
 import { SportProvider } from '../Context/SportContext.jsx'
 import AIChatModal from '../Booking/AIChat/AIChatModal.jsx'
 import FloatingMascot from '../../components/mascot/FloatingMascot.jsx'
+import '../../styles/player-theme.css'
+
+const SIDEBAR_COLLAPSED_KEY = 'snx_player_sidebar_collapsed'
 
 function PlayerLayout() {
   const [aiOpen, setAiOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const closeMenu = useCallback(() => setMenuOpen(false), [])
+  // Thu gọn sidebar (màn hình rộng): nhớ lựa chọn cho lần sau
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === '1')
+  const toggleSidebar = () => setSidebarCollapsed((value) => !value)
+  useEffect(() => {
+    localStorage.setItem(SIDEBAR_COLLAPSED_KEY, sidebarCollapsed ? '1' : '0')
+  }, [sidebarCollapsed])
 
   // Lắng nghe sự kiện mở chat AI từ các trang con
   useEffect(() => {
@@ -25,8 +34,8 @@ function PlayerLayout() {
 
   return (
     <SportProvider>
-      <div style={{ minHeight: '100vh' }} className="sport-animated-bg">
-      <TopSideBar open={menuOpen} onClose={closeMenu} />
+      <div style={{ minHeight: '100vh' }} className={`sport-animated-bg snx-player${sidebarCollapsed ? ' snx-sidebar-collapsed' : ''}`}>
+      <TopSideBar open={menuOpen} onClose={closeMenu} collapsed={sidebarCollapsed} onToggleCollapse={toggleSidebar} />
 
       <div className="snx-workspace">
         <TopBar onMenu={() => setMenuOpen(true)} />
@@ -80,7 +89,7 @@ function PlayerLayout() {
             close
           </span>
         ) : (
-          <span style={{ fontSize: '26px', lineHeight: 1 }}>🤖</span>
+          <span className="material-symbols-outlined" style={{ fontSize: '26px', lineHeight: 1 }} aria-hidden="true">smart_toy</span>
         )}
 
         {/* Pulse ring animation */}

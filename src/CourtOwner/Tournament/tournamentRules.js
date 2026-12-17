@@ -236,6 +236,68 @@ export function buildScorePayload({ resultType = 'NORMAL', sets = [], winnerId =
   return { payload }
 }
 
+// ---------- Ô nhập điểm theo thể thức của giải (scoring trong chi tiết trận / giải) ----------
+// scoring: SportScoringLimits của BE. Trả null khi giải chưa có thể thức (không có setsToWin / regularPeriods): dùng cách nhập cũ.
+// rows: [{ a, b }] đang nhập. isGroupStage: true / false / null (chưa biết).
+// SETS: luôn hiện maxPeriods ván; một bên thắng đủ setsToWin ván thì khóa các ván sau (không gửi).
+// TOTAL_SCORE: luôn hiện đủ regularPeriods hiệp; hòa sau hiệp chính mới thêm được hiệp phụ (tối đa extraTimePeriods);
+// luân lưu chỉ hiện khi có luân lưu và vẫn hòa sau khi nhập hết hiệp phụ. Vòng bảng được hòa thì không có hiệp phụ / luân lưu.
+const filledRow = (row) => row?.a !== '' && row?.a != null && row?.b !== '' && row?.b != null
+const sumRows = (list) => list.reduce((sum, row) => ({ a: sum.a + (Number(row.a) || 0), b: sum.b + (Number(row.b) || 0) }), { a: 0, b: 0 })
+const padRows = (rows, length) => [...rows, ...Array.from({ length: Math.max(0, length - rows.length) }, () => ({ a: '', b: '' }))]
+
+export function scoreLayout(scoring, rows = [], { isGroupStage = null } = {}) {
+  const mode = String(scoring?.scoringMode || '').toUpperCase()
+  const label = scoring?.periodLabel || (mode === 'SETS' ? 'Ván' : 'Hiệp')
+  const maxPoints = Number(scoring?.maxPointsPerPeriod) || null
+
+  if (mode === 'SETS' && Number(scoring?.setsToWin) > 0) {
+    const setsToWin = Number(scoring.setsToWin)
+    const maxPeriods = Number(scoring.maxPeriods) || setsToWin * 2 - 1
+    const all = padRows(rows, maxPeriods).slice(0, maxPeriods)
+    let wins = { a: 0, b: 0 }
+    let lockFrom = maxPeriods
+    for (let i = 0; i < all.length; i += 1) {
+      if (!filledRow(all[i]) || Number(all[i].a) === Number(all[i].b)) continue
+      wins = Number(all[i].a) > Number(all[i].b) ? { ...wins, a: wins.a + 1 } : { ...wins, b: wins.b + 1 }
+      if (wins.a >= setsToWin || wins.b >= setsToWin) { lockFrom = i + 1; break }
+    }
+    return {
+      mode: 'SETS', maxPoints, rows: all,
+      items: all.map((_, i) => ({ label: `${label} ${i + 1}`, locked: i >= lockFrom, removable: false })),
+      submitRows: all.slice(0, lockFrom),
+      canAddExtra: false, showShootout: false, isDraw: false,
+    }
+  }
+
+  if (mode === 'TOTAL_SCORE' && Number(scoring?.regularPeriods) > 0) {
+    const regular = Number(scoring.regularPeriods)
+    const maxExtra = Number(scoring.extraTimePeriods) || 0
+    const all = padRows(rows, regular)
+    const regularRows = all.slice(0, regular)
+    const regularDone = regularRows.every(filledRow)
+    const regularTotals = sumRows(regularRows)
+    const regularTied = regularDone && regularTotals.a === regularTotals.b
+    const groupDraw = isGroupStage === true && scoring.allowDrawInGroupStage === true
+    const extraRows = regularTied && !groupDraw ? all.slice(regular, regular + maxExtra) : []
+    const visible = [...regularRows, ...extraRows]
+    const totals = sumRows(visible)
+    const showShootout = scoring.allowsPenaltyShootout === true && !groupDraw && regularTied
+      && extraRows.length === maxExtra && visible.every(filledRow) && totals.a === totals.b
+    return {
+      mode: 'TOTAL_SCORE', maxPoints, rows: visible,
+      items: visible.map((_, i) => (i < regular
+        ? { label: `${label} ${i + 1}`, locked: false, removable: false }
+        : { label: `Hiệp phụ ${i - regular + 1}`, locked: false, removable: i === visible.length - 1 })),
+      submitRows: visible,
+      canAddExtra: regularTied && !groupDraw && extraRows.length < maxExtra,
+      showShootout,
+      isDraw: groupDraw && regularTied,
+    }
+  }
+  return null
+}
+
 // ---------- Khiếu nại trận: người khiếu nại chuyển Admin (POST /match-complaints/{id}/escalate) ----------
 // Được chuyển 1 lần khi: BTC đã quyết định và chưa quá 24 giờ, hoặc BTC chưa xử lý và đã quá 24 giờ kể từ lúc gửi.
 export const ESCALATE_WINDOW_HOURS = 24

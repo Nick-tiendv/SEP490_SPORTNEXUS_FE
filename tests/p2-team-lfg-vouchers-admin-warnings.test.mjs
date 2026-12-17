@@ -155,7 +155,7 @@ test('P2: Ví Voucher, Team vs Team, Ticket Cảnh Báo Admin & Thống kê sân
     assert.equal(teamInfo.hostTeamName, 'FC Rồng Vàng')
     assert.equal(teamInfo.challengerTeamName, 'FC Bão Đêm')
 
-    assert.match(createMatchSrc, /Chọn Đội Đại Diện/)
+    assert.match(createMatchSrc, /Chọn đội đại diện/)
     assert.match(createMatchSrc, /hostTeamId/)
     assert.match(feedSrc, /Nhận kèo bằng Đội/)
     assert.match(feedSrc, /challengerTeamId/)
@@ -227,7 +227,7 @@ test('P2: Ví Voucher, Team vs Team, Ticket Cảnh Báo Admin & Thống kê sân
       server.ssrLoadModule('/src/api/admin/dashboardApi.js'),
       server.ssrLoadModule('/src/api/apiClient.js'),
       server.ssrLoadModule('/src/Admin/Facilities/FacilityDetails.jsx'),
-      server.ssrLoadModule('/src/CourtOwner/Dashboard/Dashboard.jsx'),
+      server.ssrLoadModule('/src/CourtOwner/Dashboard/OwnerStatistics.jsx'),
     ])
 
     const prevAdapter = clientMod.default.defaults.adapter

@@ -8,6 +8,9 @@ import {
 } from '../../api/player/ratingApi.js'
 import { useApi } from '../../hooks/useApi.js'
 import EloLeaderboard from '../../components/common/EloLeaderboard.jsx'
+import { categoryToSportKey } from '../../api/player/facilityApi.js'
+import { sportStyle } from '../Context/sportStyle.js'
+import './skillAssessment.css'
 
 // Khảo sát toàn diện theo môn → Elo khởi đầu. Câu hỏi / mã giá trị lấy từ BE, không hard-code.
 // Chưa có Elo môn nào thì không tạo / vào đội, không đăng ký giải môn đó.
@@ -48,7 +51,7 @@ function AssessmentAnswers({ assessment }) {
   return (
     <div style={{ display: 'grid', gap: 6 }}>
       {answers.some((a) => !a.isSnapshot) && (
-        <p className="snx-muted" style={{ margin: 0, fontSize: 12 }}>Bài làm cũ: nội dung câu hỏi / đáp án hiển thị theo bộ câu hỏi hiện tại, có thể khác lúc làm.</p>
+        <p className="snx-muted" style={{ margin: 0, fontSize: 13 }}>Bài làm cũ: nội dung câu hỏi / đáp án hiển thị theo bộ câu hỏi hiện tại, có thể khác lúc làm.</p>
       )}
       <ol style={{ margin: 0, paddingLeft: 20, display: 'grid', gap: 4 }}>
         {answers.map((a) => (
@@ -59,7 +62,7 @@ function AssessmentAnswers({ assessment }) {
           </li>
         ))}
       </ol>
-      {assessment.flags?.length > 0 && <p className="snx-muted" style={{ margin: 0, fontSize: 12 }}>Bị trừ điểm do câu trả lời mâu thuẫn: {assessment.flags.join('; ')}</p>}
+      {assessment.flags?.length > 0 && <p className="snx-muted" style={{ margin: 0, fontSize: 13 }}>Bị trừ điểm do câu trả lời mâu thuẫn: {assessment.flags.join('; ')}</p>}
     </div>
   )
 }
@@ -69,8 +72,8 @@ function AssessmentHistory({ sportId }) {
   const [openId, setOpenId] = useState(null)
   if (history.loading || history.error || history.data.length === 0) return null
   return (
-    <div className="snx-card" style={{ padding: 16 }}>
-      <h3 className="snx-card-title" style={{ fontSize: 15, marginBottom: 8 }}>Lịch sử khảo sát ({history.data.length})</h3>
+    <section className="sa-block">
+      <h2 className="sa-block-title">Lịch sử khảo sát <span className="snx-muted">({history.data.length})</span></h2>
       <div className="snx-table-wrap">
         <table className="snx-table">
           <thead><tr><th>Ngày làm</th><th>Điểm</th><th>Elo khởi đầu</th><th>Bằng chứng</th><th>Phiên bản câu hỏi</th><th>Chi tiết</th></tr></thead>
@@ -99,7 +102,7 @@ function AssessmentHistory({ sportId }) {
           </tbody>
         </table>
       </div>
-    </div>
+    </section>
   )
 }
 
@@ -181,7 +184,7 @@ export default function SkillAssessment() {
   }
 
   return (
-    <div className="snx-page snx-page--narrow">
+    <div className="snx-page snx-page--narrow sa-page">
       <header className="snx-page-header">
         <div className="snx-page-header-copy">
           <p className="snx-page-eyebrow">Elo khởi đầu</p>
@@ -195,14 +198,14 @@ export default function SkillAssessment() {
         </div>
       </header>
 
-      <section className="snx-card" style={{ padding: 16 }}>
-        <h2 className="snx-card-title">Chọn môn</h2>
-        <div className="snx-row" style={{ gap: 8, marginTop: 10 }}>
+      <section className="sa-sports" aria-labelledby="sa-sports-title">
+        <h2 id="sa-sports-title" className="sa-block-title">Chọn môn</h2>
+        <div className="snx-row" style={{ gap: 8 }}>
           {(sports.data || []).map(s => {
             const elo = eloBySport[s.id]
             const done = doneBySport[s.id]
             return (
-              <button key={s.id} type="button" className="snx-chip" aria-pressed={s.id === sportId}
+              <button key={s.id} type="button" className="snx-sport-pill" style={sportStyle(categoryToSportKey(s.name))} aria-pressed={s.id === sportId}
                 onClick={() => setParams({ sportId: s.id }, { replace: true })}>
                 {s.name}
                 {elo ? <span className="snx-muted">· Elo {elo.rating}{elo.rank ? ` (${elo.rank})` : ''}</span> : done ? <span className="snx-muted">· Đã làm</span> : null}
@@ -225,11 +228,15 @@ export default function SkillAssessment() {
             <div className="snx-alert snx-alert--info">{blockedReason}</div>
           ) : (
             <>
+              {/* Câu hỏi: danh sách đánh số, ngăn bằng đường kẻ (không mỗi câu một khung) */}
+              <ol className="sa-questions">
               {questions.map((q, index) => (
-                <section key={q.code} className="snx-card" style={{ padding: 16 }}>
-                  <h3 className="snx-card-title" style={{ fontSize: 15 }}>{index + 1}. {q.question}</h3>
+                <li key={q.code} className="sa-q">
+                  <span className="sa-q-num" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
+                  <div className="sa-q-body">
+                  <h3 className="sa-q-title">{q.question}</h3>
                   {q.type === 'SCALE_1_5' ? (
-                    <div className="snx-row" style={{ gap: 8, marginTop: 10, alignItems: 'center' }}>
+                    <div className="snx-row" style={{ gap: 8, alignItems: 'center' }}>
                       <span className="snx-muted">Yếu</span>
                       {(q.options?.length ? q.options : [1, 2, 3, 4, 5].map(v => ({ value: String(v), label: String(v) }))).map(o => (
                         <button key={o.value} type="button" className="snx-chip" aria-pressed={String(answers[q.code]) === String(o.value)}
@@ -238,22 +245,24 @@ export default function SkillAssessment() {
                       <span className="snx-muted">Rất tốt</span>
                     </div>
                   ) : (
-                    <div className="snx-stack" style={{ gap: 6, marginTop: 10 }}>
+                    <div className="snx-stack" style={{ gap: 2 }}>
                       {(q.options || []).map(o => (
-                        <label key={o.value} className="snx-row" style={{ gap: 8, cursor: 'pointer' }}>
+                        <label key={o.value} className="snx-row sa-option">
                           <input type="radio" name={q.code} checked={answers[q.code] === o.value} onChange={() => setAnswers({ ...answers, [q.code]: o.value })} />
                           {o.label}
                         </label>
                       ))}
                     </div>
                   )}
-                </section>
+                  </div>
+                </li>
               ))}
+              </ol>
 
-              <section className="snx-card" style={{ padding: 16 }}>
-                <h3 className="snx-card-title" style={{ fontSize: 15 }}>Ảnh thành tích (không bắt buộc)</h3>
-                <p className="snx-card-subtitle">Huy chương, giấy chứng nhận, kết quả giải… Tối đa {MAX_EVIDENCE} ảnh. Cần có và được duyệt để Elo khởi đầu vượt 1400.</p>
-                <div className="snx-thumb-grid" style={{ marginTop: 10 }}>
+              <section className="sa-block">
+                <h3 className="sa-block-title">Ảnh thành tích <span className="snx-muted">(không bắt buộc)</span></h3>
+                <p className="snx-card-subtitle" style={{ margin: 0 }}>Huy chương, giấy chứng nhận, kết quả giải… Tối đa {MAX_EVIDENCE} ảnh. Cần có và được duyệt để Elo khởi đầu vượt 1400.</p>
+                <div className="snx-thumb-grid">
                   {evidence.map(url => (
                     <div key={url} className="snx-thumb">
                       <img src={url} alt="Bằng chứng thành tích" />
@@ -266,7 +275,7 @@ export default function SkillAssessment() {
                 {evidence.length < MAX_EVIDENCE && (
                   <>
                     <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={e => e.target.files?.length && addEvidence(e.target.files)} />
-                    <button type="button" className="snx-btn snx-btn--secondary" style={{ marginTop: 10 }} disabled={uploading} onClick={() => fileRef.current?.click()}>
+                    <button type="button" className="snx-btn snx-btn--secondary" style={{ alignSelf: 'flex-start' }} disabled={uploading} onClick={() => fileRef.current?.click()}>
                       <span className="material-symbols-outlined">add_photo_alternate</span>{uploading ? 'Đang tải ảnh…' : 'Thêm ảnh'}
                     </button>
                   </>
@@ -289,7 +298,7 @@ export default function SkillAssessment() {
         </>
       )}
       {sportId && <AssessmentHistory key={`${sportId}|${current?.id || ''}`} sportId={sportId} />}
-      <EloLeaderboard key={sportId || 'all'} initialSportId={sportId} />
+      <EloLeaderboard key={sportId || 'all'} initialSportId={sportId} showMine />
     </div>
   )
 }

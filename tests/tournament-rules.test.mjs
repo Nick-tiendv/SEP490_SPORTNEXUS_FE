@@ -247,3 +247,46 @@ test('BTC tự đặt giờ trận: 5–720 phút, kết thúc sau bắt đầu,
   assert.equal(addMinutesToTime('23:30', 60), '23:59')
   assert.equal(addMinutesToTime('', 60), '')
 })
+
+test('scoreLayout: ô nhập điểm theo thể thức của giải', async () => {
+  const { scoreLayout } = await import('../src/CourtOwner/Tournament/tournamentRules.js')
+  const row = (a, b) => ({ a: String(a), b: String(b) })
+
+  // Giải chưa có thể thức → null (dùng cách nhập cũ)
+  assert.equal(scoreLayout({ scoringMode: 'SETS', maxPeriods: 3 }, []), null)
+  assert.equal(scoreLayout(null, []), null)
+
+  // SETS thắng 2 trong 3: luôn 3 ván, thắng 2 ván đầu thì khóa ván 3 và không gửi ván 3
+  const sets = { scoringMode: 'SETS', periodLabel: 'Ván', setsToWin: 2, maxPeriods: 3, maxPointsPerPeriod: 30 }
+  const empty = scoreLayout(sets, [])
+  assert.equal(empty.rows.length, 3)
+  assert.equal(empty.items.some((i) => i.locked), false)
+  const won = scoreLayout(sets, [row(21, 10), row(21, 15), row(5, 3)])
+  assert.deepEqual(won.items.map((i) => i.locked), [false, false, true])
+  assert.equal(won.submitRows.length, 2)
+  assert.equal(won.maxPoints, 30)
+  assert.deepEqual(scoreLayout(sets, [row(21, 10), row(10, 21)]).items.map((i) => i.locked), [false, false, false])
+
+  // TOTAL_SCORE 2 hiệp, 2 hiệp phụ, có luân lưu
+  const football = { scoringMode: 'TOTAL_SCORE', periodLabel: 'Hiệp', regularPeriods: 2, extraTimePeriods: 2, allowsPenaltyShootout: true, allowDrawInGroupStage: true }
+  assert.equal(scoreLayout(football, []).rows.length, 2)
+  // Chưa hòa → không thêm hiệp phụ, bỏ hiệp phụ đang nhập dở khỏi danh sách gửi
+  const notTied = scoreLayout(football, [row(2, 1), row(0, 0), row(1, 0)])
+  assert.equal(notTied.canAddExtra, false)
+  assert.equal(notTied.submitRows.length, 2)
+  // Hòa sau hiệp chính → thêm được hiệp phụ; luân lưu chỉ hiện khi nhập hết hiệp phụ mà vẫn hòa
+  const tied = scoreLayout(football, [row(1, 0), row(0, 1)])
+  assert.equal(tied.canAddExtra, true)
+  assert.equal(tied.showShootout, false)
+  const afterExtra = scoreLayout(football, [row(1, 0), row(0, 1), row(0, 0), row(1, 1)])
+  assert.deepEqual(afterExtra.items.map((i) => i.label), ['Hiệp 1', 'Hiệp 2', 'Hiệp phụ 1', 'Hiệp phụ 2'])
+  assert.equal(afterExtra.canAddExtra, false)
+  assert.equal(afterExtra.showShootout, true)
+  // Vòng bảng được hòa: không hiệp phụ, không luân lưu, ghi nhận hòa
+  const group = scoreLayout(football, [row(1, 1), row(0, 0)], { isGroupStage: true })
+  assert.equal(group.canAddExtra, false)
+  assert.equal(group.showShootout, false)
+  assert.equal(group.isDraw, true)
+  // Không có hiệp phụ: hòa sau hiệp chính là hiện luân lưu ngay
+  assert.equal(scoreLayout({ ...football, extraTimePeriods: 0 }, [row(1, 1), row(0, 0)]).showShootout, true)
+})

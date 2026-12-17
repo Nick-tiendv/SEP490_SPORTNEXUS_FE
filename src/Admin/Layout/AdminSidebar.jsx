@@ -1,6 +1,6 @@
 import { useAuth } from '../../context/authContext.js'
 import { NavLink } from 'react-router-dom'
-import { LogOut, X } from 'lucide-react'
+import { LogOut, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react'
 import { adminMenu } from '../adminMenu.js'
 import { initialsOf } from './initials.js'
 
@@ -12,7 +12,7 @@ const menuGroups = adminMenu.reduce((groups, item) => {
   return groups
 }, [])
 
-export default function AdminSidebar({ open, onClose, profile, badges }) {
+export default function AdminSidebar({ open, onClose, profile, badges, collapsed, onToggleCollapse }) {
   const { logout } = useAuth()
   return (
     <aside className={`admin-sidebar ${open ? 'is-open' : ''}`} aria-label="Điều hướng quản trị">
@@ -39,6 +39,18 @@ export default function AdminSidebar({ open, onClose, profile, badges }) {
           </div>
         ))}
       </nav>
+      <div className="admin-sidebar-collapse">
+        <button
+          type="button"
+          className="admin-icon-button admin-collapse-toggle"
+          onClick={onToggleCollapse}
+          aria-label={collapsed ? 'Mở rộng menu' : 'Thu gọn menu'}
+          aria-expanded={!collapsed}
+          title={collapsed ? 'Mở rộng menu' : 'Thu gọn menu'}
+        >
+          {collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
+        </button>
+      </div>
       <div className="admin-sidebar-profile">
         <span className="admin-avatar">{profile ? initialsOf(profile.name) : '…'}</span>
         <span className="admin-profile-copy"><strong>{profile?.name || 'Đang tải…'} <span className="admin-online-dot" aria-hidden="true" /></strong><small>{profile?.email || 'Quản trị viên'}</small></span>
