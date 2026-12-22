@@ -52,7 +52,7 @@
 @keyframes oh-hero-in { from { opacity: 0; } to { opacity: 1; } }
 .oh-hero-inner {
   display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 24px;
-  max-width: 1256px; margin: 0 auto; padding: 56px 28px 150px; box-sizing: border-box;
+  max-width: 1656px; margin: 0 auto; padding: 56px 28px 150px; box-sizing: border-box;
 }
 .oh-hero :is(a, button):focus-visible { outline: 2px solid #86efac; outline-offset: 2px; }
 .oh-hero-copy { flex: 1 1 420px; max-width: 640px; display: flex; flex-direction: column; gap: 14px; }
@@ -103,8 +103,8 @@
 .oh-quick-arrow { margin-left: auto; color: #86efac; font-size: 18px; }
 .oh-quick-desc { font-size: 13px; line-height: 1.45; color: #dfeee3; }
 
-/* Nội dung dưới hero: khung 1200px, kéo khu đầu lên vùng ảnh đã tan sáng */
-.oh-wrap { position: relative; max-width: 1200px; margin: -56px auto 0; }
+/* Nội dung dưới hero: khung 1600px, kéo khu đầu lên vùng ảnh đã tan sáng */
+.oh-wrap { position: relative; max-width: 1600px; margin: -56px auto 0; }
 .oh-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; align-items: start; }
 @media (min-width: 1180px) { .oh-grid { grid-template-columns: minmax(0, 1fr) 320px; } }
 .oh-section { min-width: 0; margin-top: 36px; }
@@ -118,8 +118,8 @@
 .oh-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 .oh-link .material-symbols-outlined { font-size: 18px; }
 
-/* Ô từng sân: nền trắng, viền cả ô theo trạng thái khi có ca */
-.oh-courts { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+/* Ô từng sân: nền trắng, viền cả ô theo trạng thái khi có ca. Tối đa 4 ô một hàng (khung hẹp tự ít cột hơn) */
+.oh-courts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, max(190px, calc((100% - 36px) / 4))), 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
 .oh-court {
   --tone: var(--oh-grey); --tone-soft: var(--oh-grey-soft);
   display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 14px 14px 16px;
