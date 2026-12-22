@@ -646,7 +646,7 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
         {isPlayer ? (
           <div>
             <h2 className="snx-page-title" style={{ fontSize: 22 }}>Giải tôi tổ chức</h2>
-            <p className="snx-page-subtitle">Bạn làm Ban tổ chức: tạo giải tại một cơ sở, chờ Admin duyệt, rồi quản lý người tham gia, nhánh đấu, tỉ số và trọng tài. Lệ phí về ví của bạn khi giải kết thúc.</p>
+            <p className="snx-page-subtitle snx-page-subtitle--keep">Bạn làm Ban tổ chức: tạo giải tại một cơ sở, chờ Admin duyệt, rồi quản lý người tham gia, nhánh đấu, tỉ số và trọng tài. Lệ phí về ví của bạn khi giải kết thúc.</p>
           </div>
         ) : (
         <div>

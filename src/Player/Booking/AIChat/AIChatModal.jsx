@@ -269,7 +269,7 @@ function AIChatModal({
   const handleAiDone = (kind) => {
     onClose()
     // Đơn chia tiền đang chờ góp hiện ở trang chủ (khối "Đơn chia tiền")
-    navigate(kind === 'booking' ? '/qr-pass' : kind === 'split' ? '/dashboard' : '/community')
+    navigate(kind === 'booking' ? '/qr-pass?view=ticket' : kind === 'split' ? '/dashboard' : '/community')
   }
 
   // Làm mới đoạn chat & Cập nhật vị trí mới của người chơi ở thời điểm hiện tại

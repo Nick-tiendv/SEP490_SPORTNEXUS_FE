@@ -1161,11 +1161,6 @@ export default function CommunityPage() {
         eyebrowIcon="forum"
         title="Cộng đồng SportNexus"
         subtitle="Chia sẻ khoảnh khắc thi đấu, tìm bạn chơi và chia sẻ kèo LFG hoặc giải đấu."
-        actions={
-          <Link to="/community" className="snx-btn snx-btn--secondary">
-            <span className="material-symbols-outlined">group</span>Ghép trận LFG
-          </Link>
-        }
       />
 
       <div className="snx-feed-layout">
@@ -1207,6 +1202,10 @@ export default function CommunityPage() {
                 </button>
               </div>
             )}
+            {/* Nút sang Ghép trận cùng hàng với tab (tiêu đề trang đã ẩn) */}
+            <Link to="/community" className="snx-btn snx-btn--secondary" style={{ marginLeft: 'auto' }}>
+              <span className="material-symbols-outlined">group</span>Ghép trận LFG
+            </Link>
           </div>
 
           {author && (

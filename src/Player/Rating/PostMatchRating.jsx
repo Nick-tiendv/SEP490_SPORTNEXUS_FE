@@ -389,7 +389,7 @@ function PostMatchRating() {
           <h1 className="snx-page-title">
             Đánh giá người chơi cùng sân
           </h1>
-          <p className="snx-page-subtitle">
+          <p className="snx-page-subtitle snx-page-subtitle--keep">
             Quy định: Người chơi chỉ được phép đánh giá bằng hình thức <strong>viết nhận xét</strong> và{' '}
             <strong>chấm điểm sao</strong> cho người chơi cùng sân sau khi <strong style={{ color: '#15803D' }}>check-in thành công</strong>.
           </p>

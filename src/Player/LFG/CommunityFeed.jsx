@@ -1256,15 +1256,61 @@ function CommunityFeed() {
           )}
         </div>
 
-        {/* Title & Actions */}
-        <div className="snx-page-header">
-          <div>
-            <h1 className="snx-page-title">
-              Ghép trận
-            </h1>
+        {/* Tiêu đề chỉ cho trình đọc màn hình (tên trang đã có trên thanh trên cùng) */}
+        <h1 className="sr-only">Ghép trận</h1>
+
+        {/* ================= 3-TAB MAIN NAVIGATION (2.6 & 2.7) ================= */}
+        <div className="flex flex-wrap items-center gap-3 mb-6 border-b border-gray-200/80 pb-3">
+          {/* 3 tab bên trái, nút Bộ lọc / Đăng kèo mới bên phải cùng hàng */}
+          <div className="flex items-center gap-3 min-w-0 overflow-x-auto scrollbar-none">
+            <button
+              onClick={() => handleTabChange('all')}
+              className={`flex items-center gap-2.5 px-5 py-3 rounded-[20px] font-bold text-sm transition-[color,background-color,border-color,box-shadow,transform,opacity] whitespace-nowrap cursor-pointer ${
+                activeMainTab === 'all'
+                  ? 'bg-[#15803D] text-white shadow-md shadow-[#15803D]/25'
+                  : 'bg-white text-gray-700 hover:bg-gray-100 border border-gray-200/80'
+              }`}
+            >
+              <span className="material-symbols-outlined text-[20px]">explore</span>
+              <span>Kèo đang mở</span>
+            </button>
+
+            <button
+              onClick={() => handleTabChange('my_cards')}
+              className={`flex items-center gap-2.5 px-5 py-3 rounded-[20px] font-bold text-sm transition-[color,background-color,border-color,box-shadow,transform,opacity] whitespace-nowrap cursor-pointer ${
+                activeMainTab === 'my_cards'
+                  ? 'bg-[#15803D] text-white shadow-md shadow-[#15803D]/25'
+                  : 'bg-white text-gray-700 hover:bg-gray-100 border border-gray-200/80'
+              }`}
+            >
+              <span className="material-symbols-outlined text-[20px]">campaign</span>
+              <span>Kèo tôi tạo</span>
+              {myLfgCards.length > 0 && (
+                <span className={`px-2 py-0.5 rounded-full text-[13px] font-black ${activeMainTab === 'my_cards' ? 'bg-white text-[#15803D]' : 'bg-[#EAF7EE] text-[#15803D]'}`}>
+                  {myLfgCards.length}
+                </span>
+              )}
+            </button>
+
+            <button
+              onClick={() => handleTabChange('joined')}
+              className={`flex items-center gap-2.5 px-5 py-3 rounded-[20px] font-bold text-sm transition-[color,background-color,border-color,box-shadow,transform,opacity] whitespace-nowrap cursor-pointer ${
+                activeMainTab === 'joined'
+                  ? 'bg-[#15803D] text-white shadow-md shadow-[#15803D]/25'
+                  : 'bg-white text-gray-700 hover:bg-gray-100 border border-gray-200/80'
+              }`}
+            >
+              <span className="material-symbols-outlined text-[20px]">how_to_reg</span>
+              <span>Kèo tôi tham gia</span>
+              {joinedLfgCards.length > 0 && (
+                <span className={`px-2 py-0.5 rounded-full text-[13px] font-black ${activeMainTab === 'joined' ? 'bg-white text-[#15803D]' : 'bg-[#EAF7EE] text-[#15803D]'}`}>
+                  {joinedLfgCards.length}
+                </span>
+              )}
+            </button>
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="ml-auto flex items-center gap-3 shrink-0">
             {/* Bộ Lọc Nâng Cao Button */}
             <button
               onClick={() => setFilterDrawerOpen(true)}
@@ -1283,56 +1329,6 @@ function CommunityFeed() {
               <span>Đăng kèo mới</span>
             </button>
           </div>
-        </div>
-
-        {/* ================= 3-TAB MAIN NAVIGATION (2.6 & 2.7) ================= */}
-        <div className="flex items-center gap-3 mb-6 border-b border-gray-200/80 pb-3 overflow-x-auto scrollbar-none">
-          <button
-            onClick={() => handleTabChange('all')}
-            className={`flex items-center gap-2.5 px-5 py-3 rounded-[20px] font-bold text-sm transition-[color,background-color,border-color,box-shadow,transform,opacity] whitespace-nowrap cursor-pointer ${
-              activeMainTab === 'all'
-                ? 'bg-[#15803D] text-white shadow-md shadow-[#15803D]/25'
-                : 'bg-white text-gray-700 hover:bg-gray-100 border border-gray-200/80'
-            }`}
-          >
-            <span className="material-symbols-outlined text-[20px]">explore</span>
-            <span>Kèo đang mở</span>
-          </button>
-
-          <button
-            onClick={() => handleTabChange('my_cards')}
-            className={`flex items-center gap-2.5 px-5 py-3 rounded-[20px] font-bold text-sm transition-[color,background-color,border-color,box-shadow,transform,opacity] whitespace-nowrap cursor-pointer ${
-              activeMainTab === 'my_cards'
-                ? 'bg-[#15803D] text-white shadow-md shadow-[#15803D]/25'
-                : 'bg-white text-gray-700 hover:bg-gray-100 border border-gray-200/80'
-            }`}
-          >
-            <span className="material-symbols-outlined text-[20px]">campaign</span>
-            <span>Kèo tôi tạo</span>
-            {myLfgCards.length > 0 && (
-              <span className={`px-2 py-0.5 rounded-full text-[13px] font-black ${activeMainTab === 'my_cards' ? 'bg-white text-[#15803D]' : 'bg-[#EAF7EE] text-[#15803D]'}`}>
-                {myLfgCards.length}
-              </span>
-            )}
-          </button>
-
-          <button
-            onClick={() => handleTabChange('joined')}
-            className={`flex items-center gap-2.5 px-5 py-3 rounded-[20px] font-bold text-sm transition-[color,background-color,border-color,box-shadow,transform,opacity] whitespace-nowrap cursor-pointer ${
-              activeMainTab === 'joined'
-                ? 'bg-[#15803D] text-white shadow-md shadow-[#15803D]/25'
-                : 'bg-white text-gray-700 hover:bg-gray-100 border border-gray-200/80'
-            }`}
-          >
-            <span className="material-symbols-outlined text-[20px]">how_to_reg</span>
-            <span>Kèo tôi tham gia</span>
-            {joinedLfgCards.length > 0 && (
-              <span className={`px-2 py-0.5 rounded-full text-[13px] font-black ${activeMainTab === 'joined' ? 'bg-white text-[#15803D]' : 'bg-[#EAF7EE] text-[#15803D]'}`}>
-                {joinedLfgCards.length}
-              </span>
-            )}
-          </button>
-
         </div>
 
         {/* Filter Bar Chips (Hiển thị khi ở Tab Sàn Ghép Trận) */}
