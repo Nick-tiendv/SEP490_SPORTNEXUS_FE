@@ -34,6 +34,46 @@ const TYPE_STYLES = {
   report: { icon: 'flag', color: '#DC2626', bg: '#FEE2E2', link: '/profile', linkText: 'Xem chi tiết' },
 }
 
+// Thông báo giải đấu (referenceType TOURNAMENT, referenceId = id giải, matchId khi nói về đúng một trận).
+// Gửi Ban tổ chức: mở đúng tab của giải trong màn quản lý giải (?panel=), kèm ?matchId= để làm nổi trận.
+const ORGANIZER_PANELS = [
+  [/^đề xuất gọi trận$/i, 'dispatch'],
+  [/^(sự cố giải đấu|hai bên không khớp tỉ số|trận đấu chờ ban tổ chức chốt tỉ số)$/i, 'incidents'],
+  [/^cơ sở phụ (đã đồng ý|từ chối|không trả lời kịp)$/i, 'schedule'],
+]
+const organizerQuery = (n) => {
+  const title = (n.title || '').trim()
+  const panel = ORGANIZER_PANELS.find(([pattern]) => pattern.test(title))?.[1]
+  if (!panel || !n.referenceId) return ''
+  return `tournamentId=${encodeURIComponent(n.referenceId)}&panel=${panel}${n.matchId && panel !== 'schedule' ? `&matchId=${encodeURIComponent(n.matchId)}` : ''}`
+}
+
+const playerTournamentLink = (n) => {
+  const title = (n.title || '').trim()
+  // Trận sắp bắt đầu / đã điểm danh / được gọi ra sân: mở vé giải (mã QR từng trận)
+  if (n.referenceId && /trận đấu sắp bắt đầu|đã điểm danh giải đấu|mời ra sân thi đấu/i.test(title)) {
+    return `/qr-pass?type=tournament&tournamentId=${encodeURIComponent(n.referenceId)}`
+  }
+  // Người chơi làm Ban tổ chức: tab tương ứng trong "Giải tôi tổ chức"
+  const organizer = organizerQuery(n)
+  if (organizer) return `/tournament?tab=organize&${organizer}`
+  if (/^trận bạn bắt chính sắp bắt đầu$/i.test(title)) return '/tournament?tab=referee'
+  // Thẻ đỏ bị trừ Fair Play: lịch sử Fair Play nằm ở hồ sơ
+  if (/^bạn bị trừ điểm fair play$/i.test(title)) return '/profile'
+  // Thông báo về một trận (tạm hoãn, xác nhận tỉ số, chờ BTC chốt, có lịch, đổi lịch, kết quả...): mở thẳng trận trong "Lịch thi đấu".
+  // Thông báo cũ không có matchId thì mở chi tiết giải như trước.
+  if (n.matchId) return `/tournament?tab=matches&matchId=${encodeURIComponent(n.matchId)}`
+  return n.referenceId ? `/tournament?tournamentId=${encodeURIComponent(n.referenceId)}` : '/tournament'
+}
+
+// Chuông của chủ sân: các thông báo giải đấu mở ở trang /owner/tournament
+const ownerTournamentLink = (n) => {
+  if (/^có giải đấu muốn thuê sân của bạn$/i.test((n.title || '').trim())) return '/owner/tournament?facilityRequests=1'
+  const organizer = organizerQuery(n)
+  if (organizer) return `/owner/tournament?${organizer}`
+  return n.referenceId ? `/owner/tournament?tournamentId=${encodeURIComponent(n.referenceId)}` : '/owner/tournament'
+}
+
 // Mở đúng màn hình theo referenceType + referenceId của thông báo
 const linkFor = (n, style) => {
   // Thông báo đền bù voucher khi chủ sân hủy ca: BE chưa có type riêng nên nhận theo nội dung.
@@ -52,12 +92,7 @@ const linkFor = (n, style) => {
   if (n.referenceType === 'TEAM' && n.referenceId) return `/tournament?tab=teams&teamId=${encodeURIComponent(n.referenceId)}`
   // Chủ sân phản hồi / sửa phản hồi đánh giá cơ sở: đánh giá của tôi nằm ở trang hồ sơ
   if (n.referenceType === 'FACILITY_REVIEW') return '/profile'
-  // "Trận đấu sắp bắt đầu" (60 phút trước trận) / "Đã điểm danh giải đấu": mở vé giải (mã QR từng trận)
-  if (n.referenceType === 'TOURNAMENT' && n.referenceId && /trận đấu sắp bắt đầu|đã điểm danh giải đấu/i.test(n.title || '')) {
-    return `/qr-pass?type=tournament&tournamentId=${encodeURIComponent(n.referenceId)}`
-  }
-  // referenceId = id giải (giải 1 tầng): mở thẳng chi tiết giải
-  if (n.referenceType === 'TOURNAMENT') return n.referenceId ? `/tournament?tournamentId=${encodeURIComponent(n.referenceId)}` : '/tournament'
+  if (n.referenceType === 'TOURNAMENT') return playerTournamentLink(n)
   return style.link
 }
 const DEFAULT_STYLE = { icon: 'notifications', color: '#475569', bg: '#F1F5F9', link: '', linkText: 'Xem chi tiết' }
@@ -113,10 +148,12 @@ const FILTER_TABS = [
 ]
 
 // linkable = false: chỉ đánh dấu đã đọc, không chuyển trang (dùng cho Chủ sân vì link trong thông báo là trang Player)
-// ownerBookingLinks: Chủ sân bấm thông báo đơn (referenceType BOOKING, vd "Ca sân đã tự check-out") thì mở chi tiết đơn ở trang Chủ sân
+// ownerBookingLinks: Chủ sân bấm thông báo đơn (referenceType BOOKING, vd "Ca sân đã tự check-out") thì mở chi tiết đơn ở trang Chủ sân,
+// thông báo giải đấu (TOURNAMENT) thì mở trang Giải đấu của chủ sân
 export default function NotificationBell({ linkable = true, ownerBookingLinks = false }) {
   const targetOf = (item) => {
     if (ownerBookingLinks && item.referenceType === 'BOOKING' && item.referenceId) return `/owner/bookings?bookingId=${encodeURIComponent(item.referenceId)}`
+    if (ownerBookingLinks && item.referenceType === 'TOURNAMENT') return ownerTournamentLink(item)
     return linkable ? item.link : ''
   }
   const navigate = useNavigate()
