@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useApi } from '../../hooks/useApi.js'
 import { getPublicSports } from '../../api/auth/authApi.js'
 import { getLeaderboard, getMyRatings, myPositionText } from '../../api/player/ratingApi.js'
@@ -50,7 +51,8 @@ export default function EloLeaderboard({ initialSportId = '', title = 'Bảng x�
                     ? <strong style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 26, height: 26, borderRadius: '50%', background: TOP_COLORS[r.position], color: '#fff' }}>{r.position}</strong>
                     : (r.position ?? '—')}
                 </td>
-                <td><strong>{r.ownerName || '—'}</strong></td>
+                {/* Elo cá nhân: bấm tên mở hồ sơ vận động viên (Elo các môn) */}
+                <td><strong>{ratingType !== 'TEAM' && r.ownerId ? <Link to={`/athletes/${encodeURIComponent(r.ownerId)}`}>{r.ownerName || '—'}</Link> : (r.ownerName || '—')}</strong></td>
                 <td><strong>{r.rating}</strong>{r.isProvisional && <span className="snx-muted"> (tạm tính)</span>}</td>
                 <td><span className={`snx-badge snx-badge--${RANK_TONE[r.rank] || 'gray'}`}>{r.rank || '—'}</span></td>
                 <td>{r.ratedMatches ?? 0}</td>
