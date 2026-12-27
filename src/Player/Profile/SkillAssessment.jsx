@@ -189,7 +189,7 @@ export default function SkillAssessment() {
         <div className="snx-page-header-copy">
           <p className="snx-page-eyebrow">Elo khởi đầu</p>
           <h1 className="snx-page-title">Khảo sát toàn diện theo môn</h1>
-          <p className="snx-page-subtitle">
+          <p className="snx-page-subtitle snx-page-subtitle--keep">
             Mỗi môn làm một lần để có Elo khởi đầu. Cần có Elo môn đó mới tạo / vào đội và đăng ký giải. Làm lại được sau 90 ngày.
           </p>
         </div>

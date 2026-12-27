@@ -23,6 +23,18 @@ test('vé của tôi: chia tab theo status BE trả về', () => {
   assert.equal(ticketStatusOf(tickets[5]).qr, 'none')
 })
 
+test('vé của tôi: sắp tới xếp vé sắp bắt đầu trước, đã dùng xếp vé gần đây trước', () => {
+  const list = [
+    { refId: 'late', status: 'ACTIVE', startTime: '2026-12-30T10:00:00Z' },
+    { refId: 'no-time', status: 'ACTIVE', startTime: null },
+    { refId: 'soon', status: 'ACTIVE', startTime: '2026-12-23T10:00:00Z' },
+    { refId: 'used-old', status: 'CHECKED_IN', startTime: '2026-12-01T10:00:00Z' },
+    { refId: 'used-new', status: 'CHECKED_IN', startTime: '2026-12-20T10:00:00Z' },
+  ]
+  assert.deepEqual(ticketsOfTab(list, 'upcoming').map((t) => t.refId), ['soon', 'late', 'no-time'])
+  assert.deepEqual(ticketsOfTab(list, 'used').map((t) => t.refId), ['used-new', 'used-old'])
+})
+
 test('vé của tôi: vé mặc định và tham số URL để mở vé', () => {
   assert.equal(defaultTicketOf(tickets, 'BOOKING').refId, 'b-next', 'ưu tiên vé dùng được')
   assert.equal(defaultTicketOf(tickets, 'TOURNAMENT').refId, 't-1', 'không có vé dùng được thì lấy vé gần nhất')

@@ -423,11 +423,13 @@ export default function OwnerBookings() {
         title="Đơn đặt sân"
         subtitle={facility ? `Tất cả đơn đặt tại ${facility.name}.` : 'Chọn cơ sở ở thanh bên để xem đơn.'}
         actions={<Link to="/owner/schedule" className="snx-btn snx-btn--secondary"><span className="material-symbols-outlined" style={{ fontSize: 18 }}>calendar_month</span>Lịch đặt sân</Link>}
-      />
-      <div className="snx-tabs" role="tablist" aria-label="Kiểu xem">
-        <button type="button" role="tab" aria-selected={view === 'list'} className="snx-tab" onClick={() => setView('list')}>Danh sách</button>
-        <button type="button" role="tab" aria-selected={view === 'day'} className="snx-tab" onClick={() => setView('day')}>Theo ngày</button>
-      </div>
+      >
+        {/* Tab kiểu xem nằm cùng hàng với nút (tiêu đề trang đã ẩn) */}
+        <div className="snx-tabs" role="tablist" aria-label="Kiểu xem">
+          <button type="button" role="tab" aria-selected={view === 'list'} className="snx-tab" onClick={() => setView('list')}>Danh sách</button>
+          <button type="button" role="tab" aria-selected={view === 'day'} className="snx-tab" onClick={() => setView('day')}>Theo ngày</button>
+        </div>
+      </PageHeader>
       {!facilityId ? (
         <NoFacilityState what="nhận đơn đặt sân" />
       ) : view === 'list' ? (

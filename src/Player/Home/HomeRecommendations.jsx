@@ -101,32 +101,42 @@ function CourtCard({ c }) {
   )
 }
 
-// Giải gợi ý: một dòng trong danh sách (không đóng khung), ngăn bằng đường kẻ mảnh
-function TournamentRow({ t, showReason }) {
+// Giải gợi ý: thẻ giống thẻ giải ở trang Giải đấu (TournamentCard). API gợi ý chỉ trả giải đang mở đăng ký,
+// không có lệ phí / ảnh nên ô thứ ba là hạng giải. Bấm vào mở chi tiết giải (có nút đăng ký) ở trang Giải đấu.
+function TournamentCard({ t, showReason }) {
   const left = t.registrationDeadline ? daysLeft(t.registrationDeadline) : null
   const urgent = left != null && left >= 0 && left <= 3
   const tier = TIER[t.tier] || t.tier
+  const to = `/tournament?tournamentId=${encodeURIComponent(t.tournamentId)}`
+  const day = (iso) => (iso ? new Date(iso).toLocaleDateString('vi-VN') : 'Chưa công bố')
   return (
-    <li className="hm-list-row" style={sportStyle(sportKeyOf(t.sportName))}>
-      <div className="hm-list-main">
-        <span className="hm-list-kicker">{[t.sportName || 'Môn khác', tier].filter(Boolean).join(' · ')}</span>
-        <Link className="hm-list-title" to={`/tournament?tournamentId=${encodeURIComponent(t.tournamentId)}`}>{t.name}</Link>
-        <span className="hm-card-meta">
-          {[t.facilityName, t.startDate && `Khởi tranh ${new Date(t.startDate).toLocaleDateString('vi-VN')}`].filter(Boolean).join(' · ')}
-        </span>
-        {showReason && t.reason && <span className="hm-card-why">{t.reason}</span>}
+    <article className="snx-card snx-stack" style={{ gap: 12, height: '100%' }}>
+      <div className="snx-row" style={{ alignItems: 'flex-start' }}>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <Link to={to} style={{ color: 'inherit', textDecoration: 'none' }}>
+            <h3 className="snx-card-title">{t.name}</h3>
+          </Link>
+          <p className="snx-card-subtitle" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+            {t.sportName && <span className="snx-sport-tag" style={sportStyle(sportKeyOf(t.sportName))}>{t.sportName}</span>}
+            <span>{t.facilityName || ''}</span>
+          </p>
+        </div>
+        {urgent
+          ? <span className="snx-badge snx-badge--amber">{left === 0 ? 'Hạn đăng ký hôm nay' : `Còn ${left} ngày đăng ký`}</span>
+          : <span className="snx-badge snx-badge--green">Đang mở đăng ký</span>}
       </div>
-      <div className="hm-list-side">
-        {urgent ? (
-          <span className="hm-badge hm-badge--warn">{left === 0 ? 'Hạn đăng ký hôm nay' : `Còn ${left} ngày đăng ký`}</span>
-        ) : (
-          t.registrationDeadline && (
-            <span className="hm-card-meta">Hạn đăng ký {new Date(t.registrationDeadline).toLocaleDateString('vi-VN')}</span>
-          )
-        )}
-        <span className="hm-list-arrow material-symbols-outlined" aria-hidden="true">chevron_right</span>
+      <dl className="snx-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(90px, 1fr))', gap: 10, margin: 0, fontSize: 13 }}>
+        <div><dt className="snx-muted">Bắt đầu</dt><dd style={{ margin: 0, fontWeight: 600 }}>{day(t.startDate)}</dd></div>
+        <div><dt className="snx-muted">Hạn đăng ký</dt><dd style={{ margin: 0, fontWeight: 600 }}>{day(t.registrationDeadline)}</dd></div>
+        {tier && <div><dt className="snx-muted">Hạng giải</dt><dd style={{ margin: 0, fontWeight: 600 }}>{tier}</dd></div>}
+      </dl>
+      {showReason && t.reason && <span className="hm-card-why">{t.reason}</span>}
+      <div className="snx-row" style={{ marginTop: 'auto' }}>
+        <Link className="snx-btn snx-btn--ghost snx-btn--sm" to={to}><span className="material-symbols-outlined">info</span>Chi tiết</Link>
+        <span className="snx-spacer" />
+        <Link className="snx-btn snx-btn--primary snx-btn--sm" to={to}>Đăng ký tham gia</Link>
       </div>
-    </li>
+    </article>
   )
 }
 
@@ -217,9 +227,9 @@ export default function HomeRecommendations({ level }) {
         </div>
       )}
       {hasSettled && active?.key === 'tournaments' && (
-        <ul className="hm-list" aria-label={active.label}>
-          {active.items.map((t) => <TournamentRow key={t.tournamentId} t={t} showReason={!sharedReason} />)}
-        </ul>
+        <div className="hm-cards hm-cards--wide" aria-label={active.label}>
+          {active.items.map((t) => <TournamentCard key={t.tournamentId} t={t} showReason={!sharedReason} />)}
+        </div>
       )}
 
       {settled && tabs.length > 0 && failed.length > 0 && (

@@ -6,7 +6,7 @@ import { toast } from 'sonner'
 import { Link, useNavigate } from 'react-router-dom'
 import { useSport } from '../Context/sportContext.js'
 import { useCurrentUser } from '../../hooks/useCurrentUser.js'
-import { categoryToSportKey, getFacilities, searchFacilities } from '../../api/player/facilityApi.js'
+import { categoryToSportKey, searchFacilities } from '../../api/player/facilityApi.js'
 import { sportMetaOf } from '../LFG/lfgSuggestionEngine.js'
 import { getUpcomingBookings } from '../../api/player/bookingApi.js'
 import { enrichPlayerBookings } from '../../api/player/bookingApi.js'
@@ -18,6 +18,7 @@ import { BulkDiscountBadge } from '../Booking/Recurring/BulkDiscount.jsx'
 import { facilityDiscountPercent } from '../Booking/Recurring/recurringBooking.js'
 import { eloText, usePlayerStanding } from '../../hooks/usePlayerStanding.js'
 import { vnClock, vnDayLabel } from '../Booking/AIChat/aiRealBooking.js'
+import { getCurrentLocation } from '../../utils/geolocation.js'
 import './home.css'
 import heroBadminton from '../../assets/home/hero-badminton.jpg'
 import heroPickleball from '../../assets/home/hero-pickleball.jpg'
@@ -727,6 +728,8 @@ const toSuggestedCourt = (fac) => {
       ? `Mở ${String(fac.openTime).slice(0, 5)} - ${String(fac.closeTime).slice(0, 5)}`
       : 'Chưa cập nhật giờ mở cửa',
     dist: fac.district || fac.address?.split(',').slice(-2, -1)[0]?.trim() || '',
+    // Khoảng cách (BE chỉ trả khi tìm kèm vị trí người dùng)
+    km: fac.distanceKm != null ? `${Number(fac.distanceKm).toFixed(1)} km` : '',
     name: fac.name,
     surface: fac.description || '',
     price: `${minPrice ? `Từ ${minPrice.toLocaleString('vi-VN')} Điểm/h` : 'Liên hệ'}${courtCount > 0 ? ` · ${courtCount} sân` : ''}`,
@@ -795,6 +798,26 @@ const toLfgRow = (c) => {
   }
 }
 const COURTS_PREVIEW = 6
+// Vị trí người dùng, chỉ khi trình duyệt ĐÃ được cho phép từ trước (không bật hộp xin quyền ở trang chủ).
+// Chưa cho phép / trình duyệt không hỗ trợ / lấy vị trí lỗi → null.
+const grantedLocation = async () => {
+  try {
+    const status = await navigator.permissions?.query({ name: 'geolocation' })
+    if (status?.state !== 'granted') return null
+    return await getCurrentLocation()
+  } catch {
+    return null
+  }
+}
+// Cơ sở nổi bật: BE luôn đưa cơ sở đang mua gói quảng bá lên đầu, sau đó gần nhất (có vị trí) hoặc điểm đánh giá cao.
+// Lấy 50 (tối đa của BE) để lọc theo môn ở FE vẫn đủ 6 cơ sở.
+const loadFeaturedFacilities = async () => {
+  const loc = await grantedLocation()
+  const params = loc
+    ? { SortBy: 'distance', Lat: loc.latitude, Lng: loc.longitude, PageSize: 50 }
+    : { SortBy: 'rating', PageSize: 50 }
+  return (await searchFacilities(params))?.items || []
+}
 // "14/12" theo giờ Việt Nam
 const vnDayShort = (iso) => new Date(iso).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit' })
 
@@ -837,7 +860,6 @@ function Dashboard() {
   const [courtSearchKeyword, setCourtSearchKeyword] = useState('')
   const [isSearchingCourts, setIsSearchingCourts] = useState(false)
   // Trang chủ chỉ hiện vài cơ sở đầu, bấm "Xem tất cả" để mở hết
-  const [showAllCourts, setShowAllCourts] = useState(false)
   // Từ khóa của lần tìm gần nhất (rỗng = đang xem danh sách mặc định)
   const [searchedKeyword, setSearchedKeyword] = useState('')
   // Bấm "Thử lại" thì tăng số này để tải lại đúng khu bị lỗi
@@ -875,7 +897,7 @@ function Dashboard() {
     let isMounted = true
     async function fetchApiFacilities() {
       try {
-        const raw = await getFacilities()
+        const raw = await loadFeaturedFacilities()
         if (!isMounted) return
         if (Array.isArray(raw)) setApiSuggestedCourts(raw.map(toSuggestedCourt))
         setCourtsStatus('')
@@ -913,7 +935,7 @@ function Dashboard() {
     setCourtSearchKeyword('')
     setSearchedKeyword('')
     setCourtsStatus(null)
-    getFacilities()
+    loadFeaturedFacilities()
       .then((all) => Array.isArray(all) && setApiSuggestedCourts(all.map(toSuggestedCourt)))
       .then(() => setCourtsStatus(''))
       .catch((err) => setCourtsStatus(err?.message || 'Không tải lại được danh sách cơ sở.'))
@@ -934,15 +956,11 @@ function Dashboard() {
   const emptyFilterAction = isAllActive ? null : selectAllSports
   // Trận gần nhất lên khối "Trận sắp tới", các trận sau xem ở trang Vé QR
   const nextMatch = filteredUpcomingMatches[0]
-  const visibleCourts = showAllCourts ? filteredCourts : filteredCourts.slice(0, COURTS_PREVIEW)
+  // Mặc định chỉ 6 cơ sở nổi bật; đang tìm theo từ khóa thì hiện đủ kết quả
+  const visibleCourts = searchedKeyword ? filteredCourts : filteredCourts.slice(0, COURTS_PREVIEW)
   // Hero: đúng 1 môn đang chọn thì dùng ảnh môn đó, còn lại dùng ảnh chung
   const singleSport = !isAllActive && selectedSports.length === 1 ? selectedSports[0] : null
   const heroKey = singleSport && HERO_IMG[singleSport] ? singleSport : 'all'
-  const heroLabel = isAllActive
-    ? 'Tất cả môn'
-    : singleSport
-      ? SPORTS_LIST.find((s) => s.key === singleSport)?.label || ''
-      : `${selectedSports.length} môn`
   const facilityLink = (c) => ({ pathname: '/court', search: `?facilityId=${encodeURIComponent(c.id)}` })
 
   return (
@@ -953,7 +971,6 @@ function Dashboard() {
         <img key={heroKey} className="hm-hero-photo" src={HERO_IMG[heroKey] || HERO_IMG.all} alt="" />
         <div className="hm-hero-inner">
           <div className="hm-hero-copy">
-            <span className="hm-hero-eyebrow">Trang chủ · {heroLabel}</span>
             <h1>
               Chào {currentUser.name || 'bạn'},<br />
               <em>hôm nay chơi gì?</em>
@@ -1132,7 +1149,7 @@ function Dashboard() {
                           </div>
                         )}
                         <Link className="hm-card-title hm-card-link" to={facilityLink(c)} state={{ facility: c.rawFacility, facilityId: c.id }}>{c.name}</Link>
-                        <span className="hm-card-meta">{[c.dist, c.slot].filter(Boolean).join(' · ')}</span>
+                        <span className="hm-card-meta">{[c.km, c.dist, c.slot].filter(Boolean).join(' · ')}</span>
                         {c.rating && (
                           <span className="hm-card-meta hm-rating">
                             <span className="material-symbols-outlined" aria-hidden="true">star</span>
@@ -1161,10 +1178,8 @@ function Dashboard() {
                   )
                 })}
               </div>
-              {filteredCourts.length > COURTS_PREVIEW && (
-                <button type="button" className="hm-btn hm-btn--ghost hm-more" onClick={() => setShowAllCourts((v) => !v)}>
-                  {showAllCourts ? 'Thu gọn' : `Xem tất cả ${filteredCourts.length} cơ sở`}
-                </button>
+              {!searchedKeyword && filteredCourts.length > COURTS_PREVIEW && (
+                <Link className="hm-btn hm-btn--ghost hm-more" to="/court-finder">Xem thêm sân trên bản đồ</Link>
               )}
             </>
           )}

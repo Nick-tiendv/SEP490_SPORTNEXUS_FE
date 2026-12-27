@@ -358,19 +358,20 @@ export default function CourtManage() {
         title="Sân & giá"
         subtitle={`${facility.name} • ${zones.length} khu vực • ${activeCourts}/${totalCourts} sân đang phục vụ`}
         actions={<button type="button" className="snx-btn snx-btn--primary" onClick={() => openAddCourtModal(selectedZone?.id || '')}><span className="material-symbols-outlined" style={{ fontSize: 18 }}>add</span>Thêm sân</button>}
-      />
-
-      <div className="snx-tabs" role="tablist" aria-label="Mục quản lý sân" style={{ marginBottom: 20 }}>
-        {[
-          ['zones', 'view_quilt', 'Sân theo khu vực'],
-          ['pricing', 'trending_up', 'Bảng giá'],
-          ['timegrid', 'schedule', 'Giờ mở cửa'],
-        ].map(([key, icon, label]) => (
-          <button key={key} type="button" role="tab" aria-selected={activeTab === key} className="snx-tab" onClick={() => setActiveTab(key)}>
-            <span className="material-symbols-outlined" style={{ fontSize: 18 }}>{icon}</span>{label}
-          </button>
-        ))}
-      </div>
+      >
+        {/* Tab mục quản lý nằm cùng hàng với nút Thêm sân (tiêu đề trang đã ẩn) */}
+        <div className="snx-tabs" role="tablist" aria-label="Mục quản lý sân">
+          {[
+            ['zones', 'view_quilt', 'Sân theo khu vực'],
+            ['pricing', 'trending_up', 'Bảng giá'],
+            ['timegrid', 'schedule', 'Giờ mở cửa'],
+          ].map(([key, icon, label]) => (
+            <button key={key} type="button" role="tab" aria-selected={activeTab === key} className="snx-tab" onClick={() => setActiveTab(key)}>
+              <span className="material-symbols-outlined" style={{ fontSize: 18 }}>{icon}</span>{label}
+            </button>
+          ))}
+        </div>
+      </PageHeader>
 
       {/* TAB 1: QUẢN LÝ CỤM SÂN & KHU VỰC */}
       {activeTab === 'zones' && (

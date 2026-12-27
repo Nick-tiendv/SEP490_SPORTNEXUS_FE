@@ -19,8 +19,8 @@ import { onHubEvent } from '../../api/realtimeHub.js'
 
 // Icon / màu theo loại thông báo
 const TYPE_STYLES = {
-  booking: { icon: 'sports_tennis', color: '#15803D', bg: '#EAF7EE', link: '/qr-pass', linkText: 'Xem vé QR Pass' },
-  checkin: { icon: 'qr_code_scanner', color: '#16A34A', bg: '#DCFCE7', link: '/qr-pass', linkText: 'Mở mã QR Check-in' },
+  booking: { icon: 'sports_tennis', color: '#15803D', bg: '#EAF7EE', link: '/qr-pass?view=ticket', linkText: 'Xem vé QR Pass' },
+  checkin: { icon: 'qr_code_scanner', color: '#16A34A', bg: '#DCFCE7', link: '/qr-pass?view=ticket', linkText: 'Mở mã QR Check-in' },
   transaction: { icon: 'receipt_long', color: '#0284C7', bg: '#E0F2FE', link: '/wallet', linkText: 'Xem ví Escrow' },
   payment: { icon: 'receipt_long', color: '#0284C7', bg: '#E0F2FE', link: '/wallet', linkText: 'Xem ví Escrow' },
   wallet: { icon: 'account_balance_wallet', color: '#15803D', bg: '#EAF7EE', link: '/wallet', linkText: 'Xem ví Escrow' },

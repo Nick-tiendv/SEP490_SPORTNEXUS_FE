@@ -468,7 +468,7 @@ function AIChatBooking() {
   // Đặt ca / mở kèo xong từ gợi ý AI → sang vé QR hoặc kèo của tôi
   const handleAiDone = (kind) => {
     // Đơn chia tiền đang chờ góp hiện ở trang chủ (khối "Đơn chia tiền")
-    navigate(kind === 'booking' ? '/qr-pass' : kind === 'split' ? '/dashboard' : '/community')
+    navigate(kind === 'booking' ? '/qr-pass?view=ticket' : kind === 'split' ? '/dashboard' : '/community')
   }
 
   const renderFormattedText = (rawText) => {

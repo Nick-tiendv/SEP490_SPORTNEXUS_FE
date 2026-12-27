@@ -202,7 +202,7 @@ const TODAY_LIST_LIMIT = 6
 const COURT_TONES = ['emerald', 'blue', 'amber', 'slate', 'rose', 'teal']
 
 export default function OwnerStatistics() {
-  const { facilityId, facility, facilities, wallet, profile, loading: layoutLoading } = useOwnerContext()
+  const { facilityId, facility, facilities, wallet, loading: layoutLoading } = useOwnerContext()
   const [periodDays, setPeriodDays] = useState(30)
 
   // Dữ liệu gắn với khóa (cơ sở + kỳ) để không hiện nhầm số liệu cũ khi đổi cơ sở / kỳ.
@@ -280,27 +280,8 @@ export default function OwnerStatistics() {
   return (
     <div className="snx-page">
       {/* Top Welcome / Overview Header Banner Hub */}
+      {/* Tiêu đề / dòng số liệu đã ẩn: nút chọn kỳ và số sân sẵn sàng đứng đầu hàng bên trái */}
       <div className="snx-page-header">
-        <div>
-          {profile?.fullName && (
-            <p style={{ margin: '0 0 6px', fontSize: '13px', color: '#1E293B', fontWeight: 700 }}>
-              Xin chào, {profile.fullName}
-            </p>
-          )}
-          <h1 className="snx-page-title">
-            Thống kê kinh doanh
-          </h1>
-          <p className="snx-page-subtitle">
-            {facility?.name ? `${facility.name} • ` : ''}Số liệu {periodDays} ngày gần nhất
-            {data ? ` • ${formatPercent(data.cancellationRate)} đơn bị hủy • ${data.reviewCount || 0} đánh giá (${Number(data.averageRating || 0).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}★)` : ''}
-          </p>
-          {statsLoadError && (
-            <p style={{ margin: '6px 0 0 0', color: '#B91C1C', fontSize: '13px', fontWeight: 700 }}>
-              Không tải được thống kê: {statsLoadError}
-            </p>
-          )}
-        </div>
-
         <div className="owner-header-actions">
           <div className="owner-segmented" role="group" aria-label="Kỳ thống kê">
             {PERIOD_OPTIONS.map((days) => (
@@ -312,8 +293,18 @@ export default function OwnerStatistics() {
             {facility ? `${facility.activeCourtCount}/${facility.courtCount}` : '0/0'} sân sẵn sàng
           </span>
         </div>
+        <div>
+          <h1 className="snx-page-title">
+            Thống kê kinh doanh
+          </h1>
+          <p className="snx-page-subtitle">
+            {facility?.name ? `${facility.name} • ` : ''}Số liệu {periodDays} ngày gần nhất
+            {data ? ` • ${formatPercent(data.cancellationRate)} đơn bị hủy • ${data.reviewCount || 0} đánh giá (${Number(data.averageRating || 0).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}★)` : ''}
+          </p>
+        </div>
       </div>
 
+      {statsLoadError && <div className="snx-alert snx-alert--error" style={{ marginBottom: 16 }}>Không tải được thống kê: {statsLoadError}</div>}
       {!layoutLoading && !facilityId && <div style={{ marginBottom: 24 }}><NoFacilityState what="nhận khách đặt sân" /></div>}
 
       {/* 4 thẻ chỉ số chính (cùng phong cách thẻ Admin) */}

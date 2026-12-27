@@ -681,17 +681,18 @@ export default function OwnerFacilities() {
             Tạo cơ sở
           </button>
         }
-      />
-
-      {facilities.length > 1 && (
-        <div className="snx-tabs" role="tablist" aria-label="Chọn cơ sở">
-          {facilities.map(f => (
-            <button key={f.id} type="button" role="tab" aria-selected={f.id === facilityId} className="snx-tab" onClick={() => selectFacility(f.id)}>
-              {f.name}
-            </button>
-          ))}
-        </div>
-      )}
+      >
+        {/* Tab chọn cơ sở nằm cùng hàng với nút Tạo cơ sở (tiêu đề trang đã ẩn) */}
+        {facilities.length > 1 && (
+          <div className="snx-tabs" role="tablist" aria-label="Chọn cơ sở">
+            {facilities.map(f => (
+              <button key={f.id} type="button" role="tab" aria-selected={f.id === facilityId} className="snx-tab" onClick={() => selectFacility(f.id)}>
+                {f.name}
+              </button>
+            ))}
+          </div>
+        )}
+      </PageHeader>
 
       {loading ? (
         <p className="snx-muted">Đang tải…</p>

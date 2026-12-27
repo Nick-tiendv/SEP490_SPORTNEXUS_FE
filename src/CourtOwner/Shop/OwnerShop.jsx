@@ -156,20 +156,20 @@ export default function OwnerShop() {
           <p className="snx-page-eyebrow">Kinh doanh · {facility?.name || ''}</p>
           <h1 className="snx-page-title">Shop tại sân</h1>
           <p className="snx-page-subtitle">Bán nước, phụ kiện, thuê vợt… Khách đặt trước trên app, nhận hàng và trả tiền tại quầy (không qua ví).</p>
+          {/* Tab nằm cùng hàng với nút Thêm sản phẩm (tiêu đề trang đã ẩn) */}
+          <div className="snx-tabs" role="tablist">
+            <button type="button" role="tab" aria-selected={tab === 'orders'} className={`snx-tab ${tab === 'orders' ? 'active' : ''}`} onClick={() => setTab('orders')}>
+              <span className="material-symbols-outlined">receipt</span>Đơn của khách{pendingCount > 0 && <span className="snx-tab-count">{pendingCount}</span>}
+            </button>
+            <button type="button" role="tab" aria-selected={tab === 'products'} className={`snx-tab ${tab === 'products' ? 'active' : ''}`} onClick={() => setTab('products')}>
+              <span className="material-symbols-outlined">inventory_2</span>Sản phẩm ({products.data?.length || 0})
+            </button>
+          </div>
         </div>
         <div className="snx-page-actions">
           <button type="button" className="snx-btn snx-btn--primary" onClick={() => setEditing({})}><span className="material-symbols-outlined">add</span>Thêm sản phẩm</button>
         </div>
       </header>
-
-      <div className="snx-tabs" role="tablist" style={{ marginBottom: 16 }}>
-        <button type="button" role="tab" aria-selected={tab === 'orders'} className={`snx-tab ${tab === 'orders' ? 'active' : ''}`} onClick={() => setTab('orders')}>
-          <span className="material-symbols-outlined">receipt</span>Đơn của khách{pendingCount > 0 && <span className="snx-tab-count">{pendingCount}</span>}
-        </button>
-        <button type="button" role="tab" aria-selected={tab === 'products'} className={`snx-tab ${tab === 'products' ? 'active' : ''}`} onClick={() => setTab('products')}>
-          <span className="material-symbols-outlined">inventory_2</span>Sản phẩm ({products.data?.length || 0})
-        </button>
-      </div>
 
       {tab === 'orders' && (
         <div className="snx-card" style={{ padding: 0 }}>

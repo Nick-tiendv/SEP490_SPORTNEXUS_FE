@@ -456,13 +456,34 @@
   outline: 2px solid #15803d !important;
   outline-offset: 2px;
 }
-/* Khu Chủ sân: ảnh nền thể thao cố định, phủ lớp trắng xanh mờ như khu Người chơi */
+/* Khu Chủ sân: ảnh nền court-bg.svg cố định, phủ lớp trắng xanh mờ như khu Người chơi */
 .snx-owner-bg {
   --snx-owner-veil: rgba(231, 243, 235, 0.65);
   background: transparent !important;
 }
 .snx-owner-bg.sport-animated-bg::before {
-  background-image: linear-gradient(var(--snx-owner-veil), var(--snx-owner-veil)), url('/sports-bg.jpg');
+  background-image: linear-gradient(var(--snx-owner-veil), var(--snx-owner-veil)), url('/court-bg.svg');
+}
+/* Khu Chủ sân: tên trang đã có trên thanh trên cùng (như khu Người chơi).
+   Khung tiêu đề phẳng, ẩn nhãn nhỏ, tiêu đề (vẫn giữ cho trình đọc màn hình) và dòng giới thiệu;
+   dòng phụ là số liệu / hướng dẫn thao tác gắn .snx-page-subtitle--keep để giữ lại. */
+.snx-owner-bg .snx-page-header {
+  padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none;
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+}
+.snx-owner-bg .snx-page-header::before,
+.snx-owner-bg .snx-page-eyebrow { display: none; }
+.snx-owner-bg .snx-page-eyebrow-row:not(:has(> :not(.snx-page-eyebrow))) { display: none; }
+.snx-owner-bg .snx-page-title {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+.snx-owner-bg .snx-page-subtitle:not(.snx-page-subtitle--keep) { display: none; }
+.snx-owner-bg .snx-page-subtitle--keep { margin-top: 0; }
+/* Khung không còn gì hiện (không nút, không dòng phụ giữ lại): bỏ khỏi bố cục để không để lại khoảng hở đầu trang */
+.snx-owner-bg .snx-page-header:not(:has(> :nth-child(2))):not(:has(.snx-page-subtitle--keep)) {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
 }
 /* Sidebar thu gọn: ẩn khối chọn cơ sở (chỉ còn biểu tượng menu) */
 @media (min-width: 1024px) {

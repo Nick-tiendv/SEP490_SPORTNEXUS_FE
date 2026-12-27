@@ -622,6 +622,51 @@ export default function WalletEscrow() {
             </div>
             <h1 className="snx-page-title">Ví Escrow &amp; Nạp tiền</h1>
           </div>
+        </header>
+
+        {/* ---------- Menu phần Ví (trái) + nút Làm mới (phải) cùng hàng ---------- */}
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+          <nav className="flex flex-wrap items-center gap-2 bg-white/90 p-1.5 rounded-[20px] border border-[#E2E8F0] shadow-xs w-fit" role="tablist" aria-label="Menu phần Ví">
+            <button
+              id="wallet-tab-overview"
+              type="button"
+              role="tab"
+              aria-selected={walletSection === 'wallet'}
+              onClick={() => switchWalletSection('wallet')}
+              className={`px-4 py-2.5 rounded-xl text-[13px] sm:text-sm font-extrabold transition flex items-center gap-2 cursor-pointer ${
+                walletSection === 'wallet'
+                  ? 'bg-[#15803D] text-white shadow-sm'
+                  : 'text-[#475569] hover:text-[#111827] hover:bg-[#F8FAFC]'
+              }`}
+            >
+              <span className="material-symbols-outlined text-[18px]">account_balance_wallet</span>
+              <span>Ví &amp; Nạp tiền</span>
+            </button>
+            <button
+              id="wallet-tab-vouchers"
+              type="button"
+              role="tab"
+              aria-selected={walletSection === 'vouchers'}
+              onClick={() => switchWalletSection('vouchers')}
+              className={`px-4 py-2.5 rounded-xl text-[13px] sm:text-sm font-extrabold transition flex items-center gap-2 cursor-pointer ${
+                walletSection === 'vouchers'
+                  ? 'bg-[#15803D] text-white shadow-sm'
+                  : 'text-[#475569] hover:text-[#111827] hover:bg-[#F8FAFC]'
+              }`}
+            >
+              <span className="material-symbols-outlined text-[18px]">confirmation_number</span>
+              <span>Mã giảm giá</span>
+              {availableVoucherCount > 0 && (
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[13px] font-black ${
+                    walletSection === 'vouchers' ? 'bg-white text-[#15803D]' : 'bg-[#DCFCE7] text-[#15803D]'
+                  }`}
+                >
+                  {availableVoucherCount}
+                </span>
+              )}
+            </button>
+          </nav>
           <button
             id="wallet-refresh-btn"
             type="button"
@@ -630,55 +675,12 @@ export default function WalletEscrow() {
               reloadTransactions()
               reloadVouchers()
             }}
-            className="self-start md:self-auto inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-[#E2E8F0] hover:bg-[#F8FAFC] text-sm font-bold text-[#374151] transition"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-[#E2E8F0] hover:bg-[#F8FAFC] text-sm font-bold text-[#374151] transition"
           >
             <span className={`material-symbols-outlined text-[18px] ${walletLoading || vouchersLoading ? 'animate-spin' : ''}`}>refresh</span>
             Làm mới
           </button>
-        </header>
-
-        {/* ---------- Menu phần Ví ---------- */}
-        <nav className="mb-6 flex flex-wrap items-center gap-2 bg-white/90 p-1.5 rounded-[20px] border border-[#E2E8F0] shadow-xs w-fit" role="tablist" aria-label="Menu phần Ví">
-          <button
-            id="wallet-tab-overview"
-            type="button"
-            role="tab"
-            aria-selected={walletSection === 'wallet'}
-            onClick={() => switchWalletSection('wallet')}
-            className={`px-4 py-2.5 rounded-xl text-[13px] sm:text-sm font-extrabold transition flex items-center gap-2 cursor-pointer ${
-              walletSection === 'wallet'
-                ? 'bg-[#15803D] text-white shadow-sm'
-                : 'text-[#475569] hover:text-[#111827] hover:bg-[#F8FAFC]'
-            }`}
-          >
-            <span className="material-symbols-outlined text-[18px]">account_balance_wallet</span>
-            <span>Ví &amp; Nạp tiền</span>
-          </button>
-          <button
-            id="wallet-tab-vouchers"
-            type="button"
-            role="tab"
-            aria-selected={walletSection === 'vouchers'}
-            onClick={() => switchWalletSection('vouchers')}
-            className={`px-4 py-2.5 rounded-xl text-[13px] sm:text-sm font-extrabold transition flex items-center gap-2 cursor-pointer ${
-              walletSection === 'vouchers'
-                ? 'bg-[#15803D] text-white shadow-sm'
-                : 'text-[#475569] hover:text-[#111827] hover:bg-[#F8FAFC]'
-            }`}
-          >
-            <span className="material-symbols-outlined text-[18px]">confirmation_number</span>
-            <span>Mã giảm giá</span>
-            {availableVoucherCount > 0 && (
-              <span
-                className={`px-2 py-0.5 rounded-full text-[13px] font-black ${
-                  walletSection === 'vouchers' ? 'bg-white text-[#15803D]' : 'bg-[#DCFCE7] text-[#15803D]'
-                }`}
-              >
-                {availableVoucherCount}
-              </span>
-            )}
-          </button>
-        </nav>
+        </div>
 
         {/* ---------- Banner cảnh báo DEV Mock Session ---------- */}
         {isMockSession && (
