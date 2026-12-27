@@ -1,0 +1,38 @@
+/* Màn ghi điểm trực tiếp (LiveScorer) và thẻ tỉ số trực tiếp (trang /live). Nút to để bấm trên điện thoại. */
+.snx-scorer { position: fixed; inset: 0; z-index: 1100; overflow-y: auto; background: #0f172a; color: #f8fafc; font-family: var(--snx-font-sans); }
+.snx-scorer-inner { max-width: 760px; margin: 0 auto; padding: 16px 16px 32px; display: flex; flex-direction: column; gap: 14px; }
+.snx-scorer-head { display: flex; align-items: flex-start; gap: 12px; }
+.snx-scorer-head h2 { margin: 0; font-size: 18px; font-weight: 700; }
+.snx-scorer-head p { margin: 2px 0 0; font-size: 13px; color: #94a3b8; }
+.snx-scorer-close { margin-left: auto; flex-shrink: 0; width: 44px; height: 44px; border-radius: 12px; border: 1px solid #334155; background: #1e293b; color: #f8fafc; cursor: pointer; }
+.snx-scorer-board { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.snx-scorer-side { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 16px; background: #1e293b; border: 2px solid #334155; min-width: 0; }
+.snx-scorer-side.is-serving { border-color: #facc15; }
+.snx-scorer-name { font-size: 15px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.snx-scorer-total { font-size: 56px; line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; }
+.snx-scorer-sub { font-size: 13px; color: #94a3b8; }
+.snx-scorer-btn { min-height: 56px; border-radius: 14px; border: 0; font-size: 20px; font-weight: 800; cursor: pointer; background: #16a34a; color: #fff; touch-action: manipulation; }
+.snx-scorer-btn.is-side2 { background: #2563eb; }
+.snx-scorer-btn:disabled { opacity: .35; cursor: not-allowed; }
+.snx-scorer-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.snx-scorer-row > * { flex: 1 1 0; }
+.snx-scorer-small { min-height: 44px; border-radius: 12px; border: 1px solid #334155; background: #1e293b; color: #f8fafc; font-size: 14px; font-weight: 700; cursor: pointer; padding: 0 12px; }
+.snx-scorer-small:disabled { opacity: .4; cursor: not-allowed; }
+.snx-scorer-small.is-yellow { border-color: #ca8a04; color: #fde047; }
+.snx-scorer-small.is-red { border-color: #dc2626; color: #fca5a5; }
+.snx-scorer-small.is-primary { background: #16a34a; border-color: #16a34a; }
+.snx-scorer-periods { display: flex; gap: 6px; flex-wrap: wrap; font-size: 13px; color: #cbd5e1; }
+.snx-scorer-periods span { padding: 4px 10px; border-radius: 999px; background: #1e293b; border: 1px solid #334155; font-variant-numeric: tabular-nums; }
+.snx-scorer-panel { padding: 14px; border-radius: 16px; background: #1e293b; border: 1px solid #334155; display: flex; flex-direction: column; gap: 10px; }
+.snx-scorer-panel input { min-height: 44px; border-radius: 10px; border: 1px solid #475569; background: #0f172a; color: #f8fafc; font-size: 18px; padding: 0 12px; width: 100%; }
+.snx-scorer-note { margin: 0; font-size: 13px; color: #cbd5e1; }
+.snx-scorer-timeline { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #cbd5e1; }
+
+/* Trang xem trực tiếp */
+.snx-live-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 14px; }
+.snx-live-card { display: flex; flex-direction: column; gap: 10px; }
+.snx-live-dot { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: #dc2626; }
+.snx-live-dot::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.snx-live-line { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; font-size: 15px; }
+.snx-live-line strong:last-child { font-size: 26px; font-variant-numeric: tabular-nums; }
+.snx-live-line.is-win strong:first-child { color: #15803d; }
