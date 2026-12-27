@@ -50,6 +50,7 @@ const FAIR_PLAY_SOURCES = {
   CANCEL: 'Hủy đơn muộn',
   RECOVERY: 'Hồi điểm hằng ngày',
   REPORT: 'Xử lý khiếu nại',
+  RED_CARD: 'Thẻ đỏ',
   ADMIN: 'Quản trị viên điều chỉnh',
 }
 const fairPlayTone = (score) =>

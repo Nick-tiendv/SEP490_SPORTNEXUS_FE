@@ -12,7 +12,7 @@ const dateTime = value => (value ? new Date(value).toLocaleString('vi-VN', { dat
 const isAdminRole = role => /admin/i.test(role || '')
 // Mỗi lần điều chỉnh tối đa 100 điểm (docs 37.4).
 const MAX_ADJUST = 100
-const sourceLabels = { ADMIN: 'Quản trị viên', RATING: 'Đánh giá', SYSTEM: 'Hệ thống', NO_SHOW: 'Vắng mặt' }
+const sourceLabels = { ADMIN: 'Quản trị viên', RATING: 'Đánh giá', SYSTEM: 'Hệ thống', NO_SHOW: 'Vắng mặt', REPORT: 'Xử lý khiếu nại', LATE: 'Check-in muộn', CANCEL: 'Hủy muộn', RECOVERY: 'Hồi điểm hằng ngày', RED_CARD: 'Thẻ đỏ' }
 const noop = () => {}
 
 // Trạng thái nhận slot: bị admin cấm (claimBanned) hoặc tự động chặn vì điểm dưới ngưỡng (claimBlocked).

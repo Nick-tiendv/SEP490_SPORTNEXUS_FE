@@ -13,7 +13,8 @@ export const formatLabels = { Knockout: 'Loại trực tiếp', RoundRobin: 'Vò
 // Trạng thái duyệt (PENDING_OWNER / PENDING_ADMIN đã quy về PENDING trong mapper)
 export const approvalLabels = { PENDING: 'Chờ duyệt', APPROVED: 'Đã duyệt', REJECTED: 'Bị từ chối' }
 export const sportLabels = { Badminton: 'Cầu lông', Pickleball: 'Pickleball', Football: 'Bóng đá', Basketball: 'Bóng rổ', Tennis: 'Quần vợt' }
-export const matchLabels = { Scheduled: 'Đã lên lịch', Pending: 'Chờ thi đấu', Ongoing: 'Đang thi đấu', InProgress: 'Đang thi đấu', Completed: 'Đã hoàn thành', Finished: 'Đã hoàn thành', Bye: 'Miễn vòng', Waiting: 'Chờ kết quả vòng trước' }
+// Trạng thái trận BE trả (chữ hoa): PENDING chưa đủ 2 bên, PENDING_CONFIRM đã có bên báo tỉ số chưa chốt
+export const matchLabels = { PENDING: 'Chờ đấu thủ', SCHEDULED: 'Đã lên lịch', PENDING_CONFIRM: 'Chờ xác nhận tỉ số', FINISHED: 'Đã hoàn thành' }
 
 // Giải đã kết thúc / đã hủy thì không thao tác nhánh đấu, người tham gia nữa.
 export const isClosed = tournament => /complete|cancel|finish/i.test(tournament.status)

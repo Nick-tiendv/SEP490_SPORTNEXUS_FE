@@ -132,6 +132,7 @@ const FAIR_PLAY_SOURCES = {
   CANCEL: { label: 'Huỷ muộn', icon: 'event_busy' },
   RECOVERY: { label: 'Hồi điểm hằng ngày', icon: 'autorenew' },
   REPORT: { label: 'Xử lý khiếu nại', icon: 'flag' },
+  RED_CARD: { label: 'Thẻ đỏ', icon: 'style' },
   ADMIN: { label: 'Quản trị viên điều chỉnh', icon: 'admin_panel_settings' },
 }
 
