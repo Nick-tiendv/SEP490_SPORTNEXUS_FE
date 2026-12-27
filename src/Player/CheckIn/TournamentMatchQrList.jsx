@@ -46,7 +46,7 @@ function MatchQr({ match }) {
         </div>
         {match.opponentName && <div style={{ marginTop: 4 }}>Gặp: {match.opponentName}</div>}
         <div className="snx-muted" style={{ marginTop: 4, fontSize: 13 }}>
-          {timeText(match.startTime, match.endTime)}{match.courtName ? ` · ${match.courtName}` : ''}
+          {timeText(match.startTime, match.endTime)}{match.courtName ? ` · ${[match.facilityName, match.courtName].filter(Boolean).join(' – ')}` : ''}
         </div>
         {status === 'ACTIVE' && !match.qrCode && (
           <div className="snx-muted" style={{ marginTop: 4, fontSize: 13 }}>Chưa có mã điểm danh cho trận này.</div>
