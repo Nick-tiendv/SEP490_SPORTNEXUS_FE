@@ -34,6 +34,9 @@
 .snx-bk-badge { flex-shrink: 0; font-size: 10.5px; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: #f1f5f9; color: #475569; }
 .snx-bk-badge.is-live { background: #fef3c7; color: #b45309; }
 .snx-bk-badge.is-done { background: #dcfce7; color: #15803d; }
+.snx-bk-badge.is-called { background: #dbeafe; color: #1d4ed8; }
+.snx-bk-badge.is-due { background: #ffedd5; color: #c2410c; }
+.snx-bk-badge.is-confirming { background: #ede9fe; color: #6d28d9; }
 .snx-bk-side { display: flex; align-items: center; gap: 7px; padding: 3px 0; font-size: 13.5px; font-weight: 600; min-width: 0; }
 .snx-bk-side.is-win { font-weight: 800; }
 .snx-bk-side.is-lose { opacity: .5; }
@@ -45,6 +48,15 @@
 .snx-bk-score { flex-shrink: 0; display: flex; gap: 6px; font-variant-numeric: tabular-nums; }
 .snx-bk-score b { font-weight: inherit; min-width: 14px; text-align: right; }
 .snx-bk-note { margin-top: 3px; font-size: 11px; font-weight: 600; color: #b45309; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.snx-bk-note.is-odds { color: #64748b; }
+
+/* % thắng theo Elo (WinChanceBar) */
+.snx-winbar { display: flex; flex-direction: column; gap: 8px; }
+.snx-winbar.is-low .snx-winbar-track { opacity: .55; }
+.snx-winbar-track { display: flex; height: 22px; border-radius: 999px; overflow: hidden; font-size: 12px; font-weight: 700; color: #fff; }
+.snx-winbar-a, .snx-winbar-b { display: flex; align-items: center; min-width: 32px; padding: 0 8px; white-space: nowrap; }
+.snx-winbar-a { background: #15803d; }
+.snx-winbar-b { justify-content: flex-end; background: #1d4ed8; }
 
 /* Bảng đấu (vòng bảng + loại trực tiếp) */
 .snx-bk-group { position: absolute; background: #fff; border: 1.5px solid #e2e8f0; border-radius: 10px; padding: 10px 12px; box-shadow: 0 2px 8px rgba(15, 23, 42, .06); }

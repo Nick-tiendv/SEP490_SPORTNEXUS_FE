@@ -65,8 +65,14 @@ test('loại trực tiếp: trạng thái Sắp đấu / Đang đấu / Kết th
 })
 
 test('thẻ trận: luân lưu, xử thắng, miễn đấu và trạng thái theo giờ', () => {
-  assert.equal(model.matchState({ a: { name: 'A' }, b: { name: 'B' }, status: 'SCHEDULED', time: '2020-01-01T08:00:00Z' }), 'live')
-  assert.equal(model.matchState({ a: { name: 'A' }, b: { name: 'B' }, status: 'SCHEDULED', time: '2099-01-01T08:00:00Z' }), 'upcoming')
+  const ab = { a: { name: 'A' }, b: { name: 'B' }, status: 'SCHEDULED' }
+  assert.equal(model.matchState({ ...ab, liveState: 'READY', time: '2020-01-01T08:00:00Z' }), 'due')
+  assert.equal(model.matchState({ ...ab, liveState: 'READY', time: '2099-01-01T08:00:00Z' }), 'upcoming')
+  assert.equal(model.matchState({ ...ab, liveState: 'CALLED', time: '2099-01-01T08:00:00Z' }), 'called')
+  assert.equal(model.matchState({ ...ab, liveState: 'IN_PLAY', time: '2020-01-01T08:00:00Z' }), 'live')
+  assert.equal(model.matchState({ ...ab, status: 'PENDING_CONFIRM', liveState: 'IN_PLAY' }), 'confirming')
+  // Tới giờ nhưng BE không báo liveState: không đoán là đang đấu
+  assert.equal(model.matchState({ ...ab, time: '2020-01-01T08:00:00Z' }), 'upcoming')
   assert.equal(model.matchState({ a: { name: 'A' }, b: { name: '' }, isBye: true, winnerName: 'A', status: 'FINISHED' }), 'bye')
   const score = model.scoreOf({ sets: [{ set: 1, a: 1, b: 1 }, { set: 99, a: 4, b: 3 }] })
   assert.deepEqual(score, { a: [1], b: [1], tiebreak: { a: 4, b: 3 } })
@@ -116,4 +122,17 @@ test('2 bảng × 4 đội: bảng nối sang khung hạt giống khi vòng bả
   const after = render({ rounds: toBracket([...raw, ...ko]), standings, sportName: 'Bóng đá' })
   assert.doesNotMatch(after, /Hạt giống/)
   assert.match(after, /BK1 · /)
+})
+
+test('% thắng theo Elo: dòng nhỏ trên thẻ trận chưa đá, thanh % ẩn khi không có prediction, nhãn Lật kèo', async () => {
+  const { default: WinChanceBar } = await server.ssrLoadModule('/src/components/tournament/WinChanceBar.jsx')
+  const prediction = { participant1Elo: 1200, participant1RatedMatches: 12, participant1WinPercent: 76, participant2Elo: 1000, participant2RatedMatches: 3, participant2WinPercent: 24, isLowConfidence: true }
+  const [match] = toBracket([{ id: 'x', matchIndex: 1, stage: 'KNOCKOUT', roundName: 'Chung kết', status: 'SCHEDULED', liveState: 'READY', startTime: '2099-01-01T08:00:00Z', p1: 'A', p2: 'B', scores: [], prediction }])[0].matches
+  const card = render({ rounds: [{ label: 'Chung kết', stage: 'KNOCKOUT', matches: [match] }] })
+  assert.match(card, /76% – 24%/)
+  const bar = (props) => renderToStaticMarkup(createElement(WinChanceBar, props))
+  assert.equal(bar({ prediction: null }), '')
+  assert.match(bar({ prediction }), /chưa đủ 10 trận/)
+  assert.match(bar({ prediction, winner: 'b' }), /Lật kèo/)
+  assert.doesNotMatch(bar({ prediction, winner: 'a' }), /Lật kèo/)
 })

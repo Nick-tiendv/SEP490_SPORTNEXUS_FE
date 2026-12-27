@@ -12,7 +12,10 @@ import { splitBracket } from './bracketModel.js'
 export default function BracketBoard({ rounds = [], standings = [], sportName = '', cardProps }) {
   const [hovered, setHovered] = useState('')
   const { kind, groups, knockout } = splitBracket(rounds)
-  const shared = { hovered, onHover: setHovered, cardProps }
+  // Giải ở từ 2 cơ sở: thẻ trận ghi cả tên cơ sở cạnh tên sân (2 cơ sở cùng có "Sân 1")
+  const facilities = new Set(rounds.flatMap((round) => (round.matches || []).map((m) => m.facilityName)).filter(Boolean))
+  const withFacility = facilities.size > 1 ? (match) => ({ ...cardProps?.(match), showFacility: true }) : cardProps
+  const shared = { hovered, onHover: setHovered, cardProps: withFacility }
   return (
     <div className={`snx-bk${hovered ? ' has-hover' : ''}`}>
       {kind === 'knockout' && <KnockoutBracket rounds={knockout} {...shared} />}

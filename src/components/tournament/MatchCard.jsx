@@ -4,17 +4,22 @@ import { STATE_LABEL, hasTeam, matchState, scoreOf, shortDate, shortTime, winner
 
 const initials = (name) => name.trim().split(/\s+/).slice(-1)[0]?.[0]?.toUpperCase() || '?'
 
-export default function MatchCard({ match, code = '', placeholder = {}, hovered = '', onHover, onClick, isFinal = false, renderSideExtra }) {
+// showFacility: giải ở nhiều cơ sở thì ghi tên cơ sở trước tên sân
+export default function MatchCard({ match, code = '', placeholder = {}, hovered = '', onHover, onClick, isFinal = false, renderSideExtra, showFacility = false }) {
   const state = matchState(match)
   const score = scoreOf(match)
   const winner = winnerSide(match)
-  const meta = [code, shortDate(match.time), shortTime(match.time), match.court].filter(Boolean).join(' · ')
+  const meta = [code, shortDate(match.time), shortTime(match.time), showFacility && match.court ? [match.facilityName, match.court].filter(Boolean).join(' – ') : match.court].filter(Boolean).join(' · ')
   const note = [
     match.isDraw && 'Hòa',
     match.resultType === 'WALKOVER' && 'Xử thắng',
     match.resultType === 'RETIRED' && 'Bỏ cuộc',
     score.tiebreak && `Luân lưu ${score.tiebreak.a}-${score.tiebreak.b}`,
   ].filter(Boolean).join(' · ')
+  // % thắng theo Elo: chỉ hiện khi trận chưa đá (đã đá thì dòng ghi chú dành cho kết quả)
+  const odds = match.prediction && ['upcoming', 'due', 'called'].includes(state)
+    ? `Khả năng thắng ${match.prediction.participant1WinPercent}% – ${match.prediction.participant2WinPercent}%`
+    : ''
   const hot = hasTeam(match, hovered)
   const className = ['snx-bk-card', onClick && 'is-click', isFinal && 'is-final', hot && 'is-hot'].filter(Boolean).join(' ')
   const clickProps = onClick
@@ -48,7 +53,7 @@ export default function MatchCard({ match, code = '', placeholder = {}, hovered 
           </div>
         )
       })}
-      {note && <div className="snx-bk-note">{note}</div>}
+      {note ? <div className="snx-bk-note">{note}</div> : odds && <div className="snx-bk-note is-odds" title={match.prediction.isLowConfidence ? 'Có bên chưa đủ 10 trận tính Elo, chỉ để tham khảo' : undefined}>{odds}</div>}
     </div>
   )
 }

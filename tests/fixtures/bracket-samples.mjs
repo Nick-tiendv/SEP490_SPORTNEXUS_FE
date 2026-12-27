@@ -1,5 +1,5 @@
 // Dữ liệu mẫu đúng dạng GET /tournaments/{id}/bracket và /standings của BE, chỉ dùng cho test sơ đồ thi đấu.
-// Có đủ 3 trạng thái: trận đã xong (finished), đang đấu (đã tới giờ, chưa có kết quả) và sắp đấu (giờ ở tương lai).
+// Có đủ 3 trạng thái: trận đã xong (finished), đang đấu (liveState IN_PLAY, chưa có kết quả) và sắp đấu (giờ ở tương lai).
 
 // day: số ngày tính từ 31/12 (day = 9 → 09/01), có thể sang tháng sau
 const at = (year, day, hour) => new Date(Date.UTC(year, 0, day, hour - 7)).toISOString()
@@ -42,6 +42,8 @@ export function knockoutRaw(n, { finished = [], live = [], names, football = fal
     match.p2 = teams[order[2 * j + 1] - 1]
     match.status = 'SCHEDULED'
   }
+  // Trận đang đá: BE vẫn để SCHEDULED, báo bằng liveState
+  for (const i of live) if (matches[i]) matches[i].liveState = 'IN_PLAY'
   for (let i = n - 1; i >= 1; i--) {
     const match = matches[i]
     if (!finished.includes(i) || match.p1 === 'TBD' || match.p2 === 'TBD') continue
@@ -81,6 +83,7 @@ export function groupsRaw(groupCount, perGroup, { finishedLegs = 0, liveLeg = 0,
           roundName: groupCount === 1 ? `Vòng tròn - Lượt ${leg + 1}` : `Bảng ${group} - Lượt ${leg + 1}`,
           status: done ? 'FINISHED' : 'SCHEDULED', startTime: (done || live ? PAST : FUTURE)(9 + leg * 7, 8 + i * 2), courtName: `Sân ${1 + (i % 2)}`,
           p1: a, p2: b, winner: done ? a : null, scores: done ? sets(football) : [],
+          ...(live ? { liveState: 'IN_PLAY' } : {}),
         })
         if (done) {
           const [win, lose] = [stats.get(a), stats.get(b)]
