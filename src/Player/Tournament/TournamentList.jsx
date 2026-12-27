@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { confirmDialog } from '../../components/common/confirm.js'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { useApi } from '../../hooks/useApi.js'
 import { useCurrentUser } from '../../hooks/useCurrentUser.js'
@@ -14,7 +14,6 @@ import {
   cancelTournamentRegistration,
   getMyMatches,
   getCourtSchedule,
-  getMatch,
   getMyTournamentInvitations,
   respondTournamentInvitation,
   getMyStaffMatches,
@@ -22,7 +21,10 @@ import {
 import { getMyTeams } from '../../api/player/teamApi.js'
 import TeamsPanel from './TeamsPanel.jsx'
 import RefereeMatches from './RefereeMatches.jsx'
-import ReportModal from '../../components/common/ReportModal.jsx'
+import MatchDetail from '../../components/tournament/MatchDetail.jsx'
+import MatchScoreModal from '../../components/common/MatchScoreModal.jsx'
+import { reportMatchScore } from '../../api/tournamentLiveApi.js'
+import { onHubEvent } from '../../api/realtimeHub.js'
 import { TournamentWorkspace } from '../../CourtOwner/Tournament/CreateTournament.jsx'
 import { FORMAT_LABEL, normalizeFormat } from '../../CourtOwner/Tournament/tournamentRules.js'
 import { categoryToSportKey } from '../../api/player/facilityApi.js'
@@ -49,6 +51,7 @@ const feeRange = (tournament) => {
   return min === max ? money(min) : `${money(min)} – ${money(max)}`
 }
 const dateTime = (value) => (value ? new Date(value).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : '—')
+const clockTime = (value) => (value ? new Date(value).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '—')
 
 const STATUS = {
   OPEN: ['Đang mở đăng ký', 'green'],
@@ -65,6 +68,21 @@ const STATUS = {
 }
 function StatusBadge({ value }) {
   const [label, tone] = STATUS[String(value || '').toUpperCase().replace(/[_\s]/g, '')] || [value || '—', 'gray']
+  return <span className={`snx-badge snx-badge--${tone}`}>{label}</span>
+}
+
+// Trạng thái trận khác trạng thái đăng ký giải. Trận đang đá vẫn là SCHEDULED: đọc liveState.
+const MATCH_STATUS = {
+  PENDING: ['Chờ đấu thủ', 'gray'],
+  SCHEDULED: ['Sắp đấu', 'blue'],
+  PENDING_CONFIRM: ['Chờ xác nhận tỉ số', 'amber'],
+  FINISHED: ['Đã kết thúc', 'gray'],
+}
+const LIVE_STATE = { CALLED: ['Mời ra sân', 'green'], IN_PLAY: ['Đang đấu', 'amber'] }
+function MatchStatusBadge({ status, liveState }) {
+  const code = String(status || '').toUpperCase()
+  const live = code === 'SCHEDULED' && LIVE_STATE[String(liveState || '').toUpperCase()]
+  const [label, tone] = live || MATCH_STATUS[code] || [status || '—', 'gray']
   return <span className={`snx-badge snx-badge--${tone}`}>{label}</span>
 }
 
@@ -124,8 +142,6 @@ function TournamentDetailModal({ id, onClose, onRegister }) {
   const detail = useApi(() => getTournament(id), [id])
   const schedule = useApi(() => getCourtSchedule(id), [id], { initialData: null })
   const [matchId, setMatchId] = useState(null)
-  const [complainMatch, setComplainMatch] = useState(null)
-  const match = useApi(() => getMatch(matchId), [matchId], { enabled: Boolean(matchId) })
   const t = detail.data
 
   return (
@@ -190,40 +206,26 @@ function TournamentDetailModal({ id, onClose, onRegister }) {
                     <button key={m.matchId} type="button" className="snx-list-item" style={{ border: 0, borderBottom: '1px solid #eef2f1', background: 'transparent', cursor: 'pointer', textAlign: 'left' }} onClick={() => setMatchId(m.matchId)}>
                       <span className="material-symbols-outlined" style={{ color: '#15803d' }}>sports_score</span>
                       <div style={{ flex: 1 }}><strong style={{ fontSize: 14 }}>{m.roundName || 'Trận đấu'}</strong><div className="snx-muted">{m.courtName || 'Chưa xếp sân'} · {dateTime(m.startTime)}</div></div>
-                      <StatusBadge value={m.status} />
+                      <MatchStatusBadge status={m.status} liveState={m.liveState} />
                     </button>
                   ))}
                 </div>
               </section>
             )}
 
-            {matchId && match.data && (
-              <section className="snx-card" style={{ padding: 16 }}>
-                <div className="snx-row"><strong>{match.data.roundName}</strong><span className="snx-spacer" /><button type="button" className="snx-btn snx-btn--ghost snx-btn--sm" onClick={() => setMatchId(null)}>Đóng</button></div>
-                <p style={{ margin: '8px 0', fontSize: 15 }}>
-                  <strong>{match.data.participant1Name || 'Chờ xác định'}</strong> <span className="snx-muted">vs</span> <strong>{match.data.participant2Name || 'Chờ xác định'}</strong>
-                </p>
-                {match.data.scores?.length > 0 && <p className="snx-muted" style={{ margin: 0 }}>Tỉ số: {match.data.scores.map((s) => `${s.scoreP1}-${s.scoreP2}`).join(', ')}</p>}
-                {isDraw(match.data)
-                  ? <p style={{ margin: '6px 0 0', fontSize: 14 }}><strong>Hòa</strong></p>
-                  : match.data.winnerName && <p style={{ margin: '6px 0 0', fontSize: 14 }}>Thắng: <strong>{match.data.winnerName}</strong>{match.data.resultType === 'WALKOVER' ? ' (xử thắng)' : match.data.resultType === 'RETIRED' ? ' (đối thủ bỏ cuộc)' : ''}</p>}
-                <p className="snx-muted" style={{ margin: '6px 0 0' }}>{match.data.courtName || 'Chưa xếp sân'} · {dateTime(match.data.startTime)}</p>
-                {(match.data.winnerName || isDraw(match.data)) && (
-                  <div className="snx-row" style={{ marginTop: 8 }}>
-                    <span className="snx-muted">Kết quả sai? Khiếu nại trong 15 phút sau khi có kết quả.</span>
-                    <button type="button" className="snx-btn snx-btn--ghost snx-btn--sm" onClick={() => setComplainMatch(match.data)}>Khiếu nại kết quả</button>
-                  </div>
-                )}
-              </section>
-            )}
+            {matchId && <MatchDetail key={matchId} matchId={matchId} onClose={() => setMatchId(null)} onChanged={schedule.refresh} />}
           </div>
-        )}
-        {complainMatch && (
-          <ReportModal targetType="MATCH" targetObjectId={complainMatch.matchId || complainMatch.id || matchId}
-            subject={`${complainMatch.participant1Name || '—'} vs ${complainMatch.participant2Name || '—'}`} onClose={() => setComplainMatch(null)} />
         )}
         <div className="snx-modal-foot">
           <button type="button" className="snx-btn snx-btn--secondary" onClick={onClose}>Đóng</button>
+          {/* Giải đang diễn ra: trang tỉ số trực tiếp công khai */}
+          {t && String(t.status || '').toUpperCase().replace(/[_\s]/g, '') === 'INPROGRESS' && (
+            <Link className="snx-btn snx-btn--secondary" to={`/live/${encodeURIComponent(id)}`}><span className="material-symbols-outlined">live_tv</span>Xem trực tiếp</Link>
+          )}
+          {/* Đã sinh sơ đồ: biên bản bốc thăm công khai, tự kiểm tra được */}
+          {t && ['INPROGRESS', 'FINISHED', 'COMPLETED'].includes(String(t.status || '').toUpperCase().replace(/[_\s]/g, '')) && (
+            <Link className="snx-btn snx-btn--ghost" to={`/draw/${encodeURIComponent(id)}`}><span className="material-symbols-outlined">casino</span>Biên bản bốc thăm</Link>
+          )}
           {onRegister && t && (registerBlocked(t)
             ? <button type="button" className="snx-btn snx-btn--secondary" disabled>{registerBlocked(t)}</button>
             : <button type="button" className="snx-btn snx-btn--primary" onClick={() => onRegister(t)}>Đăng ký tham gia</button>)}
@@ -354,28 +356,80 @@ function InvitationsPanel({ onChanged }) {
   )
 }
 
-function MyMatches({ onBrowse }) {
+// openMatchId (?matchId=, vd từ thông báo "Xác nhận tỉ số trận đấu"): mở sẵn chi tiết trận đó
+function MyMatches({ onBrowse, openMatchId, onOpenMatch }) {
   const matches = useApi(() => getMyMatches(), [], { initialData: [] })
-  if (matches.loading) return <p className="snx-muted">Đang tải…</p>
+  const { refresh } = matches
+  const [reportId, setReportId] = useState(null)
+  // Thông báo về 1 trận (đối thủ báo / phản đối tỉ số, gọi ra sân...): tải lại để cập nhật nút và nhãn
+  useEffect(() => onHubEvent('notificationReceived', (n) => { if (n?.matchId) refresh() }, { onReconnected: refresh }), [refresh])
+
+  const detail = openMatchId && (
+    <div className="snx-modal-backdrop" role="presentation">
+      <div className="snx-modal" role="dialog" aria-modal="true" aria-label="Chi tiết trận đấu" style={{ padding: 0, background: 'transparent', boxShadow: 'none' }}>
+        <MatchDetail key={openMatchId} matchId={openMatchId} onClose={() => onOpenMatch(null)} onChanged={refresh} />
+      </div>
+    </div>
+  )
+  if (matches.loading && !matches.data.length) return <p className="snx-muted">Đang tải…</p>
   if (matches.error) return <div className="snx-alert snx-alert--error">{matches.error}</div>
-  if (!matches.data.length) return <div className="snx-empty"><span className="material-symbols-outlined">sports_score</span>Bạn chưa có trận đấu nào được xếp lịch.<div className="snx-row" style={{ justifyContent: 'center', marginTop: 12 }}><button type="button" className="snx-btn snx-btn--primary" onClick={onBrowse}>Tìm giải đang mở</button></div></div>
+  if (!matches.data.length) return <>{detail}<div className="snx-empty"><span className="material-symbols-outlined">sports_score</span>Bạn chưa có trận đấu nào được xếp lịch.<div className="snx-row" style={{ justifyContent: 'center', marginTop: 12 }}><button type="button" className="snx-btn snx-btn--primary" onClick={onBrowse}>Tìm giải đang mở</button></div></div></>
   return (
     <div className="snx-card">
       <div className="snx-list">
         {matches.data.map((m) => (
-          <div key={m.matchId} className="snx-list-item" style={{ alignItems: 'flex-start' }}>
-            <div style={{ minWidth: 92 }}><strong style={{ fontSize: 14 }}>{dateTime(m.startTime)}</strong><div className="snx-muted">{m.courtName || 'Chưa xếp sân'}</div></div>
+          <div key={m.matchId} className="snx-list-item" role="button" tabIndex={0} style={{ alignItems: 'flex-start', cursor: 'pointer' }}
+            onClick={() => onOpenMatch(m.matchId)}
+            onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); onOpenMatch(m.matchId) } }}>
+            <div style={{ minWidth: 92 }}><strong style={{ fontSize: 14 }}>{dateTime(m.startTime)}</strong><div className="snx-muted">{m.courtName ? [m.facilityName, m.courtName].filter(Boolean).join(' – ') : 'Chưa xếp sân'}</div></div>
             <div style={{ flex: 1, minWidth: 0 }}>
               <strong style={{ fontSize: 14 }}>{m.mySideName || 'Bạn'} <span className="snx-muted">vs</span> {m.opponentName || 'Chờ xác định'}</strong>
-              <div className="snx-muted">{[m.tournamentName, m.roundName].filter(Boolean).join(' · ')} · {m.facilityName}</div>
+              <div className="snx-muted">{[m.tournamentName, m.roundName, !m.courtName && m.facilityName].filter(Boolean).join(' · ')}</div>
+              {/* Trận liền trước trong ngày ở cơ sở khác: quãng đường ước tính từ tọa độ, departBy = giờ nên xuất phát */}
+              {m.travel && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4, fontSize: 13, color: '#b45309' }}>
+                  <span className="material-symbols-outlined" style={{ fontSize: 18 }}>directions_car</span>
+                  Cách trận trước{m.travel.fromFacilityName ? ` (${m.travel.fromFacilityName})` : ''} {Number(m.travel.distanceKm).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} km, xuất phát trước {clockTime(m.travel.departBy)}
+                </div>
+              )}
               {isDraw(m)
                 ? <div style={{ fontSize: 13, marginTop: 2 }}><strong>Hòa</strong></div>
                 : m.winnerName && <div style={{ fontSize: 13, marginTop: 2 }}>Thắng: <strong>{m.winnerName}</strong></div>}
+              {String(m.liveState || '').toUpperCase() === 'CALLED' && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 6, fontSize: 14, fontWeight: 700, color: '#15803d' }}>
+                  <span className="material-symbols-outlined" style={{ fontSize: 20 }}>campaign</span>
+                  Mời ra sân: {[m.facilityName, m.courtName].filter(Boolean).join(' · ') || 'xem sân với Ban tổ chức'}
+                </div>
+              )}
+              {(m.canRespondScore || m.canReportScore) && (
+                <div className="snx-row" style={{ gap: 6, marginTop: 6 }}>
+                  {m.canRespondScore && <span className="snx-badge snx-badge--amber">Cần bạn xác nhận tỉ số</span>}
+                  {m.canReportScore && !m.canRespondScore && (
+                    <button type="button" className="snx-btn snx-btn--secondary snx-btn--sm" onClick={(event) => { event.stopPropagation(); setReportId(m.matchId) }}>Báo tỉ số</button>
+                  )}
+                </div>
+              )}
             </div>
-            <StatusBadge value={m.status} />
+            <MatchStatusBadge status={m.status} liveState={m.liveState} />
           </div>
         ))}
       </div>
+      {detail}
+      {reportId && (
+        <MatchScoreModal
+          matchId={reportId}
+          title="Báo tỉ số trận đấu"
+          submitLabel="Gửi tỉ số"
+          selfReport
+          onClose={() => setReportId(null)}
+          onSubmit={async (payload) => {
+            await reportMatchScore(reportId, payload)
+            toast.success('Đã gửi tỉ số. Chờ đối thủ xác nhận.')
+            setReportId(null)
+            refresh()
+          }}
+        />
+      )}
     </div>
   )
 }
@@ -389,7 +443,8 @@ function TournamentList() {
   const [search, setSearch] = useState('')
   // ?tournamentId= (từ gợi ý trang chủ / trợ lý AI / thông báo) mở sẵn chi tiết giải.
   // Đang ở trang này mà bấm thông báo giải khác thì URL đổi → mở giải mới.
-  const urlTournamentId = params.get('tournamentId')
+  // Tab "Tổ chức giải" dùng ?tournamentId= để chọn giải trong màn quản lý, không mở chi tiết công khai.
+  const urlTournamentId = requestedTab === 'organize' ? null : params.get('tournamentId')
   const [detailId, setDetailId] = useState(urlTournamentId)
   const [seenUrlId, setSeenUrlId] = useState(urlTournamentId)
   if (urlTournamentId !== seenUrlId) {
@@ -474,6 +529,7 @@ function TournamentList() {
           ))}
         </div>
         <span className="snx-spacer" />
+        <Link className="snx-btn snx-btn--ghost" to="/festivals"><span className="material-symbols-outlined">festival</span>Ngày hội đa môn</Link>
         {tab === 'open' && (
           <form className="snx-row" style={{ flex: '0 1 420px' }} onSubmit={(e) => { e.preventDefault(); setSearch(keyword.trim()) }}>
             <label className="snx-search"><span className="material-symbols-outlined">search</span><input className="snx-input" placeholder="Tìm theo tên giải…" value={keyword} onChange={(e) => setKeyword(e.target.value)} /></label>
@@ -485,7 +541,7 @@ function TournamentList() {
       {tab === 'teams' && <TeamsPanel />}
       {tab === 'invitations' && <InvitationsPanel onChanged={() => mine.refresh?.()} />}
       {tab === 'organize' && <TournamentWorkspace mode="player" embedded />}
-      {tab === 'matches' && <MyMatches onBrowse={() => setTab('open')} />}
+      {tab === 'matches' && <MyMatches onBrowse={() => setTab('open')} openMatchId={params.get('matchId')} onOpenMatch={(id) => setParams(id ? { tab: 'matches', matchId: id } : { tab: 'matches' })} />}
       {tab === 'referee' && <RefereeMatches matches={staffMatches} />}
 
       {(tab === 'open' || tab === 'mine') && (
@@ -521,6 +577,12 @@ function TournamentList() {
                       </button>
                       {/* Đánh giá sân theo giải đã thi đấu (đã điểm danh): gửi tournamentId */}
                       {tournament.isCheckedIn && <FacilityReviewAction target={{ tournamentId: tournament.id }} subject={tournament.facility} />}
+                      {/* Giải đã xong: thẻ thành tích của tôi (trang công khai, lưu được ảnh) */}
+                      {me?.id && ['FINISHED', 'COMPLETED'].includes(String(tournament.status || '').toUpperCase()) && (
+                        <Link className="snx-btn snx-btn--secondary snx-btn--sm" to={`/tournaments/${encodeURIComponent(tournament.parentId || tournament.id)}/athletes/${encodeURIComponent(me.id)}`}>
+                          <span className="material-symbols-outlined">military_tech</span>Thẻ thành tích
+                        </Link>
+                      )}
                     </>
                   )
                 }

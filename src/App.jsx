@@ -33,6 +33,12 @@ const PostMatchRating = lazy(() => import('./Player/Rating/PostMatchRating.jsx')
 const Profile = lazy(() => import('./Player/Profile/Profile.jsx'))
 const SplitPayment = lazy(() => import('./Player/Booking/Payment/SplitPayment.jsx'))
 const TournamentList = lazy(() => import('./Player/Tournament/TournamentList.jsx'))
+const LiveMatches = lazy(() => import('./Player/Tournament/LiveMatches.jsx'))
+const DrawPage = lazy(() => import('./Player/Tournament/DrawPage.jsx'))
+const AthleteCardPage = lazy(() => import('./Player/Tournament/AthleteCardPage.jsx'))
+const AthleteProfilePage = lazy(() => import('./Player/Tournament/AthleteProfilePage.jsx'))
+const FestivalList = lazy(() => import('./Player/Festival/FestivalList.jsx'))
+const FestivalPage = lazy(() => import('./Player/Festival/FestivalPage.jsx'))
 const WalletEscrow = lazy(() => import('./Player/Wallet/WalletEscrow.jsx'))
 const DepositSuccess = lazy(() => import('./Player/Wallet/DepositSuccess.jsx'))
 const DepositCancel = lazy(() => import('./Player/Wallet/DepositCancel.jsx'))
@@ -119,6 +125,15 @@ function App() {
         <Route path="/verify-account" element={<Page><VerifyAccount /></Page>} />
         <Route path="/reset-password" element={<Page><ResetPassword /></Page>} />
         <Route path="/register" element={<Page><Register /></Page>} />
+        {/* Trang công khai: khách chưa đăng nhập xem được, mọi vai trò cũng vào được */}
+        <Route path="/live" element={<Page><LiveMatches /></Page>} />
+        <Route path="/live/:tournamentId" element={<Page><LiveMatches /></Page>} />
+        <Route path="/draw/:tournamentId" element={<Page><DrawPage /></Page>} />
+        <Route path="/tournaments/:tournamentId/athletes/:userId" element={<Page><AthleteCardPage /></Page>} />
+        <Route path="/festivals" element={<Page><FestivalList /></Page>} />
+        <Route path="/festivals/:festivalId" element={<Page><FestivalPage /></Page>} />
+        {/* Hồ sơ Elo của người khác: BE yêu cầu đăng nhập (mọi vai trò), trang tự nhắc đăng nhập */}
+        <Route path="/athletes/:userId" element={<Page><AthleteProfilePage /></Page>} />
 
         {/* Protected Player application */}
         <Route element={<ProtectedRoute destination="/dashboard" requiredRole="Player" />}>
