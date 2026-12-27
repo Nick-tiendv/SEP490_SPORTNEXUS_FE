@@ -170,7 +170,20 @@ export function toMatch(raw) {
     tiebreakB: num(pick(raw, 'tiebreakP2')),
     status: String(pick(raw, 'status', 'matchStatus') ?? ''),
     court: pick(raw, 'courtName', 'court.name') || '',
+    courtId: String(pick(raw, 'courtId') ?? ''),
+    // Cơ sở của sân (giải nhiều cơ sở); rỗng khi trận chưa xếp sân
+    facilityName: pick(raw, 'facilityName') || '',
     time: pick(raw, 'scheduledTime', 'startTime', 'courtSlot.startTime') || '',
+    // Giờ dự kiến ban đầu khi trận đã bị gọi sớm / dời; rỗng = time chính là giờ dự kiến
+    plannedTime: pick(raw, 'plannedStartTime') || '',
+    // READY (đủ 2 bên, chờ tới lượt) | CALLED (đã gọi ra sân) | IN_PLAY (đang đá) | '' (chưa đủ 2 bên / đã xong)
+    liveState: String(pick(raw, 'liveState') ?? '').toUpperCase(),
+    calledAt: pick(raw, 'calledAt') || '',
+    startedAt: pick(raw, 'startedAt') || '',
+    // Trọng tài được phân công: [{ staffId, fullName, accountId }]
+    officials: asArray(pick(raw, 'officials')),
+    // Elo và % thắng 2 bên; null khi chưa đủ 2 bên hoặc trận xử thua vắng mặt
+    prediction: raw?.prediction || null,
   }
 }
 // GET /bracket chỉ trả tên người thắng (không có id) → so theo tên khi thiếu id

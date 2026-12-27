@@ -13,6 +13,8 @@ export const toNotification = raw => ({
   createdAt: pick(raw, 'createdAt', 'sentAt', 'createdDate') || null,
   referenceType: String(pick(raw, 'referenceType') || '').toUpperCase(),
   referenceId: pick(raw, 'referenceId') || '',
+  // Thông báo giải đấu nói về đúng 1 trận (referenceId vẫn là id giải); rỗng với thông báo cũ
+  matchId: pick(raw, 'matchId') || '',
 })
 
 // GET /api/v1/notifications?Type&UnreadOnly&Page&PageSize

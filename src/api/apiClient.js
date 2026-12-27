@@ -27,7 +27,7 @@ export function normalizeApiError(error) {
     401: 'Thông tin đăng nhập không hợp lệ hoặc phiên đã hết hạn.',
     403: 'Bạn không có quyền thực hiện thao tác này.',
     404: 'Không tìm thấy API yêu cầu.',
-    409: 'Tên đăng nhập hoặc email đã tồn tại.',
+    409: 'Dữ liệu vừa thay đổi, vui lòng tải lại.',
     413: 'Tệp tải lên vượt quá dung lượng cho phép (tối đa 5MB).',
     415: 'Định dạng dữ liệu hoặc tệp tải lên không được hỗ trợ.',
     429: 'Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút.',
