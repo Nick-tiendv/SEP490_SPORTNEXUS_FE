@@ -16,6 +16,7 @@ import {
   addBookingParticipants,
   getCancellationReasons,
   cancelBooking,
+  getCancelPreview,
   getBookingById,
   saveBookingSessionWindow,
   holdBookingSlots,
@@ -40,6 +41,7 @@ import {
 import { eloText, fairPlayScoreOf, usePlayerStanding } from '../../../hooks/usePlayerStanding.js'
 import { RECURRING_CANCEL_LOCKED_TEXT, bulkDiscount, isRecurringCancelLocked } from '../Recurring/recurringBooking.js'
 import { BulkDiscountNote } from '../Recurring/BulkDiscount.jsx'
+import CancelRefundPreview from '../CancelRefundPreview.jsx'
 import { parseVnTime, secondsUntil, splitShares } from '../splitBooking.js'
 import { confirmNoScheduleConflict } from '../scheduleConflicts.js'
 import { askTopUp, handleInsufficientBalance, isInsufficientBalance, topUpInfoOf } from '../../Wallet/insufficientBalance.js'
@@ -429,6 +431,9 @@ function SplitPayment() {
   const [customReasonText, setCustomReasonText] = useState('')
   const [isCanceling, setIsCanceling] = useState(false)
   const [cancelError, setCancelError] = useState(null)
+  // Mức hoàn xem trước từ BE (GET cancel-preview), chỉ cho đơn thường (đơn gắn kèo LFG hủy qua kèo)
+  const [cancelPreview, setCancelPreview] = useState(null)
+  const cancelBlocked = cancelPreview?.status === 'loading' || (cancelPreview?.status === 'ready' && !cancelPreview.data?.canCancel)
 
   // Lắng nghe cập nhật số dư ví & số dư đóng băng
   useEffect(() => {
@@ -748,6 +753,12 @@ function SplitPayment() {
   }
 
   // HỦY ĐƠN VÀ HOÀN TIỀN (Image 2)
+  const currentBookingId = () =>
+    (typeof bookingResult === 'string' && isValidGuid(bookingResult) ? bookingResult : null) ||
+    bookingResult?.id ||
+    bookingResult?.bookingId ||
+    bookingResult?.data?.id
+
   const handleOpenCancelModal = async () => {
     if (bookingStatus === 'CHECKED_IN') {
       toast.error('Đơn đã check-in tại sân không thể hủy theo quy định.')
@@ -755,6 +766,14 @@ function SplitPayment() {
     }
     setShowCancelModal(true)
     setCancelError(null)
+    setCancelPreview(null)
+    const bookingId = currentBookingId()
+    if (!(state.isLfg || state.cardId) && isValidGuid(bookingId)) {
+      setCancelPreview({ status: 'loading' })
+      getCancelPreview(bookingId)
+        .then((data) => setCancelPreview({ status: 'ready', data }))
+        .catch((err) => setCancelPreview({ status: 'error', error: err?.message }))
+    }
     try {
       const reasons = await getCancellationReasons()
       if (Array.isArray(reasons) && reasons.length > 0) {
@@ -767,11 +786,7 @@ function SplitPayment() {
   }
 
   const handleConfirmCancel = async () => {
-    const bookingId =
-      (typeof bookingResult === 'string' && isValidGuid(bookingResult) ? bookingResult : null) ||
-      bookingResult?.id ||
-      bookingResult?.bookingId ||
-      bookingResult?.data?.id
+    const bookingId = currentBookingId()
 
     const selectedReasonObj = cancellationReasons.find((r) => r.code === selectedReasonCode)
     const finalReason = selectedReasonObj?.isCustom
@@ -782,7 +797,7 @@ function SplitPayment() {
     setCancelError(null)
     try {
       // Đơn đang dùng cho kèo LFG không hủy trực tiếp được: phải hủy kèo (POST /api/v1/lfgs/{cardId}/cancel)
-      // Số tiền hoàn lấy từ kết quả BE (BE áp dụng quy định 48h), không tự đoán ở FE
+      // Số tiền hoàn lấy từ kết quả BE (bậc hoàn theo giờ server), không tự đoán ở FE
       const isLfg = Boolean(state.isLfg || state.cardId)
       let refundAmount = 0
       let lfgSummary = '' // hủy kèo: số tiền hoàn / mã giảm giá / điểm Fair Play do BE tính
@@ -818,11 +833,11 @@ function SplitPayment() {
             icon: 'cancel',
             color: '#DC2626',
             bg: '#FEE2E2',
-            title: lfgSummary ? 'Đã hủy kèo và đơn đặt sân (CANCELLED)' : `Đã hủy đơn đặt sân (CANCELLED) • ${isEligibleRefund ? 'Hoàn 100%' : 'Không hoàn Điểm'}`,
+            title: lfgSummary ? 'Đã hủy kèo và đơn đặt sân (CANCELLED)' : `Đã hủy đơn đặt sân (CANCELLED) • ${isEligibleRefund ? `Hoàn ${formatVnd(refundAmount)}` : 'Không hoàn Điểm'}`,
             message: `Đơn tại ${courtName} đã được hủy thành công. Lý do: ${finalReason}.`,
             details: lfgSummary || (isEligibleRefund
-              ? `Hủy trước ca >= 48h: Đã hoàn ${formatVnd(refundAmount)} vào Ví Escrow.`
-              : 'Hủy dưới 48h trước giờ chơi: Không được hoàn Điểm theo quy định.'),
+              ? `Đã hoàn ${formatVnd(refundAmount)} vào Ví Escrow.`
+              : 'Không được hoàn Điểm theo quy định hủy đặt sân.'),
             time: 'Vừa xong',
             unread: true,
             link: '/wallet',
@@ -835,8 +850,8 @@ function SplitPayment() {
         `Đã hủy đơn đặt sân thành công!\n\n${
           lfgSummary ? lfgSummary
           : isEligibleRefund
-            ? `Bạn đã được hoàn ${formatVnd(refundAmount)} vào Ví Escrow vì hủy trước giờ chơi từ 48 giờ trở lên.`
-            : `Hủy dưới 48 giờ trước giờ chơi: Theo quy định, không được hoàn Điểm.`
+            ? `Bạn đã được hoàn ${formatVnd(refundAmount)} vào Ví Escrow.`
+            : 'Theo quy định hủy đặt sân, đơn này không được hoàn Điểm.'
         }`
       )
     } catch (err) {
@@ -3059,33 +3074,9 @@ Xem vé QR: ${window.location.origin}/qr-pass`
               </div>
             </div>
 
-            {/* Chính sách hoàn Điểm 48 giờ (đơn thường; kèo LFG có chính sách riêng bên dưới) */}
-            {!(state.isLfg || state.cardId) && (
-            <div className={`sp-cancel-policy-card ${getHoursUntilMatch() >= 48 ? 'sp-policy-full' : 'sp-policy-zero'}`}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, marginBottom: 4 }}>
-                <span className="material-symbols-outlined">
-                  {getHoursUntilMatch() >= 48 ? 'check_circle' : 'warning'}
-                </span>
-                <span>
-                  {getHoursUntilMatch() >= 48
-                    ? 'Được hoàn 100% điểm'
-                    : 'Không được hoàn điểm'}
-                </span>
-              </div>
-              <div>
-                {getHoursUntilMatch() >= 48 ? (
-                  <>
-                    Thời điểm hủy cách giờ chơi <strong>{getHoursUntilMatch().toFixed(1)} giờ</strong> (&ge; 48h).
-                    Bạn sẽ nhận lại <strong>toàn bộ ({formatVnd(payableAmount)})</strong> vào Ví Escrow ngay sau khi hủy.
-                  </>
-                ) : (
-                  <>
-                    Thời điểm hủy cách giờ chơi chỉ <strong>{getHoursUntilMatch().toFixed(1)} giờ</strong> (&lt; 48h).
-                    Theo quy định SportNexus, chỉ hoàn 100% Điểm khi hủy trước giờ thi đấu từ 48 giờ trở lên; hủy sau mốc này sẽ <strong>không được hoàn Điểm</strong>.
-                  </>
-                )}
-              </div>
-            </div>
+            {/* Mức hoàn Điểm do BE tính (cancel-preview); kèo LFG có chính sách riêng bên dưới */}
+            {!(state.isLfg || state.cardId) && cancelPreview && (
+              <CancelRefundPreview preview={cancelPreview} />
             )}
 
             {/* Đơn gắn kèo LFG: hủy đơn = chủ kèo hủy kèo */}
@@ -3152,7 +3143,7 @@ Xem vé QR: ${window.location.origin}/qr-pass`
                 type="button"
                 className="sp-btn-confirm-cancel"
                 onClick={handleConfirmCancel}
-                disabled={isCanceling}
+                disabled={isCanceling || cancelBlocked}
               >
                 <span className="material-symbols-outlined" style={{ fontSize: 18 }}>
                   {isCanceling ? 'sync' : 'event_busy'}

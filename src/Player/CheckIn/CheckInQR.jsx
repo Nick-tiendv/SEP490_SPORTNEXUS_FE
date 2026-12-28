@@ -3,7 +3,7 @@ import { useCurrentUser } from '../../hooks/useCurrentUser.js'
 import { uid } from '../../utils/ids.js'
 import { QRCodeSVG } from 'qrcode.react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { getCancellationReasons, cancelBooking, getBookingQrTicket, getBookingById, getMyBookings, getUpcomingBookings } from '../../api/player/bookingApi.js'
+import { getCancellationReasons, cancelBooking, getCancelPreview, getBookingQrTicket, getBookingById, getMyBookings, getUpcomingBookings } from '../../api/player/bookingApi.js'
 import { getLfgQrTicket } from '../../api/player/lfgApi.js'
 import { getPendingFairPlayRatings } from '../../api/player/reviewApi.js'
 import { getMyCheckInHistory, getMyTickets } from '../../api/player/checkInApi.js'
@@ -19,6 +19,7 @@ import { RECURRING_CANCEL_LOCKED_TEXT, isRecurringCancelLocked } from '../Bookin
 import FacilityShop from '../Shop/FacilityShop.jsx'
 import TournamentMatchQrList from './TournamentMatchQrList.jsx'
 import TicketInfoPanel from './TicketInfoPanel.jsx'
+import CancelRefundPreview from '../Booking/CancelRefundPreview.jsx'
 import { overtimeLine } from '../../utils/bookingOvertime.js'
 
 const clockVN = (value) => (value ? new Date(value).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '—')
@@ -432,14 +433,32 @@ function CheckInQR() {
   const [customReasonText, setCustomReasonText] = useState('')
   const [isCanceling, setIsCanceling] = useState(false)
   const [cancelError, setCancelError] = useState(null)
+  // Mức hoàn xem trước từ BE (GET cancel-preview), cộng gộp khi vé gồm nhiều đơn ca liền nhau
+  const [cancelPreview, setCancelPreview] = useState(null)
+  const cancelBlocked = cancelPreview?.status === 'loading' || (cancelPreview?.status === 'ready' && !cancelPreview.data?.canCancel)
 
-  const getHoursUntilMatch = () => {
+  const loadCancelPreview = async () => {
+    const ids = [ticketData?.id, ...(ticketData?.groupedBookingIds || [])]
+      .filter(Boolean)
+      .filter((id, i, arr) => arr.findIndex((x) => String(x).toLowerCase() === String(id).toLowerCase()) === i)
+    if (ids.length === 0) return
+    setCancelPreview({ status: 'loading' })
     try {
-      // Số giờ còn lại tới giờ bắt đầu thật của vé (dùng cho quy định hoàn Điểm 48h)
-      if (!ticketData?.startAt) return 0
-      return (new Date(ticketData.startAt).getTime() - new Date().getTime()) / (1000 * 60 * 60)
-    } catch {
-      return 8
+      const list = await Promise.all(ids.map((id) => getCancelPreview(id)))
+      const blocked = list.find((p) => !p.canCancel)
+      setCancelPreview({
+        status: 'ready',
+        data: {
+          ...list[0],
+          canCancel: !blocked,
+          message: blocked?.message || list[0].message,
+          refundAmount: list.reduce((sum, p) => sum + (Number(p.refundAmount) || 0), 0),
+          retainedAmount: list.reduce((sum, p) => sum + (Number(p.retainedAmount) || 0), 0),
+          voucherWillBeReturned: list.some((p) => p.voucherWillBeReturned),
+        },
+      })
+    } catch (err) {
+      setCancelPreview({ status: 'error', error: err?.message })
     }
   }
 
@@ -456,6 +475,7 @@ function CheckInQR() {
     }
     setShowCancelModal(true)
     setCancelError(null)
+    loadCancelPreview()
     try {
       const reasons = await getCancellationReasons()
       if (Array.isArray(reasons) && reasons.length > 0) {
@@ -478,7 +498,7 @@ function CheckInQR() {
     try {
       const bookingId = ticketData?.id
       if (!bookingId) throw new Error('Không tìm thấy đơn đặt sân để hủy.')
-      // Số tiền hoàn lấy từ kết quả BE (BE áp dụng quy định 48h theo giờ server), không tự đoán ở FE
+      // Số tiền hoàn lấy từ kết quả BE (bậc hoàn theo giờ server), không tự đoán ở FE
       const result = await cancelBooking(bookingId, {
         reasonCode: selectedReasonCode,
         reason: finalReason,
@@ -515,11 +535,11 @@ function CheckInQR() {
             icon: 'cancel',
             color: '#DC2626',
             bg: '#FEE2E2',
-            title: `Đã hủy đơn đặt sân (CANCELLED) • ${isEligibleRefund ? 'Hoàn 100%' : 'Không hoàn Điểm'}`,
+            title: `Đã hủy đơn đặt sân (CANCELLED) • ${isEligibleRefund ? `Hoàn ${refundText}` : 'Không hoàn Điểm'}`,
             message: `Đơn tại ${facilityLabel} đã được hủy thành công. Lý do: ${finalReason}.${result?.voucherReturned ? ' Voucher đã được trả lại ví.' : ''}`,
             details: isEligibleRefund
-              ? `Hủy trước ca >= 48h: Đã hoàn ${refundText} vào Ví Escrow.`
-              : 'Hủy dưới 48h trước giờ chơi: Không được hoàn Điểm theo quy định.',
+              ? `Đã hoàn ${refundText} vào Ví Escrow.`
+              : 'Không được hoàn Điểm theo quy định hủy đặt sân.',
             time: 'Vừa xong',
             unread: true,
             link: '/wallet',
@@ -531,7 +551,7 @@ function CheckInQR() {
       setToastMessage(
         isEligibleRefund
           ? `Đã hủy đơn thành công. Hoàn ${refundText} vào ví Escrow.`
-          : 'Đã hủy đơn thành công. Hủy dưới 48h: Không được hoàn Điểm theo quy định.'
+          : 'Đã hủy đơn thành công. Không được hoàn Điểm theo quy định hủy đặt sân.'
       )
       setTimeout(() => setToastMessage(null), 5000)
     } catch (err) {
@@ -1927,7 +1947,7 @@ function CheckInQR() {
                   ? 'Sân đã vượt quá giờ thi đấu mà không ai check-in (Không thể hủy đơn)'
                   : recurringCancelLocked
                   ? RECURRING_CANCEL_LOCKED_TEXT
-                  : 'Hủy trước giờ chơi từ 48 giờ trở lên được hoàn 100% Điểm, dưới 48 giờ không được hoàn'
+                  : 'Mức hoàn Điểm hiện trong hộp xác nhận trước khi hủy'
               }
             >
               <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
@@ -3065,42 +3085,8 @@ function CheckInQR() {
               </div>
             </div>
 
-            {/* Chính sách 48h */}
-            <div
-              style={{
-                padding: '14px 16px',
-                borderRadius: '12px',
-                fontSize: '13px',
-                lineHeight: 1.5,
-                background: getHoursUntilMatch() >= 48 ? '#F0FDF4' : '#FEF2F2',
-                border: getHoursUntilMatch() >= 48 ? '1px solid #86EFAC' : '1px solid #FCA5A5',
-                color: getHoursUntilMatch() >= 48 ? '#166534' : '#991B1B',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 700, marginBottom: '4px' }}>
-                <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
-                  {getHoursUntilMatch() >= 48 ? 'check_circle' : 'warning'}
-                </span>
-                <span>
-                  {getHoursUntilMatch() >= 48
-                    ? 'Được hoàn 100% điểm'
-                    : 'Không được hoàn điểm'}
-                </span>
-              </div>
-              <div>
-                {getHoursUntilMatch() >= 48 ? (
-                  <>
-                    Thời điểm hủy cách giờ thi đấu <strong>{getHoursUntilMatch().toFixed(1)} giờ</strong> (&ge; 48h).
-                    Bạn sẽ nhận lại <strong>toàn bộ ({new Intl.NumberFormat('vi-VN').format(ticketData?.escrowAmount || 0)} Điểm)</strong> vào Ví Escrow ngay sau khi hủy.
-                  </>
-                ) : (
-                  <>
-                    Thời điểm hủy cách giờ thi đấu <strong>{getHoursUntilMatch().toFixed(1)} giờ</strong> (&lt; 48h).
-                    Theo quy định SportNexus, chỉ hoàn 100% Điểm khi hủy trước giờ thi đấu từ 48 giờ trở lên; hủy sau mốc này sẽ <strong>không được hoàn Điểm</strong>.
-                  </>
-                )}
-              </div>
-            </div>
+            {/* Mức hoàn Điểm do BE tính (cancel-preview) */}
+            <CancelRefundPreview preview={cancelPreview} />
 
             {/* Dropdown lý do hủy */}
             <div>
@@ -3194,14 +3180,15 @@ function CheckInQR() {
                   color: '#FFFFFF',
                   fontSize: '13.5px',
                   fontWeight: 700,
-                  cursor: isCanceling ? 'not-allowed' : 'pointer',
+                  cursor: isCanceling || cancelBlocked ? 'not-allowed' : 'pointer',
+                  opacity: cancelBlocked ? 0.5 : 1,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   gap: '6px',
                 }}
                 onClick={handleConfirmCancelCheckIn}
-                disabled={isCanceling}
+                disabled={isCanceling || cancelBlocked}
               >
                 <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
                   {isCanceling ? 'sync' : 'event_busy'}

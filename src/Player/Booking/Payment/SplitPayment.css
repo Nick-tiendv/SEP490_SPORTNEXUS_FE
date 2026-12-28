@@ -2395,25 +2395,6 @@
   flex-shrink: 0;
 }
 
-.sp-cancel-policy-card {
-  padding: 14px 16px;
-  border-radius: 12px;
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-.sp-policy-full {
-  background: #f0fdf4;
-  border: 1px solid #86efac;
-  color: #166534;
-}
-
-.sp-policy-zero {
-  background: #fef2f2;
-  border: 1px solid #fca5a5;
-  color: #991b1b;
-}
-
 .sp-reason-select {
   width: 100%;
   padding: 11px 14px;
