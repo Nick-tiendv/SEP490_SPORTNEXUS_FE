@@ -53,7 +53,11 @@ export const previewCheckIn = (id, { participantId = null, qrCode = null, matchI
 // ---------- Bốc thăm & nhánh đấu ----------
 export const executeRandomPairing = id => post(`${url(id)}/execute-random-pairing`)
 // format: KNOCKOUT | ROUND_ROBIN | GROUP_KNOCKOUT (trống = tự chọn). Loại trực tiếp có miễn đấu (bye).
-export const generateBracket = (id, format) => post(`${url(id)}/generate-bracket${format ? `?format=${encodeURIComponent(format)}` : ''}`)
+// seeding: RANDOM | ELO | MANUAL (bỏ trống = BE tự chọn, giống defaultSeeding của GET /seeds)
+export const generateBracket = (id, format, seeding) => {
+  const query = new URLSearchParams({ ...(format ? { format } : {}), ...(seeding ? { seeding } : {}) }).toString()
+  return post(`${url(id)}/generate-bracket${query ? `?${query}` : ''}`)
+}
 // GET /standings: [{ group, rows[{ rank, participantId, name, played, won, drawn, lost, points, diff, scored }] }]
 export const getStandings = async id => {
   const data = await get(`${url(id)}/standings`)
@@ -93,11 +97,16 @@ export const updateTournamentStaff = (id, staffId, payload) => put(`${url(id)}/s
 
 // POST /auto-schedule: tự xếp ca + đề xuất trọng tài. Body không bắt buộc:
 // matchMinutes (xếp nối nhau theo số phút, bỏ trống = mỗi trận một ca), startFrom (chỉ xếp từ giờ này),
-// breakMinutes (nghỉ giữa 2 trận liền nhau trên cùng sân, cần matchMinutes).
-export const autoScheduleTournament = (id, { matchMinutes, startFrom, breakMinutes } = {}) => post(`${url(id)}/auto-schedule`, {
+// breakMinutes (nghỉ giữa 2 trận liền nhau trên cùng sân, cần matchMinutes),
+// minRestMinutes (nghỉ tối thiểu của mỗi người giữa 2 trận, tính cả giải khác; bỏ trống = cấu hình Admin),
+// includeLaterRounds (xếp luôn giờ dự kiến cho vòng sau chưa biết đấu thủ).
+// Trả { data: { scheduled, unscheduled, refereesAssigned, missingReferee, tentative }, message }: message của BE nói rõ còn bao nhiêu trận chưa xếp được
+export const autoScheduleTournament = (id, { matchMinutes, startFrom, breakMinutes, minRestMinutes, includeLaterRounds } = {}) => postWithMessage(`${url(id)}/auto-schedule`, {
   ...(matchMinutes ? { matchMinutes: Number(matchMinutes) } : {}),
   ...(startFrom ? { startFrom } : {}),
   ...(matchMinutes && breakMinutes ? { breakMinutes: Number(breakMinutes) } : {}),
+  ...(minRestMinutes != null ? { minRestMinutes: Number(minRestMinutes) } : {}),
+  ...(includeLaterRounds ? { includeLaterRounds: true } : {}),
 })
 // PUT /api/v1/matches/{matchId}/schedule: dời giờ trận đã xếp. startTime bắt buộc; endTime bỏ trống = giữ thời lượng, courtId bỏ trống = giữ sân
 export const rescheduleMatch = (matchId, { startTime, endTime, courtId } = {}) => put(`/api/v1/matches/${path(matchId)}/schedule`, {

@@ -28,15 +28,22 @@ import TournamentDocumentsField from './TournamentDocumentsField.jsx'
 import { documentsPayload, missingDocumentError } from './tournamentDocuments.js'
 import { isMatchWinner, toMatch, tournamentDocuments } from '../../api/admin/tournamentApi.js'
 import { getMyVerification, verificationStatusOf } from '../../api/player/verificationApi.js'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useOwnerContext } from '../Layout/ownerContext.js'
 import { useCurrentUser } from '../../hooks/useCurrentUser.js'
 import NoFacilityState from '../NoFacilityState.jsx'
 import TournamentManagePanel from './TournamentManagePanel.jsx'
+import AutoRunBoard from './AutoRunBoard.jsx'
+import { estimateCapacity, getIncidents, getSeeds } from '../../api/tournamentOpsApi.js'
+import CapacityNotice from './CapacityNotice.jsx'
+import FacilityRequestsInbox from './FacilityRequestsInbox.jsx'
+import SeedEditor from './SeedEditor.jsx'
+import { SEEDING_LABEL } from '../../components/tournament/drawVerify.js'
+import { watchTournament } from '../../api/realtimeHub.js'
 import SportFormatInfo from '../../components/common/SportFormatInfo.jsx'
 import FacilityPicker from './FacilityPicker.jsx'
 import BracketBoard from '../../components/tournament/BracketBoard.jsx'
-import { FORMAT_LABEL, SESSIONS, TEST_RULES, canOrganizerCancel, checkInGate, organizerBlockReason, dateLimits, dateTimeForApi, deadlineForApi, defaultDeadline, estimateMatches, formatError, formatWarning, minScheduleDate, normalizeFormat, isTeamRegistration, registrationLabel, registrationOptions, scoreLayout, suggestFormat, validateSchedule, validateTestTimes, validateTournamentDates } from './tournamentRules.js'
+import { FORMAT_LABEL, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, SESSIONS, TEST_RULES, canOrganizerCancel, checkInGate, organizerBlockReason, dateLimits, dateTimeForApi, deadlineForApi, defaultDeadline, estimateMatches, formatError, formatWarning, minScheduleDate, normalizeFormat, isTeamRegistration, registrationLabel, registrationOptions, scoreLayout, suggestFormat, validateSchedule, validateTestTimes, validateTournamentDates } from './tournamentRules.js'
 import ScheduleCourtField from './ScheduleCourtField.jsx'
 import TournamentQrCheckIn from '../../components/common/TournamentQrCheckIn.jsx'
 import { formatDateTime, formatTime } from '../shared.js'
@@ -121,6 +128,19 @@ const emptyForm = (categoryId = '') => ({
 })
 const CREATE_STAFF_ROLES = [['CHECKIN', 'Điểm danh'], ['REFEREE', 'Trọng tài'], ['OTHER', 'Khác']]
 
+// Các tab của màn quản lý giải, key là giá trị ?panel= (thông báo mở thẳng tab qua tham số này)
+const TOURNAMENT_PANELS = [
+  { key: 'overview', label: 'Tổng quan', icon: 'dashboard' },
+  { key: 'schedule', label: 'Lịch và sân', icon: 'calendar_month' },
+  // Chỉ khi giải đang diễn ra (BE trả 400 với giải ở trạng thái khác)
+  { key: 'dispatch', label: 'Điều phối', icon: 'sports_score' },
+  { key: 'incidents', label: 'Sự cố', icon: 'report' },
+  { key: 'staff', label: 'Nhân sự', icon: 'badge' },
+  // Chỉ khi giải đã chạy (trước đó chưa có số liệu); chủ sân có giải mượn sân cũng xem được phần của cơ sở mình
+  { key: 'report', label: 'Báo cáo', icon: 'analytics' },
+]
+const REPORT_STATUSES = ['IN_PROGRESS', 'FINISHED', 'COMPLETED']
+
 // Tải dữ liệu theo khóa: đổi khóa thì tải lại, giữ dữ liệu cũ trong lúc chờ.
 function useLoad(load, key, enabled = true) {
   const [state, setState] = useState(null) // { key, data, error }
@@ -164,7 +184,19 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
   const facility = isPlayer ? null : ownerFacility
   const [listToken, setListToken] = useState(0)
   const [childToken, setChildToken] = useState(0)
-  const [selectedTournamentId, setSelectedTournamentId] = useState(null)
+  // Giải và tab đang mở nằm trên địa chỉ trang (?tournamentId=&panel=) để thông báo mở thẳng đúng giải, đúng tab.
+  // Giữ nguyên các tham số khác (trang người chơi có ?tab=organize).
+  const [searchParams, setSearchParams] = useSearchParams()
+  const setParam = (key, value) => setSearchParams((prev) => {
+    const next = new URLSearchParams(prev)
+    if (value) next.set(key, value)
+    else next.delete(key)
+    // ?matchId= (trận cần làm nổi từ thông báo) chỉ đúng với giải / tab vừa mở
+    if (key === 'tournamentId' || key === 'panel') next.delete('matchId')
+    return next
+  }, { replace: true })
+  const selectedTournamentId = searchParams.get('tournamentId')
+  const setSelectedTournamentId = (id) => setParam('tournamentId', id)
 
   const [sportsToken, setSportsToken] = useState(0)
   // Chủ sân: 'mine' = giải mình tổ chức; 'facility' = giải người khác tổ chức tại cơ sở (chỉ xem và giữ sân)
@@ -176,11 +208,18 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
   const sports = sportsLoad.data || []
 
   // Giải của cơ sở đang chọn, mới nhất lên trước
-  const tournaments = (tournamentsLoad.data || []).filter((item) => isPlayer || String(item.facilityId) === String(facilityId))
+  // scope=facility: BE đã lọc giải tại cơ sở của mình, gồm cả giải thuê sân mình làm cơ sở phụ (facilityId là cơ sở chính của giải)
+  const tournaments = (tournamentsLoad.data || []).filter((item) => isPlayer || facilityScope || String(item.facilityId) === String(facilityId))
   // Người chơi chọn cơ sở tổ chức khi tạo giải
   const facilitiesLoad = useLoad(() => getPublicFacilities(), 'facilities', isPlayer)
   const publicFacilities = (facilitiesLoad.data || []).filter((f) => !f.approvalStatus || String(f.approvalStatus).toUpperCase() === 'APPROVED')
   const tournament = tournaments.find((item) => item.id === selectedTournamentId) || tournaments[0] || null
+  // Chủ sân mở từ thông báo một giải không do mình tổ chức (?tournamentId=): chuyển sang "Giải tại sân của tôi" một lần
+  const notInMine = !isPlayer && !!facilityId && scope === 'mine' && !!selectedTournamentId && tournamentsLoad.key === `${listToken}|mine` && !!tournamentsLoad.data
+    && !tournaments.some((item) => item.id === selectedTournamentId)
+  useEffect(() => {
+    if (notInMine) Promise.resolve().then(() => setScope('facility'))
+  }, [notInMine])
   // Bộ lọc trạng thái hết giải (vd vừa hủy giải cuối cùng của nhóm) thì quay về Tất cả
   const activeFilter = tournaments.some((item) => listGroupOf(item) === listFilter) ? listFilter : 'ALL'
   // Chi tiết giải mẹ: my-tournaments không trả thể thức đã chốt, file điều lệ và lịch sân yêu cầu
@@ -193,6 +232,14 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
   const childId = child?.id || ''
   // Giải người khác tổ chức tại sân mình: chủ sân chỉ xem và giữ sân, không thao tác thi đấu
   const canManage = isPlayer || tournament?.isOrganizer !== false
+  // Tab đang mở (?panel=); giải người khác tổ chức tại sân mình chỉ có Lịch và sân, Báo cáo
+  const hasReport = REPORT_STATUSES.includes(childStatus)
+  const panels = TOURNAMENT_PANELS.filter((item) => {
+    if (item.key === 'report') return hasReport
+    if (!canManage) return item.key === 'schedule'
+    return item.key !== 'dispatch' || childStatus === 'IN_PROGRESS'
+  })
+  const panel = panels.find((item) => item.key === searchParams.get('panel'))?.key || panels[0].key
   const isInternal = String(tournament?.purpose || '').toUpperCase() === 'INTERNAL'
   const [invitationsToken, setInvitationsToken] = useState(0)
   const invitationsLoad = useLoad(() => getTournamentInvitations(childId), `inv|${childId}|${invitationsToken}`, !!childId && isInternal && canManage)
@@ -209,6 +256,24 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
   const hasGroupStage = rounds.some((round) => round.stage === 'GROUP')
   const standingsLoad = useLoad(() => getStandings(childId), `st|${childId}|${childToken}`, !!childId && hasGroupStage)
   const standings = standingsLoad.key?.startsWith(`st|${childId}|`) ? standingsLoad.data || [] : []
+  // Sự cố của giải (BE chỉ phát hiện khi giải đang diễn ra / vừa xong): tải ở đây để đếm trên tab Sự cố.
+  // includeResolved: kèm sự cố đã đóng gần đây (BE trả tối đa 50, sự cố đang mở luôn ở đầu)
+  const [incidentToken, setIncidentToken] = useState(0)
+  const incidentsEnabled = canManage && ['IN_PROGRESS', 'FINISHED'].includes(childStatus)
+  // childToken: sơ đồ tải lại sau mỗi lần nhập tỉ số / thao tác → tải lại sự cố (GET incidents quét lại ngay)
+  const incidentsKey = `inc|${childId}|${incidentToken}|${childToken}`
+  const incidentsLoad = useLoad(() => getIncidents(childId, { includeResolved: true }), incidentsKey, incidentsEnabled && !!childId)
+  const incidents = incidentsEnabled && incidentsLoad.key?.startsWith(`inc|${childId}|`)
+    ? { data: incidentsLoad.data, error: incidentsLoad.error, loading: incidentsLoad.loading }
+    : { data: null, error: '', loading: incidentsEnabled }
+  const openIncidents = (incidents.data || []).filter((item) => !item.resolvedAt).length
+  const refreshIncidents = () => setIncidentToken((value) => value + 1)
+  // incidentsChanged: BE quét thấy sự cố mới / sự cố tự đóng. Nối lại sau mất mạng thì tải lại (sự kiện lỡ không gửi lại)
+  useEffect(() => {
+    if (!incidentsEnabled || !childId) return undefined
+    const bump = () => setIncidentToken((value) => value + 1)
+    return watchTournament(childId, { incidentsChanged: bump }, { onReconnected: bump })
+  }, [incidentsEnabled, childId])
 
   const [busy, setBusy] = useState(false)
   const [newParticipant, setNewParticipant] = useState('')
@@ -224,6 +289,14 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
   const bracketFormat = lockedFormat || (bracketChoice.childId === childId && bracketChoice.format ? bracketChoice.format : suggestFormat(entries.length))
   const bracketError = formatError(bracketFormat, entries.length)
   const bracketWarning = formatWarning(bracketFormat, entries.length)
+  // Cách xếp khi sinh sơ đồ (RANDOM | ELO | MANUAL): mặc định theo defaultSeeding của GET /seeds; Xếp tay thì sửa hạt giống ở SeedEditor
+  const [seedsToken, setSeedsToken] = useState(0)
+  const seedsEnabled = canManage && childStatus === 'OPEN' && entries.length >= 2
+  const seedsKey = `seeds|${childId}|${childToken}|${seedsToken}`
+  const seedsLoad = useLoad(() => getSeeds(childId), seedsKey, seedsEnabled)
+  const seeds = seedsEnabled && seedsLoad.key?.startsWith(`seeds|${childId}|`) ? seedsLoad.data : null
+  const [seedingChoice, setSeedingChoice] = useState({ childId: null, value: '' })
+  const seeding = (seedingChoice.childId === childId && seedingChoice.value) || String(seeds?.defaultSeeding || '').toUpperCase()
   const [cancelReason, setCancelReason] = useState('')
   const [showCancelModal, setShowCancelModal] = useState(false)
   const [showCreateModal, setShowCreateModal] = useState(false)
@@ -299,21 +372,25 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
   const handleRandomPairing = () => runAction(() => executeRandomPairing(childId), 'Bốc thăm ghép đôi hoàn tất, các cặp đấu đã được tạo.', { reloadList: true })
   const handleGenerateBracket = async () => {
     if (!(await confirmDialog('Chốt danh sách và sinh sơ đồ nhánh đấu? Sau bước này không thể thêm / xóa người tham gia.'))) return
-    runAction(() => generateBracket(childId, bracketFormat), 'Đã chốt danh sách và sinh sơ đồ nhánh đấu. Giải chuyển sang Đang thi đấu.', { reloadList: true })
+    runAction(() => generateBracket(childId, bracketFormat, seeding || undefined), 'Đã chốt danh sách và sinh sơ đồ nhánh đấu. Giải chuyển sang Đang thi đấu. Biên bản bốc thăm đã được công bố.', { reloadList: true })
   }
 
   // ---------- Nhập tỉ số ----------
-  const openScoreModal = async (match) => {
+  // walkover: mở từ sự cố "chưa điểm danh" → chọn sẵn Xử thắng, BTC tự chọn bên thắng
+  const openScoreModal = async (match, options) => {
+    const walkover = options?.walkover === true
     if (match.scoredByReferee && String(match.status).toUpperCase() === 'FINISHED') {
       showToast('Tỉ số trận này do trọng tài nhập nên không sửa được. Nếu sai, đấu thủ gửi khiếu nại kết quả để xử lý.', 'error')
       return
     }
-    // GET /bracket không kèm id đấu thủ → lấy chi tiết trận để chọn người thắng
-    if (!match.a.id || !match.b.id) {
+    // GET /bracket không kèm id đấu thủ → lấy chi tiết trận để chọn người thắng.
+    // Trận chờ xác nhận tỉ số: lấy thêm scoreReports[] (tỉ số hai bên tự báo) để BTC bấm điền sẵn.
+    if (!match.a.id || !match.b.id || String(match.status).toUpperCase() === 'PENDING_CONFIRM') {
       try {
         const data = await getMatch(match.id)
-        const detail = toMatch(Array.isArray(data) ? data[0] : data)
-        match = { ...match, a: detail.a, b: detail.b, winnerId: detail.winnerId }
+        const raw = Array.isArray(data) ? data[0] : data
+        const detail = toMatch(raw)
+        match = { ...match, a: detail.a, b: detail.b, winnerId: detail.winnerId, scoreReports: raw?.scoreReports || [] }
       } catch (error) {
         showToast(error?.message || 'Không tải được thông tin trận.', 'error')
         return
@@ -328,6 +405,36 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
     if (gate?.mode === 'WALKOVER_ONLY') {
       setScoreResultType('WALKOVER')
       setScoreWinnerId(gate.present[0].id)
+    } else if (walkover) {
+      setScoreResultType('WALKOVER')
+      setScoreWinnerId('')
+    }
+  }
+  // Mở hộp nhập tỉ số theo id trận (bảng điều phối, trung tâm sự cố)
+  const openScoreById = (matchId, options) => {
+    const match = rounds.flatMap((round) => round.matches || []).find((item) => String(item.id) === String(matchId))
+    if (match) openScoreModal(match, options)
+    else showToast('Không tìm thấy trận trong sơ đồ, hãy tải lại trang.', 'error')
+  }
+  // Điền sẵn tỉ số một bên đã tự báo (scores của BE: setNumber 99 / isTiebreak là luân lưu)
+  const applyScoreReport = (report) => {
+    const scores = report.scores || []
+    const isShootout = (s) => s.isTiebreak || s.setNumber === 99
+    const sets = scores.filter((s) => !isShootout(s)).map((s) => ({ a: String(s.scoreP1 ?? ''), b: String(s.scoreP2 ?? '') }))
+    const shootout = scores.find(isShootout)
+    setScoreResultType('NORMAL')
+    setScoreSets(sets.length ? sets : [{ a: '', b: '' }])
+    setTiebreak(shootout ? { a: String(shootout.scoreP1 ?? ''), b: String(shootout.scoreP2 ?? '') } : { a: '', b: '' })
+  }
+  // 409: người khác (đấu thủ xác nhận, BTC khác) vừa thao tác trên trận → tải lại trận, giữ hộp thoại và tỉ số đang nhập
+  const reloadScoreMatch = async (id) => {
+    setChildToken((value) => value + 1)
+    try {
+      const data = await getMatch(id)
+      const raw = Array.isArray(data) ? data[0] : data
+      setScoreMatch((prev) => (prev?.id === id ? { ...prev, status: raw?.status ?? prev.status, scoreReports: raw?.scoreReports || [] } : prev))
+    } catch {
+      // Không tải lại được thì giữ nguyên, thông báo lỗi 409 đã hiện
     }
   }
   // Chưa điểm danh thì không thi đấu (trận đã có kết quả thì không xét lại)
@@ -381,7 +488,7 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
     runAction(
       () => updateMatchScore(scoreMatch.id, payload),
       isDrawResult ? 'Đã ghi nhận trận hòa.' : 'Đã cập nhật tỉ số. Elo sẽ được cập nhật sau khi hết hạn khiếu nại (15 – 20 phút).',
-      { reloadList: true, after: () => { setScoreMatch(null); refreshWallet().catch(() => {}) } },
+      { reloadList: true, after: () => { setScoreMatch(null); refreshWallet().catch(() => {}) }, onError: (error) => { if (error?.status === 409) reloadScoreMatch(scoreMatch.id) } },
     )
   }
 
@@ -441,6 +548,26 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
   const updatePrize = (prizeIndex, changes) => setField('prizes', form.prizes.map((prize, i) => (i === prizeIndex ? { ...prize, ...changes } : prize)))
   // Thể thức: BTC chưa chọn thì theo gợi ý từ số người tối đa.
   const createFormat = form.format || suggestFormat(form.maxParticipants)
+  // Đủ / thiếu giờ sân (GET /tournaments/capacity-estimate, chỉ cảnh báo, không chặn gửi giải).
+  // heldMinutes: tổng phút các ca của những sân đã tick (ô chọn sân báo ra); phút mỗi trận theo thể thức môn, môn không có thì BTC nhập.
+  // Gọi API sau khi BTC ngừng sửa khoảng nửa giây (capacityParams chỉ đổi khi hết chờ)
+  const heldMinutes = form.schedule.reduce((sum, row) => sum + (row.courtIds?.length ? Number(row.heldMinutes) || 0 : 0), 0)
+  const [createMatchMinutesInput, setCreateMatchMinutesInput] = useState('')
+  const createMatchMinutes = Number(sportFormat?.estimatedMatchMinutes) || Number(createMatchMinutesInput) || 0
+  const createCompetitors = Number(form.maxParticipants)
+  const capacityWanted = showCreateModal && heldMinutes > 0 && createMatchMinutes >= MATCH_MINUTES_MIN && createMatchMinutes <= MATCH_MINUTES_MAX
+    && createCompetitors >= 2 && !formatError(createFormat, createCompetitors)
+  const wantedKey = capacityWanted ? `${createCompetitors}|${createMatchMinutes}|${heldMinutes}|${createFormat}` : ''
+  const [capacityParams, setCapacityParams] = useState('')
+  useEffect(() => {
+    const timer = setTimeout(() => setCapacityParams(wantedKey), 500)
+    return () => clearTimeout(timer)
+  }, [wantedKey])
+  const capacityKey = `cap|${capacityParams}`
+  const capacityLoad = useLoad(() => {
+    const [competitors, matchMinutes, held, format] = capacityParams.split('|')
+    return estimateCapacity({ competitors: Number(competitors), matchMinutes: Number(matchMinutes), heldMinutes: Number(held), format })
+  }, capacityKey, !!capacityParams && capacityParams === wantedKey)
   const limits = dateLimits(form.startDate)
   // Lịch sân bắt buộc và ca giữ sân phải cách lúc gửi ≥ 96 giờ (BE), nên ngày bắt đầu sớm nhất là mốc đó
   // (kể cả chế độ test): giải 1 ngày vẫn chọn được sân, ngày kết thúc được trùng ngày bắt đầu
@@ -662,6 +789,11 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
           </p>
         </div>
         )}
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+        <Link to="/festivals" className="snx-btn snx-btn--secondary">
+          <span className="material-symbols-outlined" style={{ fontSize: '22px' }}>festival</span>
+          Ngày hội đa môn
+        </Link>
         <button
           onClick={openCreateModal}
           disabled={isPlayer ? !!organizerBlock : ownerLocked || !facilityId || facility?.approvalStatus !== 'APPROVED'}
@@ -671,6 +803,7 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
           <span className="material-symbols-outlined" style={{ fontSize: '22px' }}>add_circle</span>
           Tạo giải đấu mới
         </button>
+        </div>
       </div>
       {/* Người chơi tổ chức giải: chặn trước khi mở form (BE cũng tự chặn) */}
       {isPlayer && organizerBlock && (
@@ -686,6 +819,9 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
 
       {!isPlayer && !layoutLoading && !facilityId && <div style={{ marginBottom: 24 }}><NoFacilityState what="tổ chức giải đấu" /></div>}
       {facility && facility.approvalStatus !== 'APPROVED' && <div className="snx-alert snx-alert--info" style={{ marginBottom: 16 }}>Cơ sở {facility.name} chưa được Admin duyệt nên chưa tạo được giải.</div>}
+
+      {/* Chủ sân: BTC giải ở cơ sở khác xin thuê thêm ca tại cơ sở của mình */}
+      {!isPlayer && <FacilityRequestsInbox key={searchParams.get('facilityRequests') ? 'focus' : 'list'} focus={!!searchParams.get('facilityRequests')} onChanged={() => setListToken((value) => value + 1)} />}
 
       {/* DANH SÁCH GIẢI CỦA CƠ SỞ */}
       <div style={{ ...panelStyle, marginBottom: '24px' }}>
@@ -860,8 +996,49 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
             </div>
           )}
 
-          {/* SƠ ĐỒ NHÁNH ĐẤU: trên hai khối vận động viên và quản lý giải, cả chiều ngang */}
-          {child && canManage && (
+          {/* TAB QUẢN LÝ GIẢI: giải người khác tổ chức tại sân mình chỉ có Lịch và sân, Báo cáo */}
+          {panels.length > 1 && (
+            <div className="snx-tabs" role="tablist" aria-label="Mục quản lý giải" style={{ marginBottom: '16px' }}>
+              {panels.map((item) => (
+                <button key={item.key} type="button" role="tab" aria-selected={panel === item.key} className={`snx-tab ${panel === item.key ? 'active' : ''}`} onClick={() => setParam('panel', item.key === panels[0].key ? null : item.key)}>
+                  <span className="material-symbols-outlined">{item.icon}</span>{item.label}
+                  {item.key === 'incidents' && openIncidents > 0 && <span className="snx-badge snx-badge--red" style={{ marginLeft: 6 }} aria-label={`${openIncidents} sự cố đang mở`}>{openIncidents}</span>}
+                </button>
+              ))}
+            </div>
+          )}
+          {panel === 'dispatch' ? (
+            <AutoRunBoard
+              key={tournament.id}
+              tournamentId={tournament.id}
+              // Vòng bảng + loại trực tiếp chưa sinh vòng loại: giờ xong dự kiến chưa tính phần đó
+              groupStagePending={bracketFormat === 'GROUP_KNOCKOUT' && hasGroupStage && rounds.every((round) => round.stage === 'GROUP')}
+              highlightMatchId={searchParams.get('matchId') || ''}
+              onEnterScore={openScoreById}
+              onCourtsChanged={refreshIncidents}
+              onChanged={() => { setListToken((value) => value + 1); setChildToken((value) => value + 1) }}
+            />
+          ) : (
+            <TournamentManagePanel
+              tournament={tournament}
+              child={child}
+              rounds={rounds}
+              facilityId={isPlayer ? tournament.facilityId : facilityId}
+              mode={mode}
+              courtOnly={!canManage}
+              panel={panel}
+              incidents={incidents}
+              onIncidentsRefresh={refreshIncidents}
+              onEnterScore={openScoreById}
+              onOpenPanel={(key) => setParam('panel', key === panels[0].key ? null : key)}
+              highlightMatchId={searchParams.get('matchId') || ''}
+              suggestedMatchMinutes={detail?.sportFormat?.estimatedMatchMinutes}
+              onChanged={() => { setListToken((value) => value + 1); setChildToken((value) => value + 1) }}
+            />
+          )}
+
+          {/* SƠ ĐỒ NHÁNH ĐẤU */}
+          {panel === 'overview' && child && canManage && (
             <div style={{ ...panelStyle, minWidth: 0, marginBottom: '24px' }}>
               <h3 style={{ margin: '0 0 4px 0', fontSize: '16px', fontWeight: 600, color: '#0F172A' }}>Sơ đồ nhánh đấu</h3>
               <p style={{ margin: '0 0 14px 0', fontSize: '13px', color: '#475569', fontWeight: 600 }}>
@@ -899,10 +1076,8 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
               )}
             </div>
           )}
-          {/* Vận động viên (3 phần) nằm ngang với Quản lý giải & lịch sân (7 phần); màn hẹp thì xếp dọc */}
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '24px', alignItems: 'flex-start' }}>
-          {child && canManage && (
-            <div style={{ flex: '3 1 300px', minWidth: 0, marginBottom: '24px' }}>
+          {panel === 'overview' && child && canManage && (
+            <div style={{ marginBottom: '24px' }}>
               {/* NGƯỜI THAM GIA */}
               <div style={panelStyle}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', marginBottom: '14px', flexWrap: 'wrap' }}>
@@ -917,6 +1092,11 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
                       <select value={bracketFormat} disabled={!!lockedFormat} title={lockedFormat ? 'Thể thức đã chốt khi tạo giải' : undefined} onChange={(event) => setBracketChoice({ childId, format: event.target.value })} aria-label="Thể thức thi đấu" style={{ ...inputStyle, width: 'auto', padding: '6px 8px', fontSize: '13px' }}>
                         {BRACKET_FORMATS.map((f) => <option key={f.key} value={f.key}>{f.label}{!lockedFormat && f.key === suggestFormat(entries.length) ? ' (gợi ý)' : ''}</option>)}
                       </select>
+                      {seeds && (
+                        <select value={seeding} onChange={(event) => setSeedingChoice({ childId, value: event.target.value })} aria-label="Cách xếp" title="Cách xếp đấu thủ vào sơ đồ" style={{ ...inputStyle, width: 'auto', padding: '6px 8px', fontSize: '13px' }}>
+                          {Object.entries(SEEDING_LABEL).map(([key, label]) => <option key={key} value={key}>{label}{key === String(seeds.defaultSeeding).toUpperCase() ? ' (mặc định)' : ''}</option>)}
+                        </select>
+                      )}
                       <button onClick={handleGenerateBracket} disabled={busy || entries.length < 2 || !!bracketError} style={smallButton('#D97706', '#FFFFFF')}>Chốt danh sách & sinh nhánh</button>
                     </div>
                   )}
@@ -927,6 +1107,18 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
                     {bracketError
                       ? <div style={{ color: '#B91C1C', fontWeight: 600, marginTop: '4px' }}>{bracketError}{lockedFormat ? ' Thể thức đã chốt nên chưa sinh được sơ đồ: chờ thêm người đăng ký hoặc chọn hủy khi hết hạn.' : ''}</div>
                       : bracketWarning && <div style={{ color: '#B45309', fontWeight: 600, marginTop: '4px' }}>{bracketWarning}</div>}
+                  </div>
+                )}
+                {seedsLoad.error && seedsEnabled && <div style={{ color: '#B91C1C', fontSize: '13px', marginBottom: '10px' }}>Không tải được hạt giống: {seedsLoad.error}</div>}
+                {seeds && seeding === 'MANUAL' && <SeedEditor key={childId} tournamentId={childId} seeds={seeds} onSaved={() => setSeedsToken((value) => value + 1)} />}
+                {seeds && seeding === 'MANUAL' && !(seeds.competitors || []).some((c) => c.seed != null) && (
+                  <div style={{ color: '#B45309', fontSize: '13px', fontWeight: 600, marginBottom: '10px' }}>Chưa lưu hạt giống nào: chọn và bấm "Lưu hạt giống" trước khi chốt danh sách.</div>
+                )}
+                {/* Biên bản bốc thăm: trước khi bốc có mã công bố, bốc xong công khai chuỗi bí mật để ai cũng tự kiểm tra */}
+                {['OPEN', 'IN_PROGRESS', 'FINISHED'].includes(childStatus) && (
+                  <div style={{ fontSize: '13px', marginBottom: '12px' }}>
+                    <Link to={`/draw/${childId}`} target="_blank" rel="noreferrer" style={{ color: '#1D4ED8', fontWeight: 600 }}>Xem biên bản bốc thăm</Link>
+                    <span style={{ color: '#64748B' }}> · {childStatus === 'OPEN' ? 'mã bốc thăm được công bố trước, bốc xong ai cũng tự kiểm tra được.' : 'kèm nút tự kiểm tra kết quả.'}</span>
                   </div>
                 )}
 
@@ -987,7 +1179,16 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
                           </div>
                         )}
                         <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ fontSize: '13.5px', fontWeight: 600, color: '#0F172A' }}>{participant.teamName || participant.fullName}</div>
+                          <div style={{ fontSize: '13.5px', fontWeight: 600, color: '#0F172A' }}>
+                            {/* VĐV cá nhân: bấm tên mở hồ sơ Elo các môn */}
+                            {!participant.teamName && participant.userId
+                              ? <Link to={`/athletes/${participant.userId}`} target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>{participant.fullName}</Link>
+                              : participant.teamName || participant.fullName}
+                            {/* Đã sinh sơ đồ: thẻ thành tích của VĐV (giải đội: từng thành viên có thẻ riêng) */}
+                            {!participant.teamName && participant.userId && ['IN_PROGRESS', 'FINISHED'].includes(childStatus) && (
+                              <Link to={`/tournaments/${childId}/athletes/${participant.userId}`} target="_blank" rel="noreferrer" style={{ marginLeft: 8, fontSize: '13px', fontWeight: 600, color: '#1D4ED8' }}>Thẻ thành tích</Link>
+                            )}
+                          </div>
                           <div style={{ fontSize: '13px', color: '#475569', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                             {participant.teamName
                               ? participant.teamMembers?.map((member) => member.fullName).join(', ')
@@ -1016,20 +1217,6 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
               </div>
             </div>
           )}
-          {/* minWidth 0: bảng rộng trong khung quản lý cuộn trong khung, không đẩy lưới */}
-          <div style={{ flex: '7 1 700px', minWidth: 0 }}>
-          <TournamentManagePanel
-            tournament={tournament}
-            child={child}
-            rounds={rounds}
-            facilityId={isPlayer ? tournament.facilityId : facilityId}
-            mode={mode}
-            courtOnly={!canManage}
-            suggestedMatchMinutes={detail?.sportFormat?.estimatedMatchMinutes}
-            onChanged={() => { setListToken((value) => value + 1); setChildToken((value) => value + 1) }}
-          />
-          </div>
-          </div>
         </>
       )}
 
@@ -1046,6 +1233,23 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
             <p style={{ margin: '0 0 12px 0', fontSize: '13px', color: '#475569', fontWeight: 600 }}>
               Nhập điểm từng hiệp. Hệ thống tự kiểm tra luật điểm của môn {tournament?.categoryName} và tự xác định người thắng. Elo cập nhật sau khi hết hạn khiếu nại (15 – 20 phút).
             </p>
+            {scoreMatch.scoreReports?.length > 0 && (
+              <div style={{ marginBottom: '12px', padding: '10px 12px', borderRadius: '8px', background: '#FFFBEB', border: '1px solid #FDE68A', fontSize: '13px', color: '#0F172A' }}>
+                <div style={{ fontWeight: 700, marginBottom: '6px' }}>Tỉ số hai bên đã báo (bấm để điền sẵn)</div>
+                {scoreMatch.scoreReports.map((report) => {
+                  const sender = String(report.participantId) === String(scoreMatch.a.id) ? scoreMatch.a.name : String(report.participantId) === String(scoreMatch.b.id) ? scoreMatch.b.name : 'Một bên'
+                  const sets = (report.scores || []).map((s) => (s.isTiebreak || s.setNumber === 99 ? `luân lưu ${s.scoreP1}-${s.scoreP2}` : `${s.scoreP1}-${s.scoreP2}`)).join(', ')
+                  const state = { PENDING: 'chờ đối thủ xác nhận', EXPIRED: 'đối thủ không trả lời', DISPUTED: 'bị phản đối' }[String(report.status).toUpperCase()] || ''
+                  return (
+                    <button key={report.id} type="button" onClick={() => applyScoreReport(report)}
+                      style={{ display: 'block', width: '100%', textAlign: 'left', marginTop: '4px', padding: '6px 8px', borderRadius: '6px', border: '1px solid #FDE68A', background: '#FFFFFF', cursor: 'pointer', fontSize: '13px' }}>
+                      <strong>{sender}</strong>: {sets || '—'}{state && <span style={{ color: '#B45309' }}> · {state}</span>}
+                      {report.disputeReason && <div style={{ color: '#475569', marginTop: '2px' }}>Lý do phản đối: {report.disputeReason}</div>}
+                    </button>
+                  )
+                })}
+              </div>
+            )}
             {scoreGateMode !== 'OK' && (
               <div style={{ marginBottom: '12px', padding: '10px 12px', borderRadius: '8px', background: scoreGateMode === 'BLOCKED' ? '#FEF2F2' : '#FFFBEB', color: scoreGateMode === 'BLOCKED' ? '#B91C1C' : '#B45309', fontSize: '13px', fontWeight: 600 }}>
                 {scoreGate.message} Điểm danh ở danh sách vận động viên tham gia.
@@ -1314,7 +1518,8 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
                       date={row.date}
                       session={row.session}
                       courtIds={row.courtIds}
-                      onChange={(courtIds) => updateScheduleRow(row.id, { courtIds })}
+                      heldMinutes={row.heldMinutes || 0}
+                      onChange={(courtIds, heldMinutes) => updateScheduleRow(row.id, { courtIds, heldMinutes })}
                       reloadToken={courtReload}
                     />
                     <button type="button" aria-label="Xóa dòng lịch sân" onClick={() => setField('schedule', form.schedule.filter((other) => other.id !== row.id))} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#94A3B8', display: 'flex', alignItems: 'center' }}>
@@ -1338,6 +1543,22 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
                 <div style={{ fontSize: '13px', color: '#64748B', fontWeight: 600, marginTop: '4px' }}>
                   {form.startDate ? `Mỗi ngày không trùng buổi. Chọn ${isPlayer ? 'cơ sở, ' : ''}bộ môn, ngày và buổi rồi bấm "Chọn sân". ${TEST_RULES ? 'Ca quá gần lúc gửi sẽ báo "Quá gần" khi chọn sân.' : 'Ngày có chọn sân phải cách lúc gửi ít nhất 96 giờ (4 ngày).'} Sân được giữ ngay khi gửi, Admin duyệt thì giữ hẳn cho giải.` : 'Chọn ngày bắt đầu trước.'}
                 </div>
+                {/* Môn không có thời lượng trận theo thể thức: BTC nhập để tính đủ / thiếu giờ sân (không gửi lên khi tạo giải) */}
+                {heldMinutes > 0 && !sportFormat?.estimatedMatchMinutes && (
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', color: '#475569', marginTop: '8px' }}>
+                    Phút mỗi trận để tính giờ sân
+                    <input type="number" min={MATCH_MINUTES_MIN} max={MATCH_MINUTES_MAX} value={createMatchMinutesInput} onChange={(event) => setCreateMatchMinutesInput(event.target.value)} style={{ ...inputStyle, width: '96px' }} />
+                  </label>
+                )}
+                {capacityWanted && (
+                  <CapacityNotice
+                    capacity={capacityLoad.key === capacityKey && capacityParams === wantedKey ? capacityLoad.data : null}
+                    error={capacityLoad.key === capacityKey ? capacityLoad.error : ''}
+                    loading
+                    onPickFormat={(format) => setField('format', format)}
+                    style={{ marginTop: '8px' }}
+                  />
+                )}
                 {scheduleConflicts.length > 0 && (
                   <div style={{ marginTop: '8px', padding: '10px 12px', borderRadius: '8px', background: '#FEF2F2', border: '1px solid #FECACA', color: '#991B1B', fontSize: '13px', display: 'grid', gap: '2px' }}>
                     <strong>{scheduleConflicts.length} ca vừa có người đặt hoặc đang được giữ. Vui lòng chọn lại sân:</strong>

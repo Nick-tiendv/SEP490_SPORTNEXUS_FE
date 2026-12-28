@@ -16,7 +16,9 @@ const isFootball = (name) => /bong da|futsal|football|soccer/.test(fold(name))
 // onSubmit(payload, note) trả Promise; payload đúng body PUT /matches/{id}/score. withNote: hiện ô ghi chú (khiếu nại).
 // requireCheckIn: trận chưa có kết quả thì chỉ nhập tỉ số khi cả hai bên đã điểm danh (trọng tài), xem checkInGate.
 // isGroupStage: trận vòng bảng (true / false; null = không biết). Vòng bảng được hòa thì không hiện hiệp phụ / luân lưu.
-export default function MatchScoreModal({ matchId, title = 'Nhập tỉ số', submitLabel = 'Lưu tỉ số', withNote = false, requireCheckIn = false, isGroupStage = null, onSubmit, onClose }) {
+// selfReport: đấu thủ tự báo tỉ số (POST /score-report): chỉ thi đấu bình thường, không có xử thắng / bỏ cuộc.
+// Lỗi 409 (người khác vừa thao tác trên trận): giữ hộp thoại, tải lại trận để người dùng xem rồi gửi lại.
+export default function MatchScoreModal({ matchId, title = 'Nhập tỉ số', submitLabel = 'Lưu tỉ số', withNote = false, requireCheckIn = false, isGroupStage = null, selfReport = false, onSubmit, onClose }) {
   const match = useApi(() => getMatch(matchId), [matchId], { initialData: null })
   const m = match.data
   // Chi tiết trận có participant1CheckedIn / participant2CheckedIn (điểm danh theo trận) thì không cần tải danh sách người tham gia
@@ -79,7 +81,12 @@ export default function MatchScoreModal({ matchId, title = 'Nhập tỉ số', s
     try {
       await onSubmit(payload, note.trim())
     } catch (err) {
-      toast.error(err?.message || 'Không lưu được tỉ số.')
+      if (err?.status === 409) {
+        toast.warning(`${err.message} Trận vừa được tải lại, kiểm tra rồi gửi lại nếu cần.`)
+        match.refresh()
+      } else {
+        toast.error(err?.message || 'Không lưu được tỉ số.')
+      }
     } finally {
       setBusy(false)
     }
@@ -107,11 +114,15 @@ export default function MatchScoreModal({ matchId, title = 'Nhập tỉ số', s
                 {gate.message} Điểm danh ở tab “Điểm danh” của giải.
               </div>
             )}
-            <label className="snx-field">Kết quả
-              <select className="snx-select" value={resultType} disabled={gateMode !== 'OK'} onChange={(e) => setResultType(e.target.value)}>
-                {RESULT_TYPES.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-              </select>
-            </label>
+            {selfReport
+              ? <div className="snx-alert snx-alert--info">Nhập điểm theo thứ tự trên: cột trái luôn là {m.participant1Name || 'bên 1'}, kể cả khi bạn là bên 2. Đối thủ xác nhận thì kết quả được chốt.</div>
+              : (
+                <label className="snx-field">Kết quả
+                  <select className="snx-select" value={resultType} disabled={gateMode !== 'OK'} onChange={(e) => setResultType(e.target.value)}>
+                    {RESULT_TYPES.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                  </select>
+                </label>
+              )}
             {resultType !== 'WALKOVER' && (
               <div className="snx-field">
                 <span>Tỉ số từng {periodLabel.toLowerCase()} ({m.participant1Name || 'Bên 1'} – {m.participant2Name || 'Bên 2'}){maxPoints ? ` · tối đa ${maxPoints} điểm / ${periodLabel.toLowerCase()}` : ''}</span>

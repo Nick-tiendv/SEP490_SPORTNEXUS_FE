@@ -10,16 +10,20 @@ export const hasTeam = (match, name) => Boolean(name) && sideNames(match).includ
 
 const isDone = (match) => /FINISH|COMPLETE/i.test(match.status) || Boolean(match.winnerId || match.winnerName) || match.isDraw
 
-// bye | done | live | upcoming. BE chưa có trạng thái "đang đấu" cho trận: đã tới giờ, đủ 2 bên, chưa có kết quả = đang đấu
+// bye | done | confirming | live | called | due | upcoming. Trận đang đá vẫn là SCHEDULED: đọc liveState.
+// Xét PENDING_CONFIRM trước liveState vì trận chờ xác nhận tỉ số vẫn còn liveState.
 export function matchState(match, now = Date.now()) {
   if (match.isBye) return 'bye'
   if (isDone(match)) return 'done'
-  if (/PROGRESS|ONGOING|LIVE/i.test(match.status)) return 'live'
+  if (String(match.status).toUpperCase() === 'PENDING_CONFIRM') return 'confirming'
+  if (match.liveState === 'IN_PLAY') return 'live'
+  if (match.liveState === 'CALLED') return 'called'
   const start = Date.parse(match.time)
-  if (match.a?.name && match.b?.name && Number.isFinite(start) && start <= now) return 'live'
-  return 'upcoming'
+  return match.liveState === 'READY' && Number.isFinite(start) && start <= now ? 'due' : 'upcoming'
 }
-export const STATE_LABEL = { bye: 'Miễn đấu', done: 'Kết thúc', live: 'Đang đấu', upcoming: 'Sắp đấu' }
+export const STATE_LABEL = {
+  bye: 'Miễn đấu', done: 'Kết thúc', confirming: 'Chờ xác nhận tỉ số', live: 'Đang đấu', called: 'Mời ra sân', due: 'Tới giờ', upcoming: 'Sắp đấu',
+}
 
 // Tỉ số từng bên: các hiệp (bỏ hiệp luân lưu) và luân lưu nếu có
 export function scoreOf(match) {

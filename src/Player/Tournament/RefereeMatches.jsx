@@ -3,6 +3,7 @@ import { toast } from 'sonner'
 import { checkInTournament, getMatch, previewTournamentCheckIn, updateMatchScore } from '../../api/player/tournamentApi.js'
 import MatchScoreModal from '../../components/common/MatchScoreModal.jsx'
 import TournamentQrCheckIn from '../../components/common/TournamentQrCheckIn.jsx'
+import LiveScorer from '../../components/tournament/LiveScorer.jsx'
 
 const dateTime = (value) => (value ? new Date(value).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : 'Chưa xếp giờ')
 // SCORER đã gộp vào REFEREE (BE). CHECKIN: nhân sự điểm danh (BE 01/12)
@@ -12,6 +13,8 @@ const isCheckInStaff = (m) => roleOf(m) === 'CHECKIN'
 const isReferee = (m) => ['REFEREE', 'SCORER'].includes(roleOf(m))
 // Tỉ số trọng tài đã nhập: khóa, không nhập / sửa lại được
 const locked = (m) => m.scoredByReferee === true && String(m.status).toUpperCase() === 'FINISHED'
+// Nút ghi điểm trực tiếp theo liveState của my-staff-matches
+const LIVE_ACTION = { READY: 'Bắt đầu ghi điểm', CALLED: 'Bắt đầu ghi điểm', IN_PLAY: 'Ghi điểm tiếp' }
 
 // Điểm danh của nhân sự điểm danh (BE 01/12: chỉ BTC, Admin, nhân sự CHECKIN; trọng tài không còn điểm danh).
 // Quét mã QR của trận (TM-…) → kiểm tra trước (preview) để đối chiếu ảnh → Điểm danh.
@@ -93,6 +96,7 @@ function MatchCheckIn({ matches, onChanged }) {
 // Hết giải thì danh sách rỗng, tài khoản trở lại như người chơi thường.
 export default function RefereeMatches({ matches }) {
   const [scoring, setScoring] = useState(null)
+  const [liveId, setLiveId] = useState(null) // trận đang mở màn ghi điểm trực tiếp
   const [openId, setOpenId] = useState(null) // giải đang mở
   // Trận miễn đấu tự có kết quả, không có gì để nhập
   const list = (matches.data || []).filter((m) => !/miễn đấu/i.test(m.roundName || ''))
@@ -197,6 +201,12 @@ export default function RefereeMatches({ matches }) {
                 {!finished(m) && m.participant2CheckedIn === false && m.participant2Name && <span className="snx-badge snx-badge--amber">{m.participant2Name} chưa điểm danh</span>}
               </div>
             </div>
+            {/* Ghi điểm từng pha: READY / CALLED chưa đá, IN_PLAY đang đá; không có liveState (chưa đủ 2 bên / đã xong) thì ẩn */}
+            {!finished(m) && LIVE_ACTION[String(m.liveState || '').toUpperCase()] && (
+              <button type="button" className="snx-btn snx-btn--secondary snx-btn--sm" onClick={() => setLiveId(m.matchId)}>
+                {LIVE_ACTION[String(m.liveState).toUpperCase()]}
+              </button>
+            )}
             <button
               type="button"
               className="snx-btn snx-btn--primary snx-btn--sm"
@@ -210,6 +220,7 @@ export default function RefereeMatches({ matches }) {
         ))}
       </div>
       </>)}
+      {liveId && <LiveScorer matchId={liveId} onClose={() => { setLiveId(null); matches.refresh?.() }} onFinished={() => matches.refresh?.()} />}
       {scoring && (
         <MatchScoreModal
           matchId={scoring.matchId}

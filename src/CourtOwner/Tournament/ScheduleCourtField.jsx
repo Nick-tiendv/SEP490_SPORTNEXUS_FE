@@ -2,9 +2,15 @@ import { useEffect, useRef, useState } from 'react'
 import { getCourtAvailability } from '../../api/owner/tournamentApi.js'
 import { formatTime } from '../shared.js'
 
+// Tổng phút các ca của những sân trong ids (list: kết quả court-availability)
+const minutesOf = (ids, list) => list
+  .filter((court) => ids.includes(String(court.courtId)))
+  .reduce((sum, court) => sum + (court.slots || []).reduce((total, slot) => total + Math.max(0, Math.round((Date.parse(slot.endTime) - Date.parse(slot.startTime)) / 60000)), 0), 0)
+
 // Ô chọn sân của 1 dòng "Lịch sân cần dùng": nút "Chọn sân" mở cửa sổ checkbox (GET /tournaments/court-availability).
 // Đổi cơ sở / môn / ngày / buổi hoặc reloadToken tăng (sau lỗi 409) thì tải lại và bỏ các sân đã tick không còn trống.
-export default function ScheduleCourtField({ facilityId, categoryId, date, session, courtIds, onChange, reloadToken = 0 }) {
+// onChange(courtIds, heldMinutes): heldMinutes = tổng phút các ca của những sân đã tick (sân chọn được là sân còn trống mọi ca), để báo đủ / thiếu giờ sân
+export default function ScheduleCourtField({ facilityId, categoryId, date, session, courtIds, heldMinutes = 0, onChange, reloadToken = 0 }) {
   const ready = Boolean(facilityId && categoryId && date && session)
   // Kết quả tải gần nhất kèm khóa (tham số + lần mở cửa sổ): khóa chưa khớp = đang tải
   const [result, setResult] = useState({ key: '', courts: null, error: '' })
@@ -16,8 +22,8 @@ export default function ScheduleCourtField({ facilityId, categoryId, date, sessi
   const courts = ready ? result.courts : null
   const error = result.key === key ? result.error : ''
   // Đọc giá trị mới nhất trong effect mà không tải lại mỗi lần tick
-  const latest = useRef({ courtIds, onChange })
-  useEffect(() => { latest.current = { courtIds, onChange } })
+  const latest = useRef({ courtIds, heldMinutes, onChange })
+  useEffect(() => { latest.current = { courtIds, heldMinutes, onChange } })
 
   useEffect(() => {
     // Chưa tick sân và chưa mở cửa sổ thì chưa cần gọi API
@@ -28,9 +34,11 @@ export default function ScheduleCourtField({ facilityId, categoryId, date, sessi
         if (!alive) return
         setResult({ key, courts: list, error: '' })
         const free = new Set(list.filter((court) => court.available).map((court) => String(court.courtId)))
-        const { courtIds: current, onChange: change } = latest.current
+        const { courtIds: current, heldMinutes: held, onChange: change } = latest.current
         const keep = current.filter((id) => free.has(id))
-        if (keep.length !== current.length) change(keep)
+        // Đổi ngày / buổi thì số ca của sân đổi theo: báo lại tổng phút dù không bỏ sân nào
+        const minutes = minutesOf(keep, list)
+        if (keep.length !== current.length || minutes !== held) change(keep, minutes)
         setDraft((prev) => prev.filter((id) => free.has(id)))
       })
       .catch((err) => { if (alive) setResult({ key, courts: null, error: err.message }) })
@@ -42,7 +50,7 @@ export default function ScheduleCourtField({ facilityId, categoryId, date, sessi
   const toggle = (id) => setDraft((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
   // Mỗi lần mở cửa sổ đều tải lại để thấy tình trạng mới nhất
   const openPicker = () => { setDraft(courtIds); setOpen(true); setOpenCount((value) => value + 1) }
-  const apply = () => { onChange(draft); setOpen(false) }
+  const apply = () => { onChange(draft, minutesOf(draft, courts || [])); setOpen(false) }
 
   return (
     <>

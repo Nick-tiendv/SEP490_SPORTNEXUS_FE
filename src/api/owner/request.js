@@ -16,6 +16,7 @@ export const del = async url => unwrap((await apiClient.delete(url)).data)
 // Trả { data, message }: dùng khi message của BE có câu nhắc cần hiện nguyên văn
 // (vd "Lưu ý: ngày ... đã hết ca nên hệ thống sẽ tự sinh lại ca").
 const withMessage = body => ({ data: unwrap(body), message: body?.message || '' })
+export const getWithMessage = async (url, params) => withMessage((await apiClient.get(url, { params: clean(params) })).data)
 export const postWithMessage = async (url, body) => withMessage((await apiClient.post(url, body)).data)
 export const putWithMessage = async (url, body) => withMessage((await apiClient.put(url, body)).data)
 export const delWithMessage = async url => withMessage((await apiClient.delete(url)).data)

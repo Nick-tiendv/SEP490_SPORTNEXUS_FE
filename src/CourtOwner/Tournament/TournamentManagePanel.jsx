@@ -12,6 +12,11 @@ import { confirmDialog } from '../../components/common/confirm.js'
 import { uploadImage } from '../../api/player/uploadApi.js'
 import { tournamentDocuments } from '../../api/admin/tournamentApi.js'
 import TournamentDocumentsField from './TournamentDocumentsField.jsx'
+import IncidentCenter from './IncidentCenter.jsx'
+import { getScheduleConflicts, getTournamentCapacity, getTournamentFacilities } from '../../api/tournamentOpsApi.js'
+import CapacityNotice from './CapacityNotice.jsx'
+import OperationsReport from './OperationsReport.jsx'
+import SecondaryFacilities from './SecondaryFacilities.jsx'
 import { documentsPayload, documentsToValue, missingDocumentError } from './tournamentDocuments.js'
 import { lookupAccountByPhone } from '../../api/player/bookingApi.js'
 import { addDays, formatDate, formatDateTime, formatTime, toDateKey, toTimeSpan } from '../shared.js'
@@ -223,6 +228,9 @@ function CourtScheduleView({ blocks, scheduled, matches }) {
   for (const b of blocks) if (b.startTime) dayOf(b.startTime).blocks.push(b)
   for (const s of scheduled) if (s.startTime && s.courtName) dayOf(s.startTime).matches.push(s)
   const byTime = (x, y) => new Date(x.startTime) - new Date(y.startTime)
+  // Giải ở từ 2 cơ sở: ghi tên cơ sở cạnh tên sân (2 cơ sở cùng có "Sân 1")
+  const multiFacility = new Set([...blocks, ...scheduled].map((x) => x.facilityName).filter(Boolean)).size > 1
+  const courtLabel = (x) => (multiFacility && x.facilityName ? `${x.facilityName} – ${x.courtName}` : x.courtName)
   const list = [...days.values()].sort((x, y) => x.key.localeCompare(y.key))
 
   if (!list.length) return <p className="snx-muted">Chưa giữ sân và chưa xếp trận nào.</p>
@@ -235,7 +243,7 @@ function CourtScheduleView({ blocks, scheduled, matches }) {
             <span className="snx-muted" style={{ fontSize: 13 }}>Sân đang giữ:</span>
             {day.blocks.length === 0
               ? <span className="snx-muted" style={{ fontSize: 13 }}>không có</span>
-              : day.blocks.sort(byTime).map((b) => <span key={`${b.courtId}|${b.startTime}`} className="snx-badge snx-badge--amber">{b.courtName} {formatTime(b.startTime)} – {formatTime(b.endTime)} ({b.slotCount} ca)</span>)}
+              : day.blocks.sort(byTime).map((b) => <span key={`${b.courtId}|${b.startTime}`} className="snx-badge snx-badge--amber">{courtLabel(b)} {formatTime(b.startTime)} – {formatTime(b.endTime)} ({b.slotCount} ca)</span>)}
           </div>
           {day.matches.length === 0 ? <p className="snx-muted" style={{ margin: 0, fontSize: 13 }}>Chưa xếp trận nào trong ngày.</p> : (
             <div className="snx-list">
@@ -244,7 +252,7 @@ function CourtScheduleView({ blocks, scheduled, matches }) {
                 return (
                   <div key={s.matchId} className="snx-list-item" style={{ padding: '6px 10px' }}>
                     <strong style={{ minWidth: 104 }}>{formatTime(s.startTime)} – {formatTime(s.endTime)}</strong>
-                    <span className="snx-badge snx-badge--blue">{s.courtName}</span>
+                    <span className="snx-badge snx-badge--blue">{courtLabel(s)}</span>
                     <span style={{ flex: 1, minWidth: 0 }}>
                       {s.roundName || m?.roundName ? <span className="snx-muted">{s.roundName || m.roundName}: </span> : null}
                       {m ? `${m.a?.name || 'Chờ xác định'} vs ${m.b?.name || 'Chờ xác định'}` : 'Trận đấu'}
@@ -265,7 +273,7 @@ function CourtScheduleView({ blocks, scheduled, matches }) {
 // giờ nghỉ giữa các trận chỉ dùng khi có số phút mỗi trận.
 // suggestedMinutes: thời lượng trận ước tính theo thể thức của giải (estimatedMatchMinutes), điền sẵn làm gợi ý
 function AutoScheduleModal({ busy, suggestedMinutes, onClose, onSubmit }) {
-  const [form, setForm] = useState({ matchMinutes: suggestedMinutes ? String(Math.min(MATCH_MINUTES_MAX, Math.max(MATCH_MINUTES_MIN, suggestedMinutes))) : '', startFrom: '', breakMinutes: '' })
+  const [form, setForm] = useState({ matchMinutes: suggestedMinutes ? String(Math.min(MATCH_MINUTES_MAX, Math.max(MATCH_MINUTES_MIN, suggestedMinutes))) : '', startFrom: '', breakMinutes: '', minRestMinutes: '', includeLaterRounds: false })
   const submit = (event) => {
     event.preventDefault()
     const minutes = form.matchMinutes === '' ? null : Number(form.matchMinutes)
@@ -278,8 +286,13 @@ function AutoScheduleModal({ busy, suggestedMinutes, onClose, onSubmit }) {
       toast.error(`Giờ nghỉ giữa các trận từ 0 đến ${BREAK_MINUTES_MAX} phút.`)
       return
     }
+    const minRestMinutes = form.minRestMinutes === '' ? null : Number(form.minRestMinutes)
+    if (minRestMinutes !== null && !(Number.isInteger(minRestMinutes) && minRestMinutes >= 0 && minRestMinutes <= BREAK_MINUTES_MAX)) {
+      toast.error(`Nghỉ tối thiểu của mỗi người từ 0 đến ${BREAK_MINUTES_MAX} phút.`)
+      return
+    }
     // <input type="datetime-local"> trả giờ địa phương không kèm múi giờ: đổi sang ISO
-    onSubmit({ matchMinutes: minutes, startFrom: form.startFrom ? new Date(form.startFrom).toISOString() : null, breakMinutes })
+    onSubmit({ matchMinutes: minutes, startFrom: form.startFrom ? new Date(form.startFrom).toISOString() : null, breakMinutes, minRestMinutes, includeLaterRounds: form.includeLaterRounds })
   }
 
   return (
@@ -308,6 +321,18 @@ function AutoScheduleModal({ busy, suggestedMinutes, onClose, onSubmit }) {
             <input className="snx-input" type="number" min={0} max={BREAK_MINUTES_MAX} placeholder={form.matchMinutes === '' ? 'Nhập số phút mỗi trận trước' : 'Bỏ trống: không nghỉ'} disabled={form.matchMinutes === ''} value={form.breakMinutes} onChange={(e) => setForm({ ...form, breakMinutes: e.target.value })} />
             <span className="snx-muted" style={{ fontSize: 13 }}>Khoảng trống giữa 2 trận liền nhau trên cùng sân. Ví dụ 30 phút + nghỉ 15 phút: 8:00, 8:45, 9:30…</span>
           </label>
+          <label className="snx-field">
+            <span className="snx-label">Nghỉ tối thiểu của mỗi người (phút, không bắt buộc)</span>
+            <input className="snx-input" type="number" min={0} max={BREAK_MINUTES_MAX} placeholder="Bỏ trống: theo cấu hình của hệ thống" value={form.minRestMinutes} onChange={(e) => setForm({ ...form, minRestMinutes: e.target.value })} />
+            <span className="snx-muted" style={{ fontSize: 13 }}>Khoảng nghỉ ít nhất giữa 2 trận của cùng một người, tính cả trận ở giải khác. Khác cơ sở thì hệ thống cộng thêm thời gian di chuyển.</span>
+          </label>
+          <label className="snx-row" style={{ gap: 8, alignItems: 'flex-start', cursor: 'pointer' }}>
+            <input type="checkbox" checked={form.includeLaterRounds} onChange={(e) => setForm({ ...form, includeLaterRounds: e.target.checked })} style={{ marginTop: 3 }} />
+            <span>
+              <span className="snx-label" style={{ display: 'block' }}>Xếp luôn giờ dự kiến cho các vòng sau</span>
+              <span className="snx-muted" style={{ fontSize: 13 }}>Các trận chưa biết đấu thủ cũng được giữ sân và giờ dự kiến, để đấu thủ biết trước lịch nếu đi tiếp.</span>
+            </span>
+          </label>
         </div>
         <div className="snx-modal-foot">
           <button type="button" className="snx-btn snx-btn--ghost" onClick={onClose}>Hủy</button>
@@ -316,6 +341,62 @@ function AutoScheduleModal({ busy, suggestedMinutes, onClose, onSubmit }) {
       </form>
     </div>
   )
+}
+
+// GET /tournaments/{id}/schedule-conflicts (docs BE FE_LUONG_GIAI_DAU_MOI_DOT_2_5.md mục 3.3): ERROR tô đỏ, WARNING tô vàng.
+// relatedMatchId có thể là trận của giải khác nên chỉ trận của giải này có nút Sửa
+const CONFLICT_TYPES = {
+  PLAYER_OVERLAP: 'Trùng giờ đấu thủ',
+  SHORT_REST: 'Nghỉ chưa đủ',
+  COURT_OVERLAP: 'Trùng sân',
+  COURT_NOT_HELD: 'Sân không còn giữ',
+  ROUND_ORDER: 'Sai thứ tự vòng',
+  REFEREE_OVERLAP: 'Trùng giờ trọng tài',
+  REFEREE_CONFLICT: 'Trọng tài liên quan',
+}
+const isConflictError = (item) => String(item.severity).toUpperCase() === 'ERROR'
+
+function ScheduleConflicts({ conflicts, canFix, onFix }) {
+  const list = conflicts.data || []
+  const errors = list.filter(isConflictError).length
+  return (
+    <>
+      <div className="snx-row" style={{ margin: '18px 0 8px' }}>
+        <h3 className="snx-card-title" style={{ fontSize: 15 }}>Xung đột lịch</h3>
+        {list.length > 0 && <span className="snx-muted" style={{ fontSize: 13 }}>{errors} lỗi, {list.length - errors} cảnh báo</span>}
+        <span className="snx-spacer" />
+        <button type="button" className="snx-btn snx-btn--ghost snx-btn--sm" onClick={conflicts.refresh} disabled={conflicts.loading}>
+          <span className="material-symbols-outlined" style={{ fontSize: 18 }}>refresh</span>Kiểm tra lại
+        </button>
+      </div>
+      {conflicts.error && <div className="snx-alert snx-alert--error">{conflicts.error}</div>}
+      {!conflicts.error && !list.length && <p className="snx-muted" style={{ margin: 0 }}>{conflicts.loading && !conflicts.data ? 'Đang kiểm tra lịch…' : 'Lịch không có xung đột.'}</p>}
+      {list.length > 0 && (
+        <div className="snx-list">
+          {list.map((item, index) => {
+            const error = isConflictError(item)
+            return (
+              <div key={`${item.type}|${item.matchId}|${item.relatedMatchId || ''}|${index}`} className="snx-list-item"
+                style={{ borderLeft: `4px solid ${error ? '#dc2626' : '#f59e0b'}`, background: error ? '#fef2f2' : '#fffbeb', gap: 10 }}>
+                <span className={`snx-badge snx-badge--${error ? 'red' : 'amber'}`}>{error ? 'Lỗi' : 'Cảnh báo'}</span>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: 14 }}>{item.message}</div>
+                  <div className="snx-muted" style={{ fontSize: 13 }}>{[CONFLICT_TYPES[String(item.type).toUpperCase()] || item.type, item.roundName].filter(Boolean).join(' · ')}</div>
+                </div>
+                {canFix(item.matchId) && <button type="button" className="snx-btn snx-btn--secondary snx-btn--sm" onClick={() => onFix(item.matchId)}>Sửa</button>}
+              </div>
+            )
+          })}
+        </div>
+      )}
+    </>
+  )
+}
+
+// Xếp tay: BE chặn (400) trùng giờ, chỉ cảnh báo nghỉ chưa đủ / không kịp di chuyển giữa 2 cơ sở (data.warnings[])
+const toastWithWarnings = (text, warnings) => {
+  if (warnings?.length) toast.warning(`${text} Lưu ý: ${warnings.join('; ')}.`, { duration: 10000 })
+  else toast.success(text)
 }
 
 // ISO -> giá trị cho <input type="datetime-local"> (giờ máy người dùng)
@@ -338,7 +419,7 @@ function RescheduleModal({ match, current, onClose, onDone }) {
     setBusy(true)
     try {
       const r = await rescheduleMatch(match.id, { startTime: new Date(startTime).toISOString() })
-      toast.success(`Đã dời trận sang ${formatDateTime(r?.startTime)}${r?.courtName ? ` tại ${r.courtName}` : ''}.`)
+      toastWithWarnings(`Đã dời trận sang ${formatDateTime(r?.startTime)}${r?.courtName ? ` tại ${r.courtName}` : ''}.`, r?.warnings)
       onDone()
       onClose()
     } catch (error) {
@@ -379,7 +460,9 @@ function RescheduleModal({ match, current, onClose, onDone }) {
 
 // courtIds: các sân con của giải (sân có ca giữ cho giải / đang có trận); currentCourtId: sân trận đang xếp.
 // Trận đã xếp chỉ đổi sang sân của giải; giải chỉ có 1 sân thì chỉ đổi giờ trên sân đó (BE chặn tương tự)
-function AssignCourtModal({ match, tournamentId, facilityId, courtIds = [], currentCourtId = '', onClose, onAssigned }) {
+// secondaryFacilities: cơ sở phụ đã đồng ý [{ facilityId, facilityName, slots[] }]. Lịch ca của cơ sở phụ chỉ chủ cơ sở đó xem được,
+// nên với cơ sở phụ dùng các ca giải đang giữ ở đó (slots của yêu cầu thuê), bỏ ca đã có trận khác (scheduled)
+function AssignCourtModal({ match, tournamentId, facilityId, courtIds = [], currentCourtId = '', secondaryFacilities = [], scheduled = [], onClose, onAssigned }) {
   const rescheduling = !!currentCourtId
   const singleCourt = rescheduling && new Set([...courtIds, currentCourtId]).size <= 1
   const allowedCourt = (courtId) => !rescheduling || (singleCourt ? String(courtId) === currentCourtId : courtIds.includes(String(courtId)))
@@ -389,7 +472,20 @@ function AssignCourtModal({ match, tournamentId, facilityId, courtIds = [], curr
   const [tab, setTab] = useState('slot')
   const [custom, setCustom] = useState({ courtId: '', startTime: '', endTime: '' })
   const [busy, setBusy] = useState(false)
-  const day = useApi(() => getFacilitySlots(facilityId, date), [facilityId, date])
+  // Trận đang ở cơ sở phụ thì mở sẵn cơ sở đó
+  const [facility, setFacility] = useState(() => String(secondaryFacilities.find((f) => match.facilityName && f.facilityName === match.facilityName)?.facilityId || facilityId || ''))
+  const secondary = secondaryFacilities.find((f) => String(f.facilityId) === facility)
+  const mainDay = useApi(() => getFacilitySlots(facilityId, date), [facilityId, date], { enabled: !secondary })
+  const overlaps = (slot, courtId) => scheduled.some((m) => String(m.matchId) !== String(match.id) && String(m.courtId) === String(courtId)
+    && Date.parse(m.startTime) < Date.parse(slot.endTime) && Date.parse(slot.startTime) < Date.parse(m.endTime))
+  const secondaryCourts = secondary ? Object.values((secondary.slots || []).filter((slot) => toDateKey(slot.startTime) === date).reduce((acc, slot) => {
+    const key = String(slot.courtId)
+    acc[key] ??= { courtId: slot.courtId, courtName: slot.courtName, slots: [] }
+    acc[key].slots.push({ id: slot.courtSlotId, startTime: slot.startTime, endTime: slot.endTime, tournamentId, status: 'RESERVED', matchId: overlaps(slot, slot.courtId) ? 'other' : null })
+    return acc
+  }, {})) : []
+  const day = secondary ? { data: { courts: secondaryCourts }, loading: false, error: '' } : mainDay
+  const changeFacility = (value) => { setFacility(value); setSlotId(''); setCustom({ courtId: '', startTime: '', endTime: '' }) }
   const changeDate = (value) => { setDate(value); setSlotId(''); setCustom({ courtId: '', startTime: '', endTime: '' }) }
   // Chỉ ca chưa qua: ca đã giữ cho giải này hoặc ca còn trống.
   const options = (day.data?.courts || []).filter((c) => allowedCourt(c.courtId)).flatMap((c) => (c.slots || [])
@@ -423,7 +519,7 @@ function AssignCourtModal({ match, tournamentId, facilityId, courtIds = [], curr
     setBusy(true)
     try {
       const r = await assignMatchCourt(match.id, body)
-      toast.success(`Đã xếp ${r?.courtName || 'sân'} lúc ${formatDateTime(r?.startTime)}.`)
+      toastWithWarnings(`Đã xếp ${r?.courtName || 'sân'} lúc ${formatDateTime(r?.startTime)}.`, r?.warnings)
       onAssigned()
       onClose()
     } catch (error) {
@@ -444,6 +540,16 @@ function AssignCourtModal({ match, tournamentId, facilityId, courtIds = [], curr
           <button type="button" className="snx-btn snx-btn--ghost snx-btn--icon" onClick={onClose} aria-label="Đóng"><span className="material-symbols-outlined">close</span></button>
         </div>
         <div className="snx-stack" style={{ gap: 12 }}>
+          {secondaryFacilities.length > 0 && (
+            <label className="snx-field">
+              <span className="snx-label">Cơ sở</span>
+              <select className="snx-select" value={facility} onChange={(e) => changeFacility(e.target.value)}>
+                <option value={String(facilityId || '')}>Cơ sở chính</option>
+                {secondaryFacilities.map((f) => <option key={f.facilityId} value={String(f.facilityId)}>{f.facilityName}</option>)}
+              </select>
+              {secondary && <span className="snx-muted" style={{ fontSize: 13 }}>Chỉ các ca giải đang giữ ở cơ sở này. Cần thêm ca thì đặt sân tại cơ sở như bình thường.</span>}
+            </label>
+          )}
           <div className="snx-row">
             <button type="button" className="snx-btn snx-btn--secondary snx-btn--icon" onClick={() => changeDate(addDays(date, -1))} aria-label="Ngày trước"><span className="material-symbols-outlined">chevron_left</span></button>
             <input className="snx-input" style={{ width: 'auto' }} type="date" value={date} onChange={(e) => changeDate(e.target.value)} aria-label="Ngày thi đấu" />
@@ -780,7 +886,9 @@ function RegistrationDecision({ tournamentId, onDone, paysRent = false }) {
 
 // Quản lý thêm cho giải đang chọn: sửa thông tin, giữ / trả sân, xếp sân, nhân sự, trọng tài, bảng xếp hạng.
 // courtOnly: chủ sân xem giải người khác tổ chức tại sân mình, chỉ giữ / trả sân.
-export default function TournamentManagePanel({ tournament, child, rounds, facilityId, onChanged, mode = 'owner', courtOnly = false, suggestedMatchMinutes = null }) {
+// panel: tab đang mở của màn quản lý giải (TOURNAMENT_PANELS): overview | schedule | incidents | staff
+export default function TournamentManagePanel({ tournament, child, rounds, facilityId, onChanged, mode = 'owner', courtOnly = false, suggestedMatchMinutes = null, panel = 'schedule',
+  incidents = { data: null, error: '', loading: false }, onIncidentsRefresh = () => {}, onEnterScore = () => {}, onOpenPanel = () => {}, highlightMatchId = '' }) {
   // Người chơi làm BTC không giữ / trả sân được (court-blocks chỉ dành cho chủ sân / Admin)
   const canBlockCourts = mode !== 'player'
   const [editing, setEditing] = useState(false)
@@ -788,6 +896,23 @@ export default function TournamentManagePanel({ tournament, child, rounds, facil
   const [rescheduling, setRescheduling] = useState(null)
   const courts = useApi(() => getCourts(facilityId), [facilityId], { enabled: !!facilityId && canBlockCourts, initialData: [] })
   const schedule = useApi(() => getCourtSchedule(tournament.id), [tournament.id])
+  // Xung đột lịch: chỉ BTC xem được, chỉ khi đã có sơ đồ (chưa có trận thì không có gì để kiểm tra)
+  const hasMatches = (rounds || []).some((round) => (round.matches || []).some((m) => m.id))
+  const conflicts = useApi(() => getScheduleConflicts(tournament.id), [tournament.id], { enabled: !courtOnly && hasMatches && panel === 'schedule', initialData: null })
+  // Đủ / thiếu giờ sân (GET /tournaments/{id}/capacity): BE tự lấy phút mỗi trận theo thể thức môn;
+  // giải chưa có thì BTC nhập (capacityMinutes), sửa ô này để thử thời lượng khác
+  const [capacityMinutes, setCapacityMinutes] = useState('')
+  const capacityOpen = panel === 'schedule' && !['CANCELLED', 'FINISHED'].includes(String(tournament.status || '').toUpperCase())
+  const capacity = useApi(() => getTournamentCapacity(tournament.id, { matchMinutes: capacityMinutes ? Number(capacityMinutes) : undefined }),
+    [tournament.id, capacityMinutes], { enabled: capacityOpen && (!capacityMinutes || (Number(capacityMinutes) >= MATCH_MINUTES_MIN && Number(capacityMinutes) <= MATCH_MINUTES_MAX)) })
+  // Cơ sở phụ (BTC xem hết, có giá và ghi chú): khối Cơ sở phụ + ô chọn cơ sở khi xếp sân (chỉ cơ sở đã đồng ý)
+  const facilityRequests = useApi(() => getTournamentFacilities(tournament.id), [tournament.id], { enabled: !courtOnly && panel === 'schedule', initialData: [] })
+  const approvedFacilities = (facilityRequests.data || []).filter((r) => String(r.status).toUpperCase() === 'APPROVED')
+  const refreshSchedule = () => {
+    schedule.refresh()
+    if (!courtOnly && hasMatches) conflicts.refresh()
+    capacity.refresh()
+  }
   const staff = useApi(() => getTournamentStaff(tournament.id), [tournament.id], { enabled: !courtOnly, initialData: [] })
   const referees = (staff.data || []).filter((m) => String(m.role).toUpperCase() === 'REFEREE')
   const [scheduling, setScheduling] = useState(false)
@@ -800,10 +925,14 @@ export default function TournamentManagePanel({ tournament, child, rounds, facil
   const autoSchedule = async (options) => {
     setScheduling(true)
     try {
-      await autoScheduleTournament(child?.id || tournament.id, options)
-      toast.success('Đã tự xếp ca và đề xuất trọng tài cho các trận.')
+      const { data, message } = await autoScheduleTournament(child?.id || tournament.id, options)
+      // tentative: số trận vòng sau (chưa biết đấu thủ) chỉ có giờ dự kiến; message của BE không nhắc tới
+      const text = (message || 'Đã tự xếp ca và đề xuất trọng tài cho các trận.')
+        + (data?.tentative > 0 ? ` Trong đó ${data.tentative} trận vòng sau mới có giờ dự kiến, chờ biết đấu thủ.` : '')
+      if (data?.unscheduled > 0 || data?.missingReferee > 0) toast.warning(text)
+      else toast.success(text)
       setAutoOpen(false)
-      schedule.refresh()
+      refreshSchedule()
       onChanged()
     } catch (error) {
       toast.error(error.message)
@@ -811,13 +940,15 @@ export default function TournamentManagePanel({ tournament, child, rounds, facil
       setScheduling(false)
     }
   }
-  // BE chưa trả trọng tài đã phân của trận: nhớ những gì vừa phân trong phiên này để ô chọn hiện đúng
+  // Trọng tài đã phân lấy từ officials[] của sơ đồ; assigned giữ lựa chọn vừa đổi cho tới khi sơ đồ tải lại
   const [assigned, setAssigned] = useState({})
+  const officialOf = (m) => assigned[m.id] ?? String(m.officials?.[0]?.staffId ?? '')
   const setOfficial = async (match, staffId) => {
     try {
       await assignMatchOfficials(match.id, staffId ? [staffId] : [])
       setAssigned((prev) => ({ ...prev, [match.id]: staffId }))
       toast.success(staffId ? 'Đã phân trọng tài.' : 'Đã bỏ trọng tài.')
+      conflicts.refresh()
       onChanged()
     } catch (error) {
       toast.error(error.message)
@@ -843,6 +974,7 @@ export default function TournamentManagePanel({ tournament, child, rounds, facil
       toast.error(`${error.message} (đã phân ${ok}/${targets.length} trận)`)
     } finally {
       setRandomizing(false)
+      conflicts.refresh()
       onChanged()
     }
   }
@@ -854,31 +986,63 @@ export default function TournamentManagePanel({ tournament, child, rounds, facil
   const blockedCourtIds = new Set(blocks.map((b) => String(b.courtId)))
   // Sân con của giải: có ca giữ cho giải hoặc đang có trận của giải
   const tournamentCourtIds = [...new Set([...blockedCourtIds, ...scheduled.map((x) => String(x.courtId || '')).filter(Boolean)])]
+  // Xung đột lịch theo trận (tô dòng trong bảng xếp sân); Sửa: trận đã có sân thì dời giờ, chưa có thì xếp sân
+  const conflictsOf = (matchId) => (conflicts.data || []).filter((item) => String(item.matchId) === String(matchId))
+  const matchById = (matchId) => matches.find((m) => String(m.id) === String(matchId))
+  const fixMatch = (match) => (slotOf(match) ? setRescheduling(match) : setAssigning(match))
+  // Giải ở từ 2 cơ sở: ghi tên cơ sở cạnh tên sân
+  const multiFacility = new Set([...blocks, ...scheduled].map((x) => x.facilityName).filter(Boolean)).size > 1
   // Sân / giờ của trận: sơ đồ chưa có thì lấy từ lịch sân
   const slotOf = (m) => {
-    if (m.court) return { court: m.court, time: m.time }
+    const label = (facilityName, court) => (multiFacility && facilityName ? `${facilityName} – ${court}` : court)
+    if (m.court) return { court: label(m.facilityName, m.court), time: m.time }
     const s = scheduled.find((x) => String(x.matchId) === String(m.id))
-    return s?.courtName ? { court: s.courtName, time: s.startTime } : null
+    return s?.courtName ? { court: label(s.facilityName, s.courtName), time: s.startTime } : null
   }
 
   return (
     <div className="snx-card" style={{ marginBottom: 24 }}>
-      <div className="snx-row" style={{ marginBottom: 12 }}>
-        <h2 className="snx-card-title">Quản lý giải & lịch sân</h2>
-        <span className="snx-spacer" />
-        {!closed && !courtOnly && <button type="button" className="snx-btn snx-btn--secondary snx-btn--sm" onClick={() => setEditing(true)}><span className="material-symbols-outlined" style={{ fontSize: 18 }}>edit</span>Sửa thông tin giải</button>}
-      </div>
-      <div className="snx-form-grid" style={{ marginBottom: 16 }}>
-        <div><div className="snx-muted">Thi đấu</div><strong>{tournament.startDate ? `${formatDate(tournament.startDate)} – ${formatDate(tournament.endDate)}` : 'Chưa đặt ngày'}</strong></div>
-        <div><div className="snx-muted">Hạn đăng ký</div><strong>{tournament.registrationDeadline ? formatDateTime(tournament.registrationDeadline) : '—'}</strong></div>
-      </div>
+      {panel === 'overview' && (
+        <>
+          <div className="snx-row" style={{ marginBottom: 12 }}>
+            <h2 className="snx-card-title">Thông tin giải</h2>
+            <span className="snx-spacer" />
+            {!closed && !courtOnly && <button type="button" className="snx-btn snx-btn--secondary snx-btn--sm" onClick={() => setEditing(true)}><span className="material-symbols-outlined" style={{ fontSize: 18 }}>edit</span>Sửa thông tin giải</button>}
+          </div>
+          <div className="snx-form-grid">
+            <div><div className="snx-muted">Thi đấu</div><strong>{tournament.startDate ? `${formatDate(tournament.startDate)} – ${formatDate(tournament.endDate)}` : 'Chưa đặt ngày'}</strong></div>
+            <div><div className="snx-muted">Hạn đăng ký</div><strong>{tournament.registrationDeadline ? formatDateTime(tournament.registrationDeadline) : '—'}</strong></div>
+          </div>
+          {!courtOnly && child && childStatus === 'OPEN' && shortOfPlayers && <div style={{ marginTop: 16 }}><RegistrationDecision tournamentId={child.id} onDone={onChanged} paysRent={mode === 'player'} /></div>}
+        </>
+      )}
 
-      {!courtOnly && child && childStatus === 'OPEN' && shortOfPlayers && <RegistrationDecision tournamentId={child.id} onDone={onChanged} paysRent={mode === 'player'} />}
-
+      {panel === 'schedule' && <>
+      {!closed && (
+        <div style={{ marginBottom: 18 }}>
+          <div className="snx-row" style={{ marginBottom: 8 }}>
+            <h3 className="snx-card-title" style={{ fontSize: 15 }}>Giờ sân cần dùng</h3>
+            <span className="snx-spacer" />
+            <label className="snx-row" style={{ gap: 6, fontSize: 13 }}>
+              <span className="snx-muted">Phút mỗi trận</span>
+              <input className="snx-input" type="number" min={MATCH_MINUTES_MIN} max={MATCH_MINUTES_MAX} style={{ width: 96 }}
+                placeholder={suggestedMatchMinutes ? String(suggestedMatchMinutes) : 'Nhập'} value={capacityMinutes} onChange={(e) => setCapacityMinutes(e.target.value)} aria-label="Phút mỗi trận để tính giờ sân" />
+            </label>
+          </div>
+          {capacityMinutes && !(Number(capacityMinutes) >= MATCH_MINUTES_MIN && Number(capacityMinutes) <= MATCH_MINUTES_MAX)
+            ? <div className="snx-alert snx-alert--warning">Phút mỗi trận từ {MATCH_MINUTES_MIN} đến {MATCH_MINUTES_MAX}.</div>
+            : <CapacityNotice capacity={capacity.data} error={capacity.error} loading={capacity.loading}
+              note={String(tournament.status || '').toUpperCase() === 'OPEN' ? 'Đang mở đăng ký nên tính theo số suất tối đa; chốt danh sách xong thì tính theo số đấu thủ thật.' : ''} />}
+        </div>
+      )}
+      {/* Cơ sở phụ: chỉ khi giải đã được duyệt (BE chặn 400 trước đó); Admin không xin được */}
+      {!courtOnly && String(tournament.approvalStatus || '').toUpperCase() === 'APPROVED' && (
+        <SecondaryFacilities tournament={tournament} requests={facilityRequests} canRequest={!closed} onChanged={() => { refreshSchedule(); onChanged() }} />
+      )}
       {!closed && canBlockCourts && (
         <>
           <h3 className="snx-card-title" style={{ fontSize: 15, marginBottom: 8 }}>Giữ khung giờ sân cho giải</h3>
-          <CourtBlockForm key={tournament.id} tournamentId={tournament.id} courts={courts.data || []} startDate={tournament.startDate} endDate={tournament.endDate} blockedCourtIds={blockedCourtIds} rentedLocked={tournament.isOrganizer === false && String(tournament.approvalStatus || '').toUpperCase() === 'APPROVED'} onDone={schedule.refresh} />
+          <CourtBlockForm key={tournament.id} tournamentId={tournament.id} courts={courts.data || []} startDate={tournament.startDate} endDate={tournament.endDate} blockedCourtIds={blockedCourtIds} rentedLocked={tournament.isOrganizer === false && String(tournament.approvalStatus || '').toUpperCase() === 'APPROVED'} onDone={refreshSchedule} />
         </>
       )}
 
@@ -889,6 +1053,7 @@ export default function TournamentManagePanel({ tournament, child, rounds, facil
 
       {!courtOnly && child && matches.length > 0 && (
         <>
+          <ScheduleConflicts conflicts={conflicts} canFix={(matchId) => !closed && !!matchById(matchId)} onFix={(matchId) => fixMatch(matchById(matchId))} />
           <div className="snx-row" style={{ margin: '18px 0 8px' }}>
             <h3 className="snx-card-title" style={{ fontSize: 15 }}>Xếp sân & trọng tài</h3>
             <span className="snx-spacer" />
@@ -905,14 +1070,22 @@ export default function TournamentManagePanel({ tournament, child, rounds, facil
                 {matches.map((m) => {
                   const done = ['FINISHED', 'COMPLETED'].includes(String(m.status).toUpperCase())
                   const slot = slotOf(m)
+                  const issues = conflictsOf(m.id)
+                  const hasError = issues.some(isConflictError)
                   return (
-                    <tr key={m.id}>
+                    <tr key={m.id} style={issues.length ? { background: hasError ? '#fef2f2' : '#fffbeb' } : undefined}>
                       <td>{m.roundName || `Vòng ${m.round}`}</td>
-                      <td>{m.a?.name || 'Chờ xác định'} vs {m.b?.name || 'Chờ xác định'}</td>
+                      <td>
+                        {m.a?.name || 'Chờ xác định'} vs {m.b?.name || 'Chờ xác định'}
+                        {issues.length > 0 && (
+                          <span className="material-symbols-outlined" title={issues.map((item) => item.message).join('\n')} aria-label={`${issues.length} xung đột lịch`}
+                            style={{ fontSize: 18, verticalAlign: 'middle', marginLeft: 6, color: hasError ? '#dc2626' : '#d97706' }}>{hasError ? 'error' : 'warning'}</span>
+                        )}
+                      </td>
                       <td>{slot ? `${slot.court} • ${formatDateTime(slot.time)}` : <span className="snx-muted">Chưa xếp</span>}</td>
                       <td>
                         {!done && !closed && referees.length > 0 ? (
-                          <select className="snx-select" style={{ minWidth: 140 }} value={assigned[m.id] || ''} onChange={(e) => setOfficial(m, e.target.value)} aria-label="Phân trọng tài">
+                          <select className="snx-select" style={{ minWidth: 140 }} value={officialOf(m)} onChange={(e) => setOfficial(m, e.target.value)} aria-label="Phân trọng tài">
                             <option value="">— Chọn —</option>
                             {referees.map((r) => <option key={r.id || r.staffId} value={r.id || r.staffId}>{r.fullName}</option>)}
                           </select>
@@ -934,17 +1107,38 @@ export default function TournamentManagePanel({ tournament, child, rounds, facil
           </div>
         </>
       )}
+      </>}
 
-      {!courtOnly && <ComplaintsSection tournamentId={tournament.id} onChanged={onChanged} />}
+      {panel === 'incidents' && !courtOnly && <>
+        <IncidentCenter
+          tournamentId={tournament.id}
+          incidents={incidents}
+          highlightMatchId={highlightMatchId}
+          onRefresh={onIncidentsRefresh}
+          onEnterScore={onEnterScore}
+          // Trận đã có sân / giờ thì dời giờ, chưa có thì xếp sân
+          onReschedule={(matchId) => {
+            const match = matchById(matchId)
+            if (match) fixMatch(match)
+            else toast.error('Không tìm thấy trận trong sơ đồ, hãy tải lại trang.')
+          }}
+          onOpenSchedule={() => onOpenPanel('schedule')}
+          onOpenComplaints={() => document.getElementById('match-complaints')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+          onChanged={() => { refreshSchedule(); onChanged() }}
+        />
+        <div id="match-complaints"><ComplaintsSection tournamentId={tournament.id} onChanged={() => { onIncidentsRefresh(); onChanged() }} /></div>
+      </>}
 
-      {!courtOnly && <StaffSection tournamentId={tournament.id} staff={staff.data || []} onChanged={staff.refresh} closed={closed} />}
+      {panel === 'report' && <OperationsReport key={tournament.id} tournamentId={tournament.id} ownerView={courtOnly} />}
+
+      {panel === 'staff' && !courtOnly && <StaffSection tournamentId={tournament.id} staff={staff.data || []} onChanged={staff.refresh} closed={closed} />}
 
       {editing && <EditInfoModal tournament={tournament} isPlayer={mode === 'player'} onClose={() => setEditing(false)} onSaved={onChanged} />}
       {autoOpen && <AutoScheduleModal busy={scheduling} suggestedMinutes={suggestedMatchMinutes} onClose={() => setAutoOpen(false)} onSubmit={autoSchedule} />}
       {rescheduling && (() => {
         const s = scheduled.find((x) => String(x.matchId) === String(rescheduling.id))
         const current = { court: s?.courtName || rescheduling.court, startTime: s?.startTime || rescheduling.time, endTime: s?.endTime }
-        return <RescheduleModal match={rescheduling} current={current} onClose={() => setRescheduling(null)} onDone={() => { schedule.refresh(); onChanged() }} />
+        return <RescheduleModal match={rescheduling} current={current} onClose={() => setRescheduling(null)} onDone={() => { refreshSchedule(); onChanged() }} />
       })()}
       {assigning && (
         <AssignCourtModal
@@ -953,8 +1147,10 @@ export default function TournamentManagePanel({ tournament, child, rounds, facil
           facilityId={facilityId}
           courtIds={tournamentCourtIds}
           currentCourtId={String(scheduled.find((x) => String(x.matchId) === String(assigning.id))?.courtId || '')}
+          secondaryFacilities={approvedFacilities}
+          scheduled={scheduled}
           onClose={() => setAssigning(null)}
-          onAssigned={() => { schedule.refresh(); onChanged() }}
+          onAssigned={() => { refreshSchedule(); onChanged() }}
         />
       )}
     </div>
