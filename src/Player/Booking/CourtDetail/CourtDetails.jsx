@@ -13,7 +13,7 @@ import { FACILITY_SUSPENDED_TEXT, SLOT_LOCKING_TEXT, isFacilitySuspended, isSlot
 import { watchFacilitySlots } from '../../../api/realtimeHub.js'
 import { useRepeatBooking } from '../Recurring/useRepeatBooking.js'
 import RepeatBookingPanel from '../Recurring/RepeatBookingPanel.jsx'
-import { MAX_SLOTS_PER_BOOKING, tooManySlotsText } from '../slotLimit.js'
+import { maxSlotsPerBooking, tooManySlotsText } from '../slotLimit.js'
 import { useCurrentUser } from '../../../hooks/useCurrentUser.js'
 import { reviewPlayLine } from '../../../utils/facilityReview.js'
 import { sportStyle } from '../../Context/sportStyle.js'
@@ -323,7 +323,7 @@ function CourtDetails() {
     }
 
     const adding = !selectedSlots.some((s) => s.id === slot.id)
-    if (adding && !otherSport(selectedSlots, court.sportName) && selectedSlots.length >= MAX_SLOTS_PER_BOOKING) {
+    if (adding && !otherSport(selectedSlots, court.sportName) && selectedSlots.length >= maxSlotsPerBooking()) {
       toast.warning(tooManySlotsText(selectedSlots.length + 1))
       return
     }
@@ -355,7 +355,7 @@ function CourtDetails() {
     if (avail.length === 0) return
     const keptNow = otherSport(selectedSlots, activeCourt.sportName) ? [] : selectedSlots
     const total = keptNow.length + avail.filter((s) => !keptNow.some((p) => p.id === s.id)).length
-    if (total > MAX_SLOTS_PER_BOOKING) {
+    if (total > maxSlotsPerBooking()) {
       toast.warning(tooManySlotsText(total))
       return
     }
@@ -538,7 +538,7 @@ function CourtDetails() {
     // Đặt định kỳ: gửi thêm ca của các ngày lặp lại (BE nhận courtSlotIds nhiều ngày, lỗi 1 ca thì hủy cả đơn)
     const allIds = [...baseIds, ...repeatSlots.map((s) => s.id).filter((id) => GUID_REGEX.test(id))]
     const recurring = repeat.recurring
-    if (allIds.length > MAX_SLOTS_PER_BOOKING) {
+    if (allIds.length > maxSlotsPerBooking()) {
       toast.warning(tooManySlotsText(allIds.length))
       return
     }

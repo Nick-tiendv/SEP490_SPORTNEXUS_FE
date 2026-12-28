@@ -4,9 +4,8 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { QRCodeSVG } from 'qrcode.react'
 import { toast } from 'sonner'
 import { useAuth } from '../../context/authContext.js'
+import { useRules } from '../../hooks/useRules.js'
 import {
-  DEPOSIT_MAX,
-  DEPOSIT_MIN,
   DEPOSIT_STATUS,
   TRANSACTION_TYPES,
   VOUCHER_STATUS,
@@ -97,6 +96,8 @@ export default function WalletEscrow() {
   const navigate = useNavigate()
   const location = useLocation()
   const { isMockSession, isAuthenticated } = useAuth()
+  // Hạn mức nạp do Admin cấu hình (WalletMinDeposit / WalletMaxDeposit)
+  const { WalletMinDeposit: DEPOSIT_MIN, WalletMaxDeposit: DEPOSIT_MAX } = useRules()
 
   // Màn cần quay lại sau khi nạp (vd: màn đặt sân)
   const returnTarget = useMemo(() => {
@@ -112,7 +113,7 @@ export default function WalletEscrow() {
   const initialAmount = useMemo(() => {
     if (!rawSuggestedAmount) return 100000
     return Math.min(DEPOSIT_MAX, Math.max(DEPOSIT_MIN, Math.ceil(rawSuggestedAmount / 1000) * 1000))
-  }, [rawSuggestedAmount])
+  }, [rawSuggestedAmount, DEPOSIT_MAX, DEPOSIT_MIN])
 
   /* ------------------------------ Ví ------------------------------ */
   const [wallet, setWallet] = useState(null)

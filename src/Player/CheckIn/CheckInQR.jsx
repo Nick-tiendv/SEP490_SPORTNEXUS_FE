@@ -15,7 +15,9 @@ import { sportStyle } from '../Context/sportStyle.js'
 import { resolveBookingPlayWindow } from '../../api/player/bookingApi.js'
 import { vnDateKey } from '../../utils/vnTime.js'
 import { isValidEmail } from '../../utils/email.js'
-import { RECURRING_CANCEL_LOCKED_TEXT, isRecurringCancelLocked } from '../Booking/Recurring/recurringBooking.js'
+import { isRecurringCancelLocked, recurringCancelLockedText } from '../Booking/Recurring/recurringBooking.js'
+import { useRules } from '../../hooks/useRules.js'
+import { formatHours } from '../../utils/systemRules.js'
 import FacilityShop from '../Shop/FacilityShop.jsx'
 import TournamentMatchQrList from './TournamentMatchQrList.jsx'
 import TicketInfoPanel from './TicketInfoPanel.jsx'
@@ -161,6 +163,7 @@ function CheckInQR() {
 
   // Bước 1: Tải vé từ API qr-ticket tương ứng (lấy mã QR cố định một lần cho từng vé)
   const currentUser = useCurrentUser()
+  const rules = useRules()
   const loadKey = `${ticketType}|${searchParams.toString()}|${currentUser.id || 'anon'}`
   const prevUserIdRef = useRef(currentUser.id)
   useEffect(() => {
@@ -423,7 +426,7 @@ function CheckInQR() {
   // Mã QR bị làm mờ và vô hiệu hóa khi sân đã được check-in hoặc đã vượt quá giờ mà không người chơi nào check-in (hoặc đã hủy)
   const isQrDisabled = checkInDone || isExpiredNoCheckIn || isCancelled
 
-  // Gói định kỳ còn dưới 48h tới giờ chơi: khóa nút Hủy (BE trả 400)
+  // Gói định kỳ còn dưới mốc hủy muộn tới giờ chơi: khóa nút Hủy (BE trả 400)
   const recurringCancelLocked = ticketType === 'booking' && !isCancelled && isRecurringCancelLocked(ticketData?.isRecurring, ticketData?.startAt, nowMs)
   const cancelDisabled = isQrDisabled || recurringCancelLocked
 
@@ -1946,7 +1949,7 @@ function CheckInQR() {
                   : isExpiredNoCheckIn
                   ? 'Sân đã vượt quá giờ thi đấu mà không ai check-in (Không thể hủy đơn)'
                   : recurringCancelLocked
-                  ? RECURRING_CANCEL_LOCKED_TEXT
+                  ? recurringCancelLockedText()
                   : 'Mức hoàn Điểm hiện trong hộp xác nhận trước khi hủy'
               }
             >
@@ -1961,7 +1964,7 @@ function CheckInQR() {
                   : isExpiredNoCheckIn
                   ? 'Đã quá giờ (Không thể hủy)'
                   : recurringCancelLocked
-                  ? 'Gói định kỳ: không hủy được dưới 48h'
+                  ? `Gói định kỳ: không hủy được dưới ${formatHours(rules.BookingCancelLateRefundHours)}`
                   : 'Hủy đơn'}
               </span>
             </button>

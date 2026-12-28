@@ -23,7 +23,7 @@ import {
   releaseBookingHold,
 } from '../../../api/player/bookingApi.js'
 import { cancelLfg, describeLfgCancelResult } from '../../../api/player/lfgApi.js'
-import { LFG_POLICY, lfgRefundTier } from '../../LFG/lfgPolicy.js'
+import { LFG_POLICY, lfgRefundTier, refundTiersText } from '../../LFG/lfgPolicy.js'
 import {
   getWallet,
   getWalletVouchers,
@@ -35,13 +35,13 @@ import {
   savePendingDeposit,
   clearPendingDeposit,
   DEPOSIT_STATUS,
-  DEPOSIT_MIN,
-  DEPOSIT_MAX,
 } from '../../../api/player/walletApi.js'
 import { eloText, fairPlayScoreOf, usePlayerStanding } from '../../../hooks/usePlayerStanding.js'
-import { RECURRING_CANCEL_LOCKED_TEXT, bulkDiscount, isRecurringCancelLocked } from '../Recurring/recurringBooking.js'
+import { bulkDiscount, isRecurringCancelLocked, recurringCancelLockedText } from '../Recurring/recurringBooking.js'
 import { BulkDiscountNote } from '../Recurring/BulkDiscount.jsx'
 import CancelRefundPreview from '../CancelRefundPreview.jsx'
+import { useRules } from '../../../hooks/useRules.js'
+import { formatMinutes } from '../../../utils/systemRules.js'
 import { parseVnTime, secondsUntil, splitShares } from '../splitBooking.js'
 import { confirmNoScheduleConflict } from '../scheduleConflicts.js'
 import { askTopUp, handleInsufficientBalance, isInsufficientBalance, topUpInfoOf } from '../../Wallet/insufficientBalance.js'
@@ -164,6 +164,8 @@ const EMPTY_STATE = {}
 
 function SplitPayment() {
   const currentUser = useCurrentUser()
+  const rules = useRules()
+  const { WalletMinDeposit: DEPOSIT_MIN, WalletMaxDeposit: DEPOSIT_MAX } = rules
   // Elo & Fair Play thật của người đặt (thẻ thông tin + vé)
   const standing = usePlayerStanding()
   const navigate = useNavigate()
@@ -263,7 +265,7 @@ function SplitPayment() {
   // Giảm giá đặt gói: cơ sở bật + đơn từ 4 ca thì FE trừ 10% (BE tính lại khi đặt). orderAmount = số phải trả cả đơn.
   // Gói định kỳ (cùng ca, cùng sân, cùng thứ, ≥ 4 tuần liên tiếp): giảm giá nếu cơ sở bật, không cho chia tiền
   const isPackage = Boolean(state.bulkPackage)
-  // Ca đầu tiên của gói (sớm nhất trong các ca đã chọn): dùng cho luật khóa hủy 48h của gói định kỳ
+  // Ca đầu tiên của gói (sớm nhất trong các ca đã chọn): dùng cho luật khóa hủy sát giờ của gói định kỳ
   const packageFirstStart = (Array.isArray(state.selectedSlots) ? state.selectedSlots : [])
     .map((s) => s?.startTime)
     .filter(Boolean)
@@ -388,7 +390,7 @@ function SplitPayment() {
 
   // Trạng thái đơn: PENDING | PAID | CHECKED_IN | CANCELLED
   const [bookingStatus, setBookingStatus] = useState('PAID')
-  const [deadlineSeconds, setDeadlineSeconds] = useState(30 * 60) // 30 phút theo Bước 2
+  const [deadlineSeconds, setDeadlineSeconds] = useState(rules.BookingSplitPaymentMinutes * 60) // hạn góp tiền do Admin cấu hình
   const [isPayingRemaining, setIsPayingRemaining] = useState(false)
 
   // Kiểm tra vé QR có đã check-in hoặc quá giờ chưa check-in hay không
@@ -1231,7 +1233,7 @@ function SplitPayment() {
         setQrToken(ticketTokenValue)
 
         // Đơn chia tiền hay đơn thường do BE quyết định (data.isSplitPayment). Hạn góp theo paymentDeadline của BE:
-        // 30 phút từ lúc tạo, hoặc giờ bắt đầu ca nếu sớm hơn.
+        // BookingSplitPaymentMinutes từ lúc tạo, hoặc giờ bắt đầu ca nếu sớm hơn.
         const isSplitBooking = paymentMode === 'split' && createdBooking?.isSplitPayment === true
         const deadlineAt = parseVnTime(createdBooking?.paymentDeadline)
         const deadlineText = Number.isFinite(deadlineAt)
@@ -1239,7 +1241,7 @@ function SplitPayment() {
           : ''
         if (isSplitBooking) {
           setBookingStatus('PENDING')
-          setDeadlineSeconds(secondsUntil(createdBooking?.paymentDeadline) ?? 30 * 60)
+          setDeadlineSeconds(secondsUntil(createdBooking?.paymentDeadline) ?? rules.BookingSplitPaymentMinutes * 60)
         } else {
           setBookingStatus('PAID')
           if (paymentMode === 'split') {
@@ -1264,7 +1266,7 @@ function SplitPayment() {
                 : 'Đặt sân thành công',
               message: `Bạn đã giữ chỗ tại ${courtName} (${subCourt}).`,
               details: isSplitBooking
-                ? `Hạn góp: ${deadlineText || '30 phút'} • Người tạo đã đóng ${formatVnd(payableAmount)} • Đang chờ bạn bè góp`
+                ? `Hạn góp: ${deadlineText || formatMinutes(rules.BookingSplitPaymentMinutes)} • Người tạo đã đóng ${formatVnd(payableAmount)} • Đang chờ bạn bè góp`
                 : `Khung giờ: ${slotTime} • Mã vé: #${ticketTokenValue}`,
               time: 'Vừa xong',
               unread: true,
@@ -1341,7 +1343,7 @@ function SplitPayment() {
 
     setIsSubmitting(true)
     try {
-      // Giới hạn nạp tối thiểu 10.000đ, tối đa 50.000.000đ
+      // Giới hạn nạp theo quy tắc Admin (WalletMinDeposit / WalletMaxDeposit)
       const depositAmount = Math.min(DEPOSIT_MAX, Math.max(DEPOSIT_MIN, Math.round(targetAmount)))
       const depRes = await createDeposit({ amount: depositAmount })
       const orderCode = depRes?.orderCode
@@ -2405,7 +2407,7 @@ Xem vé QR: ${window.location.origin}/qr-pass`
                       </span>
                     </div>
                     <div className="sp-status-desc">
-                      Người tạo đã thanh toán phần của mình ({formatVnd(payableAmount)}). Hạn góp Điểm cho bạn bè là 30 phút. Quá hạn mà chưa đủ thì hệ thống sẽ tự động hủy đơn và hoàn 100% Điểm cho mọi người đã đóng.
+                      Người tạo đã thanh toán phần của mình ({formatVnd(payableAmount)}). Hạn góp Điểm cho bạn bè là {formatMinutes(rules.BookingSplitPaymentMinutes)}. Quá hạn mà chưa đủ thì hệ thống sẽ tự động hủy đơn và hoàn 100% Điểm cho mọi người đã đóng.
                     </div>
 
                     {/* Danh sách người tham gia góp tiền */}
@@ -2808,13 +2810,13 @@ Xem vé QR: ${window.location.origin}/qr-pass`
               </div>
 
               {/* Nút Hủy đơn & hoàn tiền (Image 2: POST /api/v1/bookings/{id}/cancel).
-                  Gói định kỳ còn dưới 48h tới ca đầu tiên: khóa nút (BE trả 400). */}
+                  Gói định kỳ còn dưới mốc hủy muộn tới ca đầu tiên: khóa nút (BE trả 400). */}
               <button
                 type="button"
                 className="sp-btn-cancel-booking"
                 style={{ width: '100%' }}
                 disabled={isTicketQrDisabled || recurringCancelLocked}
-                title={recurringCancelLocked ? RECURRING_CANCEL_LOCKED_TEXT : undefined}
+                title={recurringCancelLocked ? recurringCancelLockedText() : undefined}
                 onClick={handleOpenCancelModal}
               >
                 <span className="material-symbols-outlined">event_busy</span>
@@ -2826,7 +2828,7 @@ Xem vé QR: ${window.location.origin}/qr-pass`
                       : isTicketExpiredNoCheckIn
                         ? 'Đã quá giờ thi đấu (Không thể hủy)'
                         : recurringCancelLocked
-                          ? RECURRING_CANCEL_LOCKED_TEXT
+                          ? recurringCancelLockedText()
                           : 'Hủy đơn đặt sân & Hoàn Điểm'}
                 </span>
               </button>
@@ -3083,7 +3085,7 @@ Xem vé QR: ${window.location.origin}/qr-pass`
             {(state.isLfg || state.cardId) && (
               <div style={{ padding: '10px 14px', background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: 12, fontSize: 13, color: '#1e40af', lineHeight: 1.5 }}>
                 ℹ️ <strong>Đơn gắn kèm kèo ghép LFG:</strong> hủy đơn sẽ hủy luôn kèo ghép.
-                {` Người tham gia được hoàn 100% và nhận mã giảm ${LFG_POLICY.hostCancelVoucherPercent}%; tiền sân của bạn hoàn ${lfgRefundTier(getHoursUntilMatch())?.percent ?? 0}% (từ 7 ngày 100%, từ 3 ngày 80%, từ 48 giờ 50%, dưới 48 giờ 0%) và bạn bị trừ ${LFG_POLICY.hostCancelFairPlay} điểm Fair Play.`}
+                {` Người tham gia được hoàn 100% và nhận mã giảm ${LFG_POLICY.hostCancelVoucherPercent}%; tiền sân của bạn hoàn ${lfgRefundTier(getHoursUntilMatch())?.percent ?? 0}% (${refundTiersText()}) và bạn bị trừ ${LFG_POLICY.hostCancelFairPlay} điểm Fair Play.`}
               </div>
             )}
 

@@ -1,8 +1,10 @@
 import apiClient, { normalizeApiError } from '../apiClient.js'
 import { readLocalAvatar } from './profileApi.js'
+import { getRules } from '../../utils/systemRules.js'
 
 export const COMMUNITY_ENDPOINT = '/api/v1/community'
-export const COMMENT_EDIT_WINDOW_MS = 15 * 60 * 1000 // 15 phút
+// Hạn sửa bình luận (CommentEditMinutes, Admin chỉnh)
+export const commentEditWindowMs = () => getRules().CommentEditMinutes * 60 * 1000
 const LOCAL_COMMENT_EDITS_KEY = 'sportnexus_comment_edits'
 const LOCAL_COMMENT_LIKES_KEY = 'sportnexus_comment_likes'
 
@@ -398,7 +400,7 @@ export async function createPostComment(postId, payload) {
 }
 
 /**
- * Cập nhật nội dung bình luận (chỉ cho phép trong vòng 15 phút kể từ lúc đăng)
+ * Cập nhật nội dung bình luận (chỉ cho phép trong hạn sửa bình luận kể từ lúc đăng)
  * PUT /api/v1/community/comments/{commentId}
  */
 export async function updatePostComment(commentId, content, createdAt = null) {
@@ -406,8 +408,8 @@ export async function updatePostComment(commentId, content, createdAt = null) {
   if (!content?.trim()) throw new Error('Nội dung không được để trống')
   if (createdAt) {
     const createdMs = parseCommunityTimeMs(createdAt)
-    if (createdMs > 0 && Date.now() - createdMs > COMMENT_EDIT_WINDOW_MS) {
-      throw new Error('Đã quá thời hạn 15 phút kể từ lúc đăng bình luận. Không thể chỉnh sửa bình luận này nữa.')
+    if (createdMs > 0 && Date.now() - createdMs > commentEditWindowMs()) {
+      throw new Error(`Đã quá thời hạn ${getRules().CommentEditMinutes} phút kể từ lúc đăng bình luận. Không thể chỉnh sửa bình luận này nữa.`)
     }
   }
   try {
@@ -474,5 +476,5 @@ export default {
   readCommentEditMeta,
   saveCommentEditMeta,
   parseCommunityTimeMs,
-  COMMENT_EDIT_WINDOW_MS,
+  commentEditWindowMs,
 }

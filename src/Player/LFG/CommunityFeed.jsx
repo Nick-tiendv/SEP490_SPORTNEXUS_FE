@@ -29,16 +29,17 @@ import { RecommendedLfgSection } from './RecommendedLfg.jsx'
 import LfgDetailModal from './LfgDetailModal.jsx'
 import LfgReasonPicker from './LfgReasonPicker.jsx'
 import { finalReason } from './lfgReason.js'
-import { LFG_POLICY, lfgRefundTier } from './lfgPolicy.js'
+import { LFG_POLICY, lfgRefundTier, refundTiersText } from './lfgPolicy.js'
+import { useRules } from '../../hooks/useRules.js'
+import { formatHours } from '../../utils/systemRules.js'
 import { parseVnTime } from '../Booking/splitBooking.js'
 import FacilityReviewAction from '../Rating/FacilityReviewAction.jsx'
 
 const TEAM_ONLY_CLAIM_TEXT = 'Kèo đội (Team vs Team): chỉ đội trưởng của một đội mới nhận được kèo này.'
-// Số liệu chính sách chỉ để hiển thị chữ (xem lfgPolicy.js)
-const { lockHours: LOCK_H, refundTiers: REFUND_TIERS, lateLeaveFairPlay: LATE_LEAVE_FP, hostCancelFairPlay: HOST_CANCEL_FP, hostCancelVoucherPercent: HOST_VOUCHER_PCT, checkInGraceMinutes: GRACE_MIN, noShowFairPlay: NO_SHOW_FP } = LFG_POLICY
 
 // Bảng tỉ lệ hoàn theo thời gian còn lại tới giờ chơi; tô đậm bậc đang áp dụng (hoursLeft)
 function RefundTierTable({ hoursLeft, lateNote }) {
+  useRules() // vẽ lại khi Admin đổi bậc hoàn
   const current = lfgRefundTier(hoursLeft)
   return (
     <table className="w-full text-[13px] border-collapse">
@@ -50,8 +51,8 @@ function RefundTierTable({ hoursLeft, lateNote }) {
         </tr>
       </thead>
       <tbody>
-        {REFUND_TIERS.map((tier) => {
-          const active = current === tier
+        {LFG_POLICY.refundTiers.map((tier) => {
+          const active = current?.label === tier.label
           return (
             <tr key={tier.label} className={`border-t border-gray-100 ${active ? 'bg-amber-100 font-bold text-amber-900' : 'text-gray-700'}`}>
               <td className="py-1 pr-2">{tier.label}{active ? ' (hiện tại)' : ''}</td>
@@ -315,6 +316,10 @@ const toFeedMatch = (card) => {
 }
 
 function CommunityFeed() {
+  // Số liệu chính sách chỉ để hiển thị chữ (xem lfgPolicy.js), theo quy tắc Admin cấu hình
+  const rules = useRules()
+  const LOCK_TEXT = formatHours(LFG_POLICY.lockHours)
+  const { lateLeaveFairPlay: LATE_LEAVE_FP, hostCancelFairPlay: HOST_CANCEL_FP, hostCancelVoucherPercent: HOST_VOUCHER_PCT, checkInGraceMinutes: GRACE_MIN, noShowFairPlay: NO_SHOW_FP } = LFG_POLICY
   const currentUser = useCurrentUser()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -1718,7 +1723,7 @@ function CommunityFeed() {
                 <div className="bg-[#FAFBF9] rounded-[20px] border border-gray-200 p-4 text-[13px] text-gray-600 flex items-start gap-2.5">
                   <span className="material-symbols-outlined text-[#15803D] text-[18px] shrink-0 mt-0.5">info</span>
                   <div>
-                    <span className="font-bold text-[#111827]">Quy chế Chủ Kèo (2.6):</span> Hệ thống tự đặt ca sân và trừ 100% tiền sân từ ví chủ kèo. Khi chủ kèo hủy kèo: người tham gia được hoàn 100% Điểm và nhận mã giảm {HOST_VOUCHER_PCT}%; tiền sân của chủ kèo hoàn theo thời gian còn lại (từ 7 ngày 100%, từ 3 ngày 80%, từ {LOCK_H} giờ 50%, dưới {LOCK_H} giờ 0%) và chủ kèo bị trừ {HOST_CANCEL_FP} điểm FairPlay.
+                    <span className="font-bold text-[#111827]">Quy chế Chủ Kèo (2.6):</span> Hệ thống tự đặt ca sân và trừ 100% tiền sân từ ví chủ kèo. Khi chủ kèo hủy kèo: người tham gia được hoàn 100% Điểm và nhận mã giảm {HOST_VOUCHER_PCT}%; tiền sân của chủ kèo hoàn theo thời gian còn lại ({refundTiersText()}) và chủ kèo bị trừ {HOST_CANCEL_FP} điểm FairPlay.
                   </div>
                 </div>
 
@@ -1984,7 +1989,7 @@ function CommunityFeed() {
                 <div className="bg-[#EAF7EE] rounded-[20px] border border-[#C6E7BE] p-4 text-[13px] text-[#1C3524] flex items-start gap-2.5">
                   <span className="material-symbols-outlined text-[#15803D] text-[18px] shrink-0 mt-0.5">verified_user</span>
                   <div>
-                    <span className="font-bold">Quy chế Người Tham Gia (2.6):</span> Tiền cọc được giữ an toàn trong ví Escrow của bạn và chỉ giải ngân cho chủ kèo khi check-in QR tại sân hoặc sau giờ chơi. Rời kèo được hoàn theo thời gian còn lại tới giờ chơi: từ 7 ngày 100%, từ 3 ngày 80%, từ {LOCK_H} giờ 50%, dưới {LOCK_H} giờ 0% và bị trừ {LATE_LEAVE_FP} điểm FairPlay; phần không được hoàn chuyển cho chủ kèo. Được rời kèo tới trước giờ chơi; đã check-in thì không rời được.
+                    <span className="font-bold">Quy chế Người Tham Gia (2.6):</span> Tiền cọc được giữ an toàn trong ví Escrow của bạn và chỉ giải ngân cho chủ kèo khi check-in QR tại sân hoặc sau giờ chơi. Rời kèo được hoàn theo thời gian còn lại tới giờ chơi: {refundTiersText()}; rời dưới {LOCK_TEXT} còn bị trừ {LATE_LEAVE_FP} điểm FairPlay; phần không được hoàn chuyển cho chủ kèo. Được rời kèo tới trước giờ chơi; đã check-in thì không rời được.
                   </div>
                 </div>
 
@@ -3128,7 +3133,7 @@ function CommunityFeed() {
                 <div className="flex items-center gap-2 text-rose-700">
                   <span className="material-symbols-outlined text-2xl">{isLocked ? 'gpp_bad' : 'warning'}</span>
                   <h3 className={`font-black text-base ${isLocked ? 'text-rose-800' : 'text-[#111827]'}`}>
-                    {isLocked ? `Hủy kèo sát giờ (dưới ${LOCK_H} giờ)` : 'Hủy kèo ghép?'}
+                    {isLocked ? `Hủy kèo sát giờ (dưới ${LOCK_TEXT})` : 'Hủy kèo ghép?'}
                   </h3>
                 </div>
                 <button
@@ -3146,7 +3151,7 @@ function CommunityFeed() {
                 >
                   <span className="material-symbols-outlined text-[20px] shrink-0 mt-0.5">report</span>
                   <div>
-                    <strong>Hủy kèo dưới {LOCK_H} giờ:</strong> Tiền sân của bạn <strong>không được hoàn (0%)</strong> và bạn bị trừ <strong>{HOST_CANCEL_FP} điểm FairPlay</strong>.
+                    <strong>Hủy kèo dưới {LOCK_TEXT}:</strong> Tiền sân của bạn <strong>không được hoàn (0%)</strong> và bạn bị trừ <strong>{HOST_CANCEL_FP} điểm FairPlay</strong>.
                   </div>
                 </div>
               )}
@@ -3300,7 +3305,7 @@ function CommunityFeed() {
                 <strong className="text-gray-900 block mb-1">
                   2. Cơ chế xử phạt huỷ slot &amp; No-show
                 </strong>
-                - Rời kèo: hoàn theo thời gian còn lại tới giờ chơi (từ 7 ngày 100%, từ 3 ngày 80%, từ {LOCK_H} giờ 50%, dưới {LOCK_H} giờ 0% và trừ {LATE_LEAVE_FP} điểm Fair Play).<br />
+                - Rời kèo: hoàn theo thời gian còn lại tới giờ chơi ({refundTiersText()}; rời dưới {LOCK_TEXT} trước giờ chơi bị trừ {LATE_LEAVE_FP} điểm Fair Play).<br />
                 - Vắng mặt: Không được hoàn Điểm.<br />
                 - Chủ kèo hủy kèo: người tham gia luôn được hoàn 100% và nhận mã giảm {HOST_VOUCHER_PCT}%.
               </div>
@@ -3712,13 +3717,13 @@ function CommunityFeed() {
                 </div>
                 <ul className="space-y-1.5 list-disc pl-5 text-gray-600 leading-relaxed">
                   <li>
-                    <strong className="text-red-700 font-bold">Dưới 30 điểm:</strong> Tài khoản bị cấm tham gia ghép trận (LFG) và không thể tạo kèo mới.
+                    <strong className="text-red-700 font-bold">Dưới {rules.FairPlayMinClaimScore} điểm:</strong> Tài khoản bị cấm tham gia ghép trận (LFG) và không thể tạo kèo mới.
                   </li>
                   <li>
-                    <strong className="text-gray-900 font-bold">Cơ chế tự hồi điểm:</strong> Điểm số sẽ tự động phục hồi dần theo thời gian cho đến khi đạt đủ <strong>40 điểm</strong>.
+                    <strong className="text-gray-900 font-bold">Cơ chế tự hồi điểm:</strong> Điểm số sẽ tự động phục hồi dần theo thời gian cho đến khi đạt đủ <strong>{rules.FairPlayRecoveryCap} điểm</strong>.
                   </li>
                   <li>
-                    <strong className="text-[#15803D] font-bold">Tích lũy trên 40 điểm:</strong> Muốn cộng điểm vượt mốc 40 điểm, bắt buộc người chơi phải tham gia thi đấu thực tế và được người chơi khác đánh giá tốt.
+                    <strong className="text-[#15803D] font-bold">Tích lũy trên {rules.FairPlayRecoveryCap} điểm:</strong> Muốn cộng điểm vượt mốc {rules.FairPlayRecoveryCap} điểm, bắt buộc người chơi phải tham gia thi đấu thực tế và được người chơi khác đánh giá tốt.
                   </li>
                   <li>
                     <strong className="text-red-700 font-bold">Vắng mặt hoặc trễ giờ:</strong> Không có mặt check-in hoặc đến trễ quá <strong>{GRACE_MIN} phút</strong> sẽ bị <strong>trừ {NO_SHOW_FP} điểm</strong>.
@@ -3779,10 +3784,10 @@ function CommunityFeed() {
                 </div>
                 <ul className="space-y-1.5 list-disc pl-5 text-gray-600 leading-relaxed">
                   <li>
-                    <strong className="text-gray-900 font-bold">Bậc hoàn theo thời gian còn lại tới giờ chơi:</strong> từ 7 ngày <strong>100%</strong>, từ 3 ngày <strong>80%</strong>, từ {LOCK_H} giờ <strong>50%</strong>, dưới {LOCK_H} giờ <strong>0%</strong>.
+                    <strong className="text-gray-900 font-bold">Bậc hoàn theo thời gian còn lại tới giờ chơi:</strong> {refundTiersText()}.
                   </li>
                   <li>
-                    <strong className="text-gray-900 font-bold">Người tham gia rời kèo:</strong> hoàn tiền cọc theo bậc trên; rời dưới {LOCK_H} giờ còn bị <strong>trừ {LATE_LEAVE_FP} điểm FairPlay</strong>. Phần không được hoàn chuyển cho chủ kèo.
+                    <strong className="text-gray-900 font-bold">Người tham gia rời kèo:</strong> hoàn tiền cọc theo bậc trên; rời dưới {LOCK_TEXT} còn bị <strong>trừ {LATE_LEAVE_FP} điểm FairPlay</strong>. Phần không được hoàn chuyển cho chủ kèo.
                   </li>
                   <li>
                     <strong className="text-red-700 font-bold">Chủ kèo hủy kèo:</strong> tiền sân hoàn theo bậc trên và bị <strong>trừ {HOST_CANCEL_FP} điểm FairPlay</strong>; người tham gia được hoàn 100% Điểm và nhận <strong>mã giảm {HOST_VOUCHER_PCT}%</strong>.
