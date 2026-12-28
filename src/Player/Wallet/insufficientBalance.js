@@ -3,11 +3,11 @@
 // thì <InsufficientBalanceListener /> chờ tiền vào ví rồi tự gọi lại thao tác đã lưu trong sessionStorage.
 import { toast } from 'sonner'
 import { createDeposit } from '../../api/player/walletApi.js'
+import { getRules } from '../../utils/systemRules.js'
 
 export const INSUFFICIENT_BALANCE = 'INSUFFICIENT_BALANCE'
 export const ASK_EVENT = 'snx_insufficient_balance_ask'
 export const PENDING_KEY = 'snx_topup_resume'
-const MIN_DEPOSIT = 10000
 
 export const isInsufficientBalance = (error) => error?.errorCode === INSUFFICIENT_BALANCE
 
@@ -16,7 +16,7 @@ export function topUpInfoOf(detail = {}) {
   const required = Number(detail.required) || 0
   const balance = Number(detail.balance) || 0
   const shortfall = Number(detail.shortfall) || Math.max(0, required - balance)
-  const minDeposit = Number(detail.minDeposit) || MIN_DEPOSIT
+  const minDeposit = Number(detail.minDeposit) || getRules().WalletMinDeposit
   return {
     required,
     balance,

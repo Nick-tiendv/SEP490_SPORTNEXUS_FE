@@ -317,10 +317,28 @@ export async function getCancellationReasons() {
 }
 
 /**
+ * Xem trước mức hoàn khi người tạo đơn hủy (bậc hoàn do Admin cấu hình, BE tính)
+ * GET /api/v1/bookings/{bookingId}/cancel-preview
+ * Không hủy được thì canCancel = false và message là lý do BE ghi sẵn.
+ * @param {string} bookingId - UUID đơn đặt sân
+ * @returns {Promise<{ canCancel: boolean, refundPercent: number, refundAmount: number, retainedAmount: number,
+ *   voucherWillBeReturned: boolean, cancelCount30d: number, bookingBannedUntil: string|null, message: string }>}
+ */
+export async function getCancelPreview(bookingId) {
+  if (!bookingId) throw new Error('bookingId không được để trống')
+  try {
+    const response = await apiClient.get(`${BOOKINGS_ENDPOINT}/${bookingId}/cancel-preview`)
+    const body = response.data
+    return { ...(body?.data || {}), message: body?.message || '' }
+  } catch (error) {
+    throw normalizeApiError(error)
+  }
+}
+
+/**
  * Hủy đơn đặt sân và hoàn tiền
  * POST /api/v1/bookings/{bookingId}/cancel
- * - Hủy trước giờ chơi >= 48h: hoàn 100%
- * - Hủy dưới 48h: không hoàn
+ * - Mức hoàn theo bậc BE (xem trước bằng getCancelPreview), không tự tính ở FE
  * - Đơn đã check-in (CHECKED_IN): không hủy được
  * - Đơn gắn kèo LFG: không hủy trực tiếp (phải hủy kèo qua POST /api/v1/lfgs/{cardId}/cancel)
  * @param {string} bookingId - UUID đơn đặt sân

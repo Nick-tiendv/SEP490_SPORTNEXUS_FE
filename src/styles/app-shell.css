@@ -410,6 +410,11 @@
   .snx-page-title { font-size: 22px; }
   .snx-page-header { padding: 16px; }
 }
+/* Điện thoại hẹp: thu khoảng cách để thanh trên không tràn ngang khi số dư ví dài */
+@media (max-width: 400px) {
+  .snx-topbar-actions { gap: 4px; }
+  .snx-user-button { padding-right: 3px; }
+}
 
 /* ---------- Ô "Cơ sở đang quản lý" trên sidebar Chủ sân ---------- */
 .snx-owner-facility { padding: 10px 12px; border: 1px solid rgba(45, 95, 63, .16); border-radius: 12px; background: linear-gradient(135deg, #eaf7ee 0%, #e0f5e6 100%); }
@@ -463,6 +468,35 @@
 }
 .snx-owner-bg.sport-animated-bg::before {
   background-image: linear-gradient(var(--snx-owner-veil), var(--snx-owner-veil)), url('/court-bg.svg');
+}
+/* Khu Người chơi và Chủ sân: sidebar xanh rừng cùng tông hero trang chủ; ô logo giữ nền trắng, liền dải với thanh trên cùng */
+:is(.snx-owner-bg, .snx-player) .snx-sidebar {
+  background: linear-gradient(180deg, #1b4a31 0%, #143a26 100%);
+  border-right: 0;
+  box-shadow: none;
+}
+:is(.snx-owner-bg, .snx-player) .snx-sidebar-top { background: #fff; }
+:is(.snx-owner-bg, .snx-player) .snx-sidebar-body { scrollbar-color: rgba(255, 255, 255, .28) transparent; }
+:is(.snx-owner-bg, .snx-player) .snx-sidebar-foot { border-top-color: rgba(255, 255, 255, .12); }
+:is(.snx-owner-bg, .snx-player) .snx-nav-title { color: #9dc4ac; }
+:is(.snx-owner-bg, .snx-player) .snx-nav-item { color: #e3f1e8; }
+:is(.snx-owner-bg, .snx-player) .snx-nav-item .material-symbols-outlined,
+:is(.snx-owner-bg, .snx-player) .snx-sidebar-toggle { color: #a9cdb7; }
+:is(.snx-owner-bg, .snx-player) .snx-nav-item:hover:not(.active),
+:is(.snx-owner-bg, .snx-player) .snx-sidebar-toggle:hover { background: rgba(255, 255, 255, .1); color: #fff; box-shadow: none; }
+:is(.snx-owner-bg, .snx-player) .snx-nav-item:hover:not(.active) .material-symbols-outlined { color: #bbf7d0; }
+:is(.snx-owner-bg, .snx-player) .snx-nav-item.active { background: #dcfce7; color: var(--snx-green-900); font-weight: 700; box-shadow: none; }
+:is(.snx-owner-bg, .snx-player) .snx-nav-item.active .material-symbols-outlined { color: var(--snx-green-600); }
+:is(.snx-owner-bg, .snx-player) .snx-nav-item.active::before { background: var(--snx-green-300); box-shadow: none; }
+:is(.snx-owner-bg, .snx-player) .snx-sidebar :is(a, button, select):focus-visible { outline-color: var(--snx-green-300) !important; }
+:is(.snx-owner-bg, .snx-player) .snx-sidebar-top :is(a, button):focus-visible { outline-color: var(--snx-green-600) !important; }
+.snx-owner-bg .snx-owner-facility { border-color: rgba(255, 255, 255, .16); background: rgba(255, 255, 255, .08); }
+.snx-owner-bg .snx-owner-facility-label { color: var(--snx-green-300); }
+.snx-owner-bg .snx-owner-facility-name { color: #fff; }
+.snx-owner-bg .snx-owner-facility-meta { color: #cfe6d8; }
+.snx-owner-bg .snx-owner-facility-meta > span.is-on { background: #4ade80; }
+@media (min-width: 1024px) {
+  :is(.snx-owner-bg, .snx-player).snx-sidebar-collapsed .snx-nav-title { color: transparent; background: rgba(255, 255, 255, .16); }
 }
 /* Khu Chủ sân: tên trang đã có trên thanh trên cùng (như khu Người chơi).
    Khung tiêu đề phẳng, ẩn nhãn nhỏ, tiêu đề (vẫn giữ cho trình đọc màn hình) và dòng giới thiệu;

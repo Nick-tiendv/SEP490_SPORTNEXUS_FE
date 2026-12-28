@@ -21,8 +21,9 @@ function Sprite({ asset, action }) {
 }
 
 // asset lấy từ MASCOT_ASSETS (mascotConfig.js): svg (cóc dựng sẵn theo kit), image hoặc sprite
-export default function MascotFigure({ asset, action }) {
+// skin: 'tet' | 'thuong' (mascotSkin trong mascotConfig.js), chỉ áp dụng cho cóc svg
+export default function MascotFigure({ asset, action, skin }) {
   if (asset.type === 'image') return <img className="snx-mascot__img" src={asset.src} alt="" draggable={false} />
   if (asset.type === 'sprite') return <Sprite asset={asset} action={action} />
-  return <MascotToad kit={asset.kit} sulk={action === 'sulk'} />
+  return <MascotToad kit={asset.kit} skin={skin} sulk={action === 'sulk'} />
 }

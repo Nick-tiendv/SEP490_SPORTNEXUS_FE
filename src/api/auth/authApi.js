@@ -58,7 +58,15 @@ export async function checkPhone(phone) {
 }
 
 // ---------- OTP số điện thoại: POST /api/auth/send-otp, /api/auth/verify-otp (type: REGISTER | FORGOT_PASSWORD) ----------
-// send-otp trả { phone, type, expiresInSeconds, devOtp } (devOtp chỉ có ở môi trường dev của BE)
+// send-otp trả { phone, type, expiresInSeconds, resendInSeconds, devOtp } (devOtp chỉ có ở môi trường dev của BE)
+
+// Thời gian chờ trước khi được gửi lại mã: resendInSeconds BE trả (Admin chỉnh OtpResendSeconds).
+// Gửi qua Firebase (không qua BE) hoặc BE cũ chưa trả trường này thì dùng mặc định của BE (60 giây).
+export const OTP_RESEND_DEFAULT_SECONDS = 60
+export const resendSecondsOf = (data) => {
+  const seconds = Math.round(Number(data?.resendInSeconds))
+  return Number.isFinite(seconds) && seconds > 0 ? seconds : OTP_RESEND_DEFAULT_SECONDS
+}
 export async function sendOtp(phone, type = 'REGISTER') {
   return validateResponse((await apiClient.post('/api/auth/send-otp', { phone, type }, { skipAuth: true })).data).data
 }

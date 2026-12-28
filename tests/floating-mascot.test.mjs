@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createMascotDirector, homePos, loadMascotPrefs, pickNewNotifications, pickRecentUnread, sizeFor } from '../src/components/mascot/mascotDirector.js'
-import { MASCOT_ASSETS, MASCOT_CONFIG, mascotLine, pickMascotAsset, roleKey } from '../src/components/mascot/mascotConfig.js'
+import { isTetSeason, MASCOT_ASSETS, MASCOT_CONFIG, mascotLine, mascotSkin, pickMascotAsset, roleKey } from '../src/components/mascot/mascotConfig.js'
 
 const memoryStorage = () => {
   const data = new Map()
@@ -25,6 +25,25 @@ test('mascot: câu chào có thêm câu theo môn của con đang hiện', () =>
   const lines = new Set(Array.from({ length: 40 }, (_, i) => mascotLine('greet', 'Player', { sport: 'badminton', rand: () => i / 40, hour: 20 })))
   assert.ok([...lines].some((l) => l.includes('🏸')))
   assert.ok([...lines].every((l) => l.startsWith('Chào buổi tối!')))
+})
+
+test('mascot: mùa Tết tính cả ngày đầu và ngày cuối, theo giờ địa phương', () => {
+  assert.equal(isTetSeason(new Date(2026, 11, 27, 23, 59, 59)), false, 'trước mùa')
+  assert.equal(isTetSeason(new Date(2026, 11, 28, 0, 0, 0)), true, 'ngày đầu')
+  assert.equal(isTetSeason(new Date(2027, 1, 6, 12)), true, 'mùng 1')
+  assert.equal(isTetSeason(new Date(2027, 1, 20, 23, 59, 59)), true, 'ngày cuối')
+  assert.equal(isTetSeason(new Date(2027, 1, 21, 0, 0, 0)), false, 'sau mùa')
+  assert.equal(isTetSeason(new Date(2026, 1, 6)), false, 'năm khác')
+})
+
+test('mascot: ?mascotSkin ép được skin, giá trị lạ thì tính theo ngày', () => {
+  const tet = new Date(2027, 1, 6)
+  const normal = new Date(2026, 10, 28)
+  assert.equal(mascotSkin({ date: tet }), 'tet')
+  assert.equal(mascotSkin({ date: normal }), 'thuong')
+  assert.equal(mascotSkin({ force: 'tet', date: normal }), 'tet')
+  assert.equal(mascotSkin({ force: 'thuong', date: tet }), 'thuong')
+  assert.equal(mascotSkin({ force: 'abc', date: normal }), 'thuong')
 })
 
 // Bộ hẹn giờ giả: chạy lần lượt từng timer theo thứ tự thời gian

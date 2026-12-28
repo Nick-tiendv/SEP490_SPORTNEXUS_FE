@@ -2,6 +2,8 @@
 
 Có 5 con cóc theo môn: bóng đá, cầu lông, bóng rổ, pickleball, tennis. **Mỗi phiên mở tab chọn ngẫu nhiên 1 con** (lưu ở sessionStorage `snx.mascot.asset`), giữ nguyên khi F5 và chuyển trang, đóng tab mở lại thì chọn con khác. Thêm `?mascot=tennis` (hoặc `football`, `badminton`, `basketball`, `pickleball`) vào URL để chọn đúng con khi thử.
 
+Dịp Tết (28/12/2026 đến hết 20/02/2027) cả 5 con tự mặc đồ Tết, xem mục "Đồ Tết".
+
 Cóc chạy vòng quanh màn hình ở phía Người chơi và Chủ sân. Có thông báo mới thì chạy về góc phải dưới, nhảy, vẫy tay và hiện bong bóng. Bấm vào bong bóng sẽ mở danh sách thông báo ở chuông.
 
 ## Hành vi
@@ -25,9 +27,26 @@ Khi đang dỗi mà có thông báo, cóc báo ngay tại chỗ đang đứng, k
 - `src/components/mascot/mascotDirector.js`: máy trạng thái (chạy, nghỉ, báo, kéo, dỗi). Là JS thuần, có test ở `tests/floating-mascot.test.mjs`.
 - `src/components/mascot/mascotConfig.js`: **chỗ duy nhất cần sửa** để đổi danh sách mascot (`MASCOT_ASSETS`), kích thước, nhịp chạy, góc đứng và câu thoại (theo vai trò và theo môn).
 - `src/components/mascot/MascotToad.jsx`: cóc SVG dùng chung 1 bộ khung + 5 bộ đồ (`KITS`: áo, quần, mũ / băng đô, băng cổ tay, vật cầm tay, vật dưới chân). Chân, tay, vật dưới chân tách riêng để animation; vợt nằm trong tay phải nên vung theo tay.
+- `src/components/mascot/mascotTetKits.jsx`: bộ đồ Tết của 5 con (`TET_KITS`), ghép vào cùng khung `MascotToad.jsx`.
 - `src/components/mascot/MascotFigure.jsx`: chọn cách vẽ theo kiểu: cóc SVG, ảnh tĩnh hoặc sprite sheet.
 - `src/components/mascot/useMascotNotification.js`: nguồn thông báo của mascot.
-- `public/mascot/toad-*.svg`: bản SVG gốc của từng con (để tham khảo hoặc dùng ở chế độ ảnh tĩnh).
+- `public/mascot/toad-*.svg`, `toad-*-tet.svg`: bản SVG gốc của từng con, đồ thường và đồ Tết (để tham khảo hoặc dùng ở chế độ ảnh tĩnh).
+
+## Đồ Tết
+
+| Con | Đồ Tết |
+|---|---|
+| `football` | Múa lân, tay trái cầm dây pháo |
+| `badminton` | Áo dài đỏ, khăn đóng, vợt và lì xì |
+| `basketball` | Thần Tài, thỏi vàng và xấp lì xì |
+| `pickleball` | Bánh chưng, vợt hình dê (Đinh Mùi 2027) |
+| `tennis` | Áo dài hồng, nón lá, vợt và cành đào |
+
+- Skin chỉ là lớp áo: con được chọn, câu thoại, kéo thả, dỗi và thông báo không đổi.
+- Khoảng ngày ở `TET_SEASON` trong `mascotConfig.js`, tính cả ngày đầu và ngày cuối theo ngày trên máy người dùng. Skin được chọn lúc tải trang. Năm sau cần đổi 2 ngày này.
+- Ép skin khi thử: `?mascotSkin=tet` hoặc `?mascotSkin=thuong`, dùng chung được với `?mascot=tennis` và `?mascotDemo=1`.
+- Khi dỗi, cóc cất đồ cầm ở cả hai tay, giữ áo và mũ. Mày, miệng, dấu giận dời theo trường `sulk` của từng bộ để không đè lên mũ và ria.
+- Khi báo tin, cả đồ thường và đồ Tết vẫy tay ở mức không khuất sau đầu: tay phải có cầm vật dùng `snx-m-wave`, tay không dùng `snx-m-wave-empty` (`mascot.css`).
 
 ## Đổi ảnh mascot
 

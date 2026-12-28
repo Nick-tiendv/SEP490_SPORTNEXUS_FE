@@ -5,7 +5,6 @@
   --oh-ink: #16201d;
   --oh-muted: #5b6b63;
   --oh-line: #dbe5df;
-  --oh-ground: var(--snx-owner-veil, #f4f7f5);
   --oh-green: #15803d;
   --oh-green-soft: #dcfce7;
   --oh-amber: #b45309;
@@ -36,8 +35,18 @@
 .oh-btn--ghost:hover { border-color: #fff; background: rgba(255, 255, 255, .16); }
 .oh-btn--icon { width: 44px; padding: 0; }
 
-/* Hero tràn mép: bù padding của .snx-page, lớp phủ xanh đậm cho chữ, 150px cuối tan vào nền trang */
-.oh-hero { position: relative; isolation: isolate; overflow: hidden; margin: -24px -28px 0; background: #0f2017; }
+/* Hero tràn mép: bù padding của .snx-page, lớp phủ xanh rừng cùng tông sidebar Chủ sân,
+   150px cuối trong suốt dần (mask) để lộ đúng nền trang */
+.oh-hero {
+  --oh-hero-fade: 150px;
+  position: relative; isolation: isolate; overflow: hidden; margin: -24px -28px 0; background: #1b4a31;
+  -webkit-mask-image: linear-gradient(0deg, transparent 0, rgba(0, 0, 0, .12) 40%, #000 100%), linear-gradient(#000, #000);
+  mask-image: linear-gradient(0deg, transparent 0, rgba(0, 0, 0, .12) 40%, #000 100%), linear-gradient(#000, #000);
+  -webkit-mask-size: 100% var(--oh-hero-fade), 100% calc(100% - var(--oh-hero-fade) + 1px);
+  mask-size: 100% var(--oh-hero-fade), 100% calc(100% - var(--oh-hero-fade) + 1px);
+  -webkit-mask-position: bottom, top; mask-position: bottom, top;
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+}
 .oh-hero-photo {
   position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; object-position: 65% 35%;
   animation: oh-hero-in 600ms ease both;
@@ -45,9 +54,8 @@
 .oh-hero::before {
   content: ''; position: absolute; inset: 0; z-index: -1;
   background:
-    linear-gradient(0deg, var(--oh-ground) 0%, color-mix(in srgb, var(--oh-ground) 85%, transparent) 56px, transparent 150px),
-    linear-gradient(90deg, rgba(9, 24, 15, .94) 0%, rgba(9, 24, 15, .8) 36%, rgba(9, 24, 15, .35) 66%, rgba(9, 24, 15, .12) 100%),
-    linear-gradient(0deg, rgba(9, 24, 15, .8) 150px, rgba(9, 24, 15, 0) 70%);
+    linear-gradient(90deg, rgba(27, 74, 49, .96) 0%, rgba(27, 74, 49, .86) 36%, rgba(27, 74, 49, .45) 66%, rgba(27, 74, 49, .3) 100%),
+    linear-gradient(0deg, rgba(27, 74, 49, .8) 150px, rgba(27, 74, 49, 0) 70%);
 }
 @keyframes oh-hero-in { from { opacity: 0; } to { opacity: 1; } }
 .oh-hero-inner {
@@ -223,10 +231,9 @@
 }
 @media (max-width: 720px) {
   .oh-hero::before {
-    background:
-      linear-gradient(0deg, var(--oh-ground) 0%, color-mix(in srgb, var(--oh-ground) 85%, transparent) 40px, transparent 110px),
-      linear-gradient(0deg, rgba(9, 24, 15, .9) 0%, rgba(9, 24, 15, .72) 100%);
+    background: linear-gradient(0deg, rgba(27, 74, 49, .92) 0%, rgba(27, 74, 49, .78) 100%);
   }
+  .oh-hero { --oh-hero-fade: 110px; }
   .oh-hero-inner { gap: 18px; padding: 28px 12px 110px; }
   .oh-wrap { margin-top: -40px; }
   .oh-hero h1 { font-size: 32px; }

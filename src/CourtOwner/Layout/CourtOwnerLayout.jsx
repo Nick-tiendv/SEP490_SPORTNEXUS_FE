@@ -6,6 +6,8 @@ import { AppFooter, AppSidebar, AppTopbar, SidebarNav, UserMenu } from '../../co
 import NotificationBell from '../../Player/Layout/NotificationBell.jsx'
 import FloatingMascot from '../../components/mascot/FloatingMascot.jsx'
 import { useLiveRefresh } from '../../hooks/useLiveRefresh.js'
+import { useRules } from '../../hooks/useRules.js'
+import { formatHours } from '../../utils/systemRules.js'
 import { FACILITY_STORAGE_KEY } from './ownerContext.js'
 
 const SIDEBAR_COLLAPSED_KEY = 'snx_owner_sidebar_collapsed'
@@ -55,6 +57,7 @@ const businessItems = [
 ]
 
 export default function CourtOwnerLayout() {
+  const rules = useRules()
   const location = useLocation()
   const [profile, setProfile] = useState(null)
   const [wallet, setWallet] = useState(null)
@@ -79,7 +82,7 @@ export default function CourtOwnerLayout() {
   const refreshProfile = useCallback(() => getMyProfile().then((data) => { setProfile(data); return data }), [])
   const refreshWallet = useCallback(() => getMyWallet().then((data) => { setWallet(data); return data }), [])
   // Có giao dịch mới (đặt sân, hoàn tiền…), quay lại tab → cập nhật số dư và điểm Fair Play trên thanh trên cùng
-  // (hủy đơn của khách < 48h bị trừ điểm Fair Play)
+  // (hủy đơn của khách dưới mốc hủy muộn bị trừ điểm Fair Play)
   useLiveRefresh(() => {
     refreshWallet().catch(() => {})
     refreshProfile().catch(() => {})
@@ -204,7 +207,7 @@ export default function CourtOwnerLayout() {
             <div key={item.id} className="snx-alert snx-alert--error" role="alert" style={{ marginBottom: 12, fontWeight: 600 }}>
               <span className="material-symbols-outlined" style={{ fontSize: 18 }}>gpp_maybe</span>
               <span>
-                {facilities.length > 1 ? `${item.name}: ` : ''}Cơ sở bị Tạm Ngưng do có Khiếu nại quá hạn 48h. Vui lòng phản hồi Admin để được mở lại.{' '}
+                {facilities.length > 1 ? `${item.name}: ` : ''}Cơ sở bị Tạm Ngưng do có Khiếu nại quá hạn {formatHours(rules.FacilitySuspensionOwnerResponseHours)}. Vui lòng phản hồi Admin để được mở lại.{' '}
                 <Link to="/owner/reports" style={{ textDecoration: 'underline' }}>Xem khiếu nại</Link>
               </span>
             </div>

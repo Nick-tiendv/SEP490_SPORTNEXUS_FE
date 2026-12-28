@@ -14,8 +14,9 @@ import {
   normalizeSportKey,
   recordNewPlayerDesire,
 } from '../LFG/lfgSuggestionEngine.js'
+import { getRules } from '../../utils/systemRules.js'
 import {
-  COMMENT_EDIT_WINDOW_MS,
+  commentEditWindowMs,
   createCommunityPost,
   createPostComment,
   deleteCommunityPost,
@@ -381,7 +382,7 @@ function Comment({
   const elapsedMs = createdMs ? Math.max(0, nowMs - createdMs) : Infinity
   // Bình luận của chính mình bị Admin ẩn (BE chỉ trả cho người viết): hiện mờ, không sửa / trả lời
   const hidden = String(comment.status || '').toUpperCase() === 'HIDDEN'
-  const isWithinEditWindow = elapsedMs <= COMMENT_EDIT_WINDOW_MS && comment.canEdit !== false && !hidden
+  const isWithinEditWindow = elapsedMs <= commentEditWindowMs() && comment.canEdit !== false && !hidden
 
   const editedStamp =
     comment.editedAt ||
@@ -396,7 +397,7 @@ function Comment({
     }
     if (!isWithinEditWindow) {
       setEditing(null)
-      toast.error('Đã quá 15 phút kể từ lúc đăng bình luận, bạn không thể chỉnh sửa nữa.')
+      toast.error(`Đã quá ${getRules().CommentEditMinutes} phút kể từ lúc đăng bình luận, bạn không thể chỉnh sửa nữa.`)
       return
     }
     try {

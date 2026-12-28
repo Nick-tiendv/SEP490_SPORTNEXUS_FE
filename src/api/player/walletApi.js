@@ -1,13 +1,10 @@
 import apiClient, { normalizeApiError } from '../apiClient.js'
 import { getFacilityById } from './facilityApi.js'
+import { getRules } from '../../utils/systemRules.js'
 
 /* ============================================================
  * HẰNG SỐ & TIỆN ÍCH LUỒNG NẠP TIỀN (PayOS)
  * ============================================================ */
-
-/** Giới hạn số tiền nạp theo quy định: số nguyên 10.000đ – 50.000.000đ */
-export const DEPOSIT_MIN = 10000
-export const DEPOSIT_MAX = 50000000
 
 /** Trạng thái lệnh nạp do BE trả về */
 export const DEPOSIT_STATUS = {
@@ -25,6 +22,8 @@ export const TRANSACTION_TYPES = ['DEPOSIT', 'FREEZE', 'PAYOUT', 'REFUND', 'RELE
  * @returns {string|null} Thông báo lỗi hoặc null nếu hợp lệ
  */
 export function validateDepositAmount(amount) {
+  // Hạn mức nạp do Admin cấu hình (WalletMinDeposit / WalletMaxDeposit)
+  const { WalletMinDeposit: DEPOSIT_MIN, WalletMaxDeposit: DEPOSIT_MAX } = getRules()
   const num = Number(amount)
   if (!Number.isFinite(num) || !Number.isInteger(num)) {
     return 'Số tiền nạp phải là số nguyên hợp lệ'

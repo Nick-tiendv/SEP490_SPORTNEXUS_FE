@@ -29,6 +29,7 @@ import {
 import { getSportCategories } from '../../api/player/profileApi.js'
 import { isSlotOpen, normalizeCourtSlots } from '../Booking/Recurring/courtSlots.js'
 import { LFG_POLICY } from './lfgPolicy.js'
+import { getRules } from '../../utils/systemRules.js'
 import MonthCalendarPicker from '../Booking/FindCourt/MonthCalendarPicker.jsx'
 import { sportStyle } from '../Context/sportStyle.js'
 
@@ -47,8 +48,8 @@ const calculateDurationHours = (rangeStr) => {
 
 // Định dạng ngày theo giờ địa phương YYYY-MM-DD
 // Thể thức kèo theo sideSize của BE (số người mỗi phe)
-// Số ca liên tiếp tối đa của 1 kèo (BE: numberOfSlots 1 - 6)
-const MAX_LFG_COURT_SLOTS = 6
+// Số ca liên tiếp tối đa của 1 kèo (BE: numberOfSlots 1 - LfgMaxCourtSlots, Admin chỉnh)
+const maxLfgCourtSlots = () => getRules().LfgMaxCourtSlots
 
 // Thể thức theo loại môn:
 // - Môn đồng đội (LFG_POLICY.teamSportKeys: bóng đá, bóng rổ, bóng chuyền): bắt buộc Đội vs Đội, số người mỗi đội = teamSize của sân.
@@ -609,7 +610,7 @@ function CreateMatch() {
     const i = list.findIndex((s) => s.id === courtSlotId)
     if (i < 0) return []
     const run = [list[i]]
-    for (let j = i + 1; j < list.length && run.length < MAX_LFG_COURT_SLOTS; j++) {
+    for (let j = i + 1; j < list.length && run.length < maxLfgCourtSlots(); j++) {
       const prevEnd = run[run.length - 1].rawSlots.at(-1)?.endTime
       if (!list[j].isAvailable || list[j].rawSlots[0]?.startTime !== prevEnd) break
       run.push(list[j])

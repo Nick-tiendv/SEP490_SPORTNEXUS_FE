@@ -102,9 +102,10 @@ test('Dọn dẹp dữ liệu hardcode quận cũ TP.HCM, tọa độ mặc đ�
       assert.doesNotMatch(src, /\b(haversineKm|calculateDistanceFromRegisteredAddress|realDistanceKm)\b/)
     }
 
-    // Mốc hủy kèo LFG: số liệu chính sách gom ở lfgPolicy.js (48h); FE không tự tính mốc khóa mà dùng isLocked / hostCancelUntil của BE
+    // Mốc hủy kèo LFG: số liệu chính sách gom ở lfgPolicy.js, đọc từ quy tắc Admin (LfgLockMinutes, mặc định 48h);
+    // FE không tự tính mốc khóa mà dùng isLocked / hostCancelUntil của BE
     const policySrc = await readFile(new URL('../src/Player/LFG/lfgPolicy.js', import.meta.url), 'utf8')
-    assert.match(policySrc, /lockHours: 48/)
+    assert.match(policySrc, /get lockHours\(\) \{ return getRules\(\)\.LfgLockMinutes \/ 60 \}/)
     assert.doesNotMatch(feedSrc, /HOST_CANCEL_BEFORE_MS/)
     assert.match(feedSrc, /hostCancelUntil/)
     assert.match(feedSrc, /RefundTierTable/)
