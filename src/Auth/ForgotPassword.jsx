@@ -2,7 +2,7 @@ import './auth-pages.css'
 import { useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { toast } from 'sonner'
-import { checkPhone, forgotPassword } from '../api/auth/authApi.js'
+import { checkPhone, forgotPassword, resendSecondsOf } from '../api/auth/authApi.js'
 import { isFirebasePhoneEnabled, sendPhoneCode } from './firebasePhone.js'
 
 const PHONE_VN = /^(0|\+84|84)(3|5|7|8|9)[0-9]{8}$/
@@ -28,10 +28,12 @@ function ForgotPassword() {
         setError('Số điện thoại này chưa đăng ký tài khoản SportNexus.')
         return
       }
+      let otpData = null
       if (isFirebasePhoneEnabled) await sendPhoneCode(phone)
-      else await forgotPassword(phone)
+      else otpData = (await forgotPassword(phone))?.data
       toast.success('Đã gửi mã xác thực. Vui lòng kiểm tra tin nhắn.')
-      navigate('/verify-account', { state: { phone } })
+      // Trang nhập mã đếm ngược "Gửi lại mã" theo resendInSeconds của BE
+      navigate('/verify-account', { state: { phone, resendInSeconds: resendSecondsOf(otpData) } })
     } catch (err) {
       toast.error(err?.message || 'Không gửi được mã xác thực. Vui lòng thử lại.')
     } finally {

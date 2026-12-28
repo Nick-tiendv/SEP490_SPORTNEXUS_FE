@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { useNavigate, useLocation, Link, Navigate } from 'react-router-dom'
 import { toast } from 'sonner'
-import { forgotPassword } from '../api/auth/authApi.js'
+import { forgotPassword, resendSecondsOf } from '../api/auth/authApi.js'
 import { confirmPhoneCode, isFirebasePhoneEnabled, sendPhoneCode } from './firebasePhone.js'
 import './auth-pages.css'
 
@@ -11,13 +11,14 @@ function VerifyAccount() {
   const phone = location.state?.phone || ''
   const userEmail = phone
   const [code, setCode] = useState(['', '', '', '', '', ''])
-  const [timer, setTimer] = useState(60)
+  // Thời gian chờ gửi lại mã: resendInSeconds BE trả ở bước quên mật khẩu (Admin chỉnh OtpResendSeconds)
+  const [timer, setTimer] = useState(() => resendSecondsOf(location.state))
   const [canResend, setCanResend] = useState(false)
   const [isResending, setIsResending] = useState(false)
   const [verifying, setVerifying] = useState(false)
   const inputRefs = useRef([])
 
-  // Đếm ngược 60 giây trước khi cho gửi lại mã
+  // Đếm ngược trước khi cho gửi lại mã
   useEffect(() => {
     if (timer <= 0) return undefined
     const countdown = setTimeout(() => {
@@ -72,10 +73,11 @@ function VerifyAccount() {
     setIsResending(true)
     try {
       // Gửi lại OTP: Firebase gửi SMS mới; luồng cũ gọi lại POST /api/auth/forgot-password
+      let otpData = null
       if (isFirebasePhoneEnabled) await sendPhoneCode(phone)
-      else await forgotPassword(phone)
+      else otpData = (await forgotPassword(phone))?.data
       toast.success('Đã gửi lại mã xác thực.')
-      setTimer(60)
+      setTimer(resendSecondsOf(otpData))
       setCanResend(false)
       setCode(['', '', '', '', '', ''])
       inputRefs.current[0]?.focus()

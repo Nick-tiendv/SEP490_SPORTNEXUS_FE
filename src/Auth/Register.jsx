@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import AuthShell, { PasswordToggle } from './AuthShell.jsx'
 
 import { toast } from 'sonner'
-import { checkPhone, registerUser, sendOtp } from '../api/auth/authApi.js'
+import { checkPhone, registerUser, resendSecondsOf, sendOtp } from '../api/auth/authApi.js'
 import SocialLoginButtons from './SocialLoginButtons.jsx'
 import { clearPhoneVerification, confirmPhoneCode, isFirebasePhoneEnabled, sendPhoneCode } from './firebasePhone.js'
 
@@ -14,7 +14,6 @@ const ROLE_OPTIONS = [
 ]
 
 const PHONE_RE = /^(0|\+84)(3|5|7|8|9)[0-9]{8}$/
-const OTP_COOLDOWN_SECONDS = 60
 const PHONE_TAKEN_MESSAGE = 'Số điện thoại này đã được sử dụng. Vui lòng đăng nhập hoặc dùng "Quên mật khẩu".'
 // Thứ tự kiểm tra các ô; nút "Tạo tài khoản" chỉ bật khi tất cả đều hợp lệ.
 // Lọc ký tự đặc biệt khi rời ô / lúc gửi, không lọc lúc gõ: bộ gõ tiếng Việt (Unikey, EVKey) chèn ký tự ẩn
@@ -202,13 +201,14 @@ function Register() {
         touch('phone')
         return
       }
-      let devOtp = null
+      let otpData = null
       // Có cấu hình Firebase → gửi SMS thật qua Firebase (giống app). Chưa có → luồng send-otp cũ của BE.
       if (isFirebasePhoneEnabled) await sendPhoneCode(phone.trim())
-      else devOtp = (await sendOtp(phone.trim(), 'REGISTER'))?.devOtp
+      else otpData = await sendOtp(phone.trim(), 'REGISTER')
+      const devOtp = otpData?.devOtp
       setOtpSent(true)
       setOtpCode('')
-      setOtpCooldown(OTP_COOLDOWN_SECONDS)
+      setOtpCooldown(resendSecondsOf(otpData))
       setTouched((prev) => ({ ...prev, otp: false }))
       toast.success(devOtp ? `Đã gửi mã OTP (môi trường thử nghiệm: ${devOtp}).` : 'Đã gửi mã OTP tới số điện thoại.')
     } catch (error) {
