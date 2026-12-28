@@ -6,6 +6,8 @@ import NoFacilityState from '../NoFacilityState.jsx'
 import TimeInput24 from '../../components/common/TimeInput24.jsx'
 import OwnerCancelBookingModal from '../Bookings/OwnerCancelBookingModal.jsx'
 import { useLiveRefresh } from '../../hooks/useLiveRefresh.js'
+import { useRules } from '../../hooks/useRules.js'
+import { formatMinutes } from '../../utils/systemRules.js'
 
 const VN_TIME_ZONE = 'Asia/Ho_Chi_Minh'
 // Body PUT /slots/{id}/status nhận enum dạng số (docs/api/02).
@@ -44,7 +46,7 @@ function cellState(slot) {
     if (booking === 'PENDING') return 'pending'
     return 'paid'
   }
-  // Locking: đơn chia tiền đang chờ góp (giữ tối đa 30 phút), không còn trống
+  // Locking: đơn chia tiền đang chờ góp (giữ tới hạn góp BookingSplitPaymentMinutes), không còn trống
   if (status === 'LOCKING') return 'pending'
   if (status === 'MAINTENANCE') return 'maintenance'
   if (status === 'RESERVED') return 'reserved'
@@ -94,6 +96,7 @@ const BOOKING_STATUS_LABEL = {
 
 export default function ViewCourtBookingSchedule() {
   const { facilityId, facility, loading: layoutLoading, error: layoutError, refreshWallet, ownerLocked } = useOwnerContext()
+  const rules = useRules()
   const [selectedDate, setSelectedDate] = useState(todayVN)
   const [filterSport, setFilterSport] = useState('all')
   const [reloadKey, setReloadKey] = useState(0)
@@ -268,10 +271,10 @@ export default function ViewCourtBookingSchedule() {
     }
   }
 
-  // "Check-in ngay" chỉ có tác dụng với ca đang trong khung check-in (từ 30 phút trước giờ chơi):
-  // mọi ca đã chọn bắt đầu sau hơn 30 phút nữa thì tắt ô này.
+  // "Check-in ngay" chỉ có tác dụng với ca đang trong khung check-in (từ CheckInOpenBeforeMinutes trước giờ chơi):
+  // mọi ca đã chọn bắt đầu sau mốc đó thì tắt ô này.
   const walkinStartTimes = walkinSlot ? (walkinSlot.items ? walkinSlot.items.map((item) => item.slot) : [walkinSlot.slot]).map((s) => new Date(s.startTime).getTime()) : []
-  const walkinCanAutoCheckIn = !calendar?.loadedAt || walkinStartTimes.some((start) => start - calendar.loadedAt <= 30 * 60000)
+  const walkinCanAutoCheckIn = !calendar?.loadedAt || walkinStartTimes.some((start) => start - calendar.loadedAt <= rules.CheckInOpenBeforeMinutes * 60000)
 
   // Đặt sân cho khách vãng lai: POST /bookings/owner/walk-in
   const handleCreateWalkinBooking = (e) => {
@@ -1032,7 +1035,7 @@ export default function ViewCourtBookingSchedule() {
               </div>
 
               <label
-                title={walkinCanAutoCheckIn ? undefined : 'Các ca đã chọn chưa tới giờ check-in (mở từ 30 phút trước giờ chơi)'}
+                title={walkinCanAutoCheckIn ? undefined : `Các ca đã chọn chưa tới giờ check-in (mở từ ${formatMinutes(rules.CheckInOpenBeforeMinutes)} trước giờ chơi)`}
                 style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', fontWeight: 600, color: walkinCanAutoCheckIn ? '#1E293B' : '#94A3B8', marginBottom: '20px' }}
               >
                 <input type="checkbox" disabled={!walkinCanAutoCheckIn} checked={walkinAutoCheckIn && walkinCanAutoCheckIn} onChange={(e) => setWalkinAutoCheckIn(e.target.checked)} />

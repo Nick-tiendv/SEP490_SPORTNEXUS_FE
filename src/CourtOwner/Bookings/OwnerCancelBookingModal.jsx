@@ -10,14 +10,17 @@ import {
   buildOwnerCancelPenaltyPreview,
   formatOwnerCancelResultMessage,
 } from './ownerCancelPenalty.js'
+import { useRules } from '../../hooks/useRules.js'
+import { formatHours } from '../../utils/systemRules.js'
 
 /**
  * Popup cảnh báo và xác nhận Chủ sân hủy đơn đặt sân.
- * BE không có API preview hủy: FE tự kiểm tra mốc 48h và hiển thị cảnh báo phạt tiền + trừ uy tín
+ * BE không có API preview hủy: FE tự kiểm tra mốc hủy muộn (Admin cấu hình) và hiển thị cảnh báo phạt tiền + trừ uy tín
  * theo quy tắc trước khi gọi POST /cancel.
  */
 export default function OwnerCancelBookingModal({ booking, onClose, onSuccess }) {
   const bookingId = booking?.bookingId ? String(booking.bookingId) : ''
+  const rules = useRules()
 
   const [reasons, setReasons] = useState([])
   const [reasonCode, setReasonCode] = useState('')
@@ -222,7 +225,7 @@ export default function OwnerCancelBookingModal({ booking, onClose, onSuccess })
               )}
 
               <div style={{ fontSize: 13, fontWeight: 600 }}>
-                Người đặt được hoàn 100% và nhận mã giảm giá đền bù. Hủy dưới 48h phạt 20% + trừ 10 điểm Fair Play; từ 48h trở lên phạt 10%; đơn vãng lai tại quầy không phạt.
+                Người đặt được hoàn 100% và nhận mã giảm {rules.OwnerCancelVoucherPercent}% đền bù. Hủy dưới {formatHours(rules.OwnerLateCancelHours)} phạt {rules.OwnerLateCancelFinePercent}% + trừ {rules.FairPlayOwnerLateCancelPenalty} điểm Fair Play; từ {formatHours(rules.OwnerLateCancelHours)} trở lên phạt {rules.OwnerCancelFinePercent}%; đơn vãng lai tại quầy không phạt.
               </div>
             </div>
           )}

@@ -1,9 +1,7 @@
 // Tính toán và chuẩn hóa cảnh báo phạt khi Chủ sân hủy đơn đặt sân
-
-export const OWNER_CANCEL_48H_MS = 48 * 60 * 60 * 1000
-export const OWNER_PENALTY_PERCENT_UNDER_48H = 20
-export const OWNER_PENALTY_PERCENT_OVER_48H = 10
-export const OWNER_FAIRPLAY_PENALTY_UNDER_48H = -10
+// Mốc hủy muộn, % phạt và điểm Fair Play theo quy tắc Admin cấu hình (OwnerLateCancelHours, OwnerLateCancelFinePercent,
+// OwnerCancelFinePercent, FairPlayOwnerLateCancelPenalty); chỉ dùng khi BE không trả preview.
+import { formatHours, getRules } from '../../utils/systemRules.js'
 
 const toPositiveNumber = (val) => {
   if (val == null || val === '') return null
@@ -32,6 +30,7 @@ export function buildOwnerCancelPenaltyPreview({
   previewFallback = false,
   nowMs = Date.now(),
 } = {}) {
+  const rules = getRules()
   const effectiveWalkIn =
     typeof preview?.isWalkIn === 'boolean' ? preview.isWalkIn : Boolean(isWalkIn)
 
@@ -40,7 +39,7 @@ export function buildOwnerCancelPenaltyPreview({
     typeof preview?.isUnder48h === 'boolean'
       ? preview.isUnder48h
       : Number.isFinite(startMs)
-        ? startMs - nowMs < OWNER_CANCEL_48H_MS
+        ? startMs - nowMs < rules.OwnerLateCancelHours * 60 * 60 * 1000
         : null
 
   const baseTotal = toPositiveNumber(preview?.totalAmount ?? preview?.bookingTotalAmount ?? totalAmount)
@@ -57,8 +56,8 @@ export function buildOwnerCancelPenaltyPreview({
   const fallbackPercent = effectiveWalkIn
     ? 0
     : isUnder48h === false
-      ? OWNER_PENALTY_PERCENT_OVER_48H
-      : OWNER_PENALTY_PERCENT_UNDER_48H
+      ? rules.OwnerCancelFinePercent
+      : rules.OwnerLateCancelFinePercent
 
   const fallbackAmount =
     effectiveWalkIn
@@ -71,7 +70,7 @@ export function buildOwnerCancelPenaltyPreview({
     ? 0
     : isUnder48h === false
       ? 0
-      : OWNER_FAIRPLAY_PENALTY_UNDER_48H
+      : -rules.FairPlayOwnerLateCancelPenalty
 
   const ownerPenaltyAmount = apiPenaltyAmount != null ? apiPenaltyAmount : fallbackAmount
   const ownerFairPlayPenalty = apiFairPlayPenalty != null ? apiFairPlayPenalty : fallbackFairPlay
@@ -97,7 +96,7 @@ export function buildOwnerCancelPenaltyPreview({
   } else if (fairPlayDeducted > 0) {
     warningMessage = `Nếu hủy đơn này, bạn sẽ bị phạt ${penaltyPercent}% giá trị đơn và trừ uy tín.`
   } else {
-    warningMessage = `Nếu hủy đơn này, bạn sẽ bị phạt ${penaltyPercent}% giá trị đơn (không trừ điểm uy tín vì hủy trước 48 giờ).`
+    warningMessage = `Nếu hủy đơn này, bạn sẽ bị phạt ${penaltyPercent}% giá trị đơn (không trừ điểm uy tín vì hủy trước ${formatHours(rules.OwnerLateCancelHours)}).`
   }
 
   return {

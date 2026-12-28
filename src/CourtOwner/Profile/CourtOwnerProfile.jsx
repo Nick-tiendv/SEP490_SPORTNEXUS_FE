@@ -1,3 +1,5 @@
+import { useRules } from '../../hooks/useRules.js'
+import { formatHours } from '../../utils/systemRules.js'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Link, useNavigate } from 'react-router-dom'
@@ -65,6 +67,7 @@ const isAdult = (date) => {
 }
 
 export default function Profile() {
+  const rules = useRules()
   const navigate = useNavigate()
   const { logout } = useAuth()
   const { profile, refreshProfile } = useOwnerContext()
@@ -363,7 +366,7 @@ export default function Profile() {
             <div style={{ flex: 1, minWidth: '220px' }}>
               <h3 style={{ margin: 0, fontSize: '17px', fontWeight: 600, color: '#0F172A' }}>Điểm Fair Play</h3>
               <p style={{ margin: '4px 0 0 0', fontSize: '13px', color: '#475569', fontWeight: 600 }}>
-                Điểm uy tín của chủ sân. Hủy đơn của khách dưới 48 giờ trước giờ chơi bị trừ 10 điểm; Quản trị viên có thể điều chỉnh khi xử lý khiếu nại.
+                Điểm uy tín của chủ sân. Hủy đơn của khách dưới {formatHours(rules.OwnerLateCancelHours)} trước giờ chơi bị trừ {rules.FairPlayOwnerLateCancelPenalty} điểm; Quản trị viên có thể điều chỉnh khi xử lý khiếu nại.
               </p>
             </div>
           </div>

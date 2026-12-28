@@ -24,6 +24,8 @@ import FacilityAddressFields from '../../components/common/FacilityAddressFields
 import LocationPickerMap from '../../components/common/LocationPickerMap.jsx'
 import { geocodeAddress } from '../../utils/geolocation.js'
 import { parseFacilityAddress, validateFacilityAddress } from '../../utils/vnAddress.js'
+import { getRules } from '../../utils/systemRules.js'
+import { useRules } from '../../hooks/useRules.js'
 
 const MAX_IMAGES = 10
 const APPROVAL = {
@@ -51,7 +53,7 @@ const EMPTY_FORM = {
   description: '',
   rules: '',
   autoGenerateSlots: true,
-  // % giảm gói đặt định kỳ (recurringDiscountPercent, 0 - 50); gợi ý mặc định 10%, 0 = không giảm
+  // % giảm gói đặt định kỳ (recurringDiscountPercent, 0 - RecurringDiscountMaxPercent); gợi ý mặc định 10%, 0 = không giảm
   recurringDiscountPercent: '10',
 }
 const formFromFacility = f => {
@@ -98,8 +100,8 @@ const toPayload = async form => ({
   isBulkDiscountEnabled: Number(form.recurringDiscountPercent) > 0,
 })
 
-// % giảm gói định kỳ hợp lệ: số nguyên 0 - 50
-const isValidDiscountPct = value => String(value ?? '').trim() !== '' && Number.isInteger(Number(value)) && Number(value) >= 0 && Number(value) <= 50
+// % giảm gói định kỳ hợp lệ: số nguyên 0 - RecurringDiscountMaxPercent (Admin chỉnh)
+const isValidDiscountPct = value => String(value ?? '').trim() !== '' && Number.isInteger(Number(value)) && Number(value) >= 0 && Number(value) <= getRules().RecurringDiscountMaxPercent
 
 const validateOwnerForm = form => {
   if (!form.name.trim()) return 'Vui lòng nhập tên cơ sở.'
@@ -116,11 +118,12 @@ const validateOwnerForm = form => {
     }
   }
   if (form.openTime && form.closeTime && form.closeTime <= form.openTime) return 'Giờ đóng cửa phải sau giờ mở cửa.'
-  if (!isValidDiscountPct(form.recurringDiscountPercent)) return 'Mức giảm gói định kỳ phải là số nguyên từ 0 đến 50 (%).'
+  if (!isValidDiscountPct(form.recurringDiscountPercent)) return `Mức giảm gói định kỳ phải là số nguyên từ 0 đến ${getRules().RecurringDiscountMaxPercent} (%).`
   return ''
 }
 
 function FacilityForm({ form, setForm, showErrors = false }) {
+  const rules = useRules()
   const [viewCenter, setViewCenter] = useState(null)
   const [locatingArea, setLocatingArea] = useState(false)
 
@@ -260,7 +263,7 @@ function FacilityForm({ form, setForm, showErrors = false }) {
           type="number"
           inputMode="numeric"
           min="0"
-          max="50"
+          max={rules.RecurringDiscountMaxPercent}
           step="1"
           placeholder="10"
           style={{ maxWidth: 140 }}
@@ -268,7 +271,7 @@ function FacilityForm({ form, setForm, showErrors = false }) {
           {...field('recurringDiscountPercent')}
         />
         <small className="snx-muted">
-          Từ 0 đến 50%, gợi ý 10%. Nhập 0 = không giảm. Áp dụng khi người chơi đặt cùng ca, cùng sân, cùng thứ từ 4 tuần liên tiếp.
+          Từ 0 đến {rules.RecurringDiscountMaxPercent}%, gợi ý 10%. Nhập 0 = không giảm. Áp dụng khi người chơi đặt cùng ca, cùng sân, cùng thứ từ {rules.BookingRecurringMinSessions} tuần liên tiếp.
           Phần giảm do chủ sân chịu, phí nền tảng tính trên giá gốc của ca (trước giảm).
         </small>
       </label>
