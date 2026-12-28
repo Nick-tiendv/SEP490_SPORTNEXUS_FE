@@ -1,6 +1,7 @@
 // Luật ngày và gợi ý thể thức khi tạo / sửa giải (nhóm chốt 20–23/11/2026).
-// Ngày dạng 'YYYY-MM-DD' theo giờ máy (ô <input type="date">), nên 48 giờ quy thành 2 ngày.
+// Ngày dạng 'YYYY-MM-DD' theo giờ máy (ô <input type="date">), nên hạn đăng ký (mặc định 48 giờ) quy thành số ngày làm tròn lên.
 import { addDays, toDateKey } from '../shared.js'
+import { formatMinutes, getRules } from '../../utils/systemRules.js'
 
 // ---------- Chế độ test (docs/test-giai-dau-nhanh.md) ----------
 // Bật khi có VITE_TOURNAMENT_TEST_RULES=true: .env.local khi dev, hoặc biến môi trường trên Vercel để cả nhóm test
@@ -11,27 +12,23 @@ import { addDays, toDateKey } from '../shared.js'
 const env = (typeof import.meta !== 'undefined' && import.meta.env) || {}
 export const TEST_RULES = String(env.VITE_TOURNAMENT_TEST_RULES) === 'true'
 
-export const DEADLINE_GAP_DAYS = TEST_RULES ? 0 : 2 // hạn đăng ký trước ngày bắt đầu ít nhất 48 giờ (test: cùng ngày, so theo giờ)
-export const MAX_DURATION_MONTHS = 1 // giải kéo dài tối đa 1 tháng kể từ ngày bắt đầu
-
-// Cộng tháng, ngày cuối tháng được kẹp lại (31/01 + 1 tháng = 28/02 hoặc 29/02).
-export const addMonths = (dateKey, months) => {
-  const [y, m, d] = dateKey.split('-').map(Number)
-  const lastDay = new Date(y, m - 1 + months + 1, 0).getDate()
-  return toDateKey(new Date(y, m - 1 + months, Math.min(d, lastDay)))
-}
+// Hạn đăng ký trước ngày bắt đầu ít nhất TournamentRegistrationLeadMinutes (Admin chỉnh; test: cùng ngày, so theo giờ)
+const deadlineGapDays = () => (TEST_RULES ? 0 : Math.ceil(getRules().TournamentRegistrationLeadMinutes / 1440))
+const leadText = () => formatMinutes(getRules().TournamentRegistrationLeadMinutes)
+// Giải kéo dài tối đa TournamentMaxDays ngày kể từ ngày bắt đầu (Admin chỉnh; BE: end ≤ start + N ngày)
+export const maxTournamentDays = () => getRules().TournamentMaxDays
 
 // Giới hạn min / max cho từng ô ngày.
 export const dateLimits = (startDate, today = toDateKey()) => ({
-  minStart: addDays(today, DEADLINE_GAP_DAYS),
-  minEnd: startDate || addDays(today, DEADLINE_GAP_DAYS),
-  maxEnd: startDate ? addMonths(startDate, MAX_DURATION_MONTHS) : undefined,
+  minStart: addDays(today, deadlineGapDays()),
+  minEnd: startDate || addDays(today, deadlineGapDays()),
+  maxEnd: startDate ? addDays(startDate, maxTournamentDays()) : undefined,
   minDeadline: today,
-  maxDeadline: startDate ? addDays(startDate, -DEADLINE_GAP_DAYS) : undefined,
+  maxDeadline: startDate ? addDays(startDate, -deadlineGapDays()) : undefined,
 })
 
-// Hạn đăng ký mặc định: đúng 48 giờ trước ngày bắt đầu.
-export const defaultDeadline = (startDate) => (startDate ? addDays(startDate, -DEADLINE_GAP_DAYS) : '')
+// Hạn đăng ký mặc định: đúng mốc hạn đăng ký trước ngày bắt đầu.
+export const defaultDeadline = (startDate) => (startDate ? addDays(startDate, -deadlineGapDays()) : '')
 
 // Trả về câu lỗi đầu tiên, hoặc '' nếu hợp lệ.
 // changed: khi sửa giải, chỉ kiểm tra các luật mới với ô vừa đổi (giải tạo theo luật cũ, vd hạn đăng ký 24 giờ,
@@ -40,13 +37,13 @@ export function validateTournamentDates({ startDate, endDate, registrationDeadli
   const isChanged = (...keys) => !changed || keys.some((key) => changed.has(key))
   if (requireDates && (!startDate || !endDate)) return 'Vui lòng chọn ngày bắt đầu và ngày kết thúc.'
   const limits = dateLimits(startDate, today)
-  if (startDate && isChanged('startDate') && startDate < limits.minStart) return TEST_RULES ? 'Chế độ test: ngày bắt đầu sớm nhất là hôm nay.' : 'Ngày bắt đầu phải cách hôm nay ít nhất 2 ngày (để còn 48 giờ cho hạn đăng ký).'
+  if (startDate && isChanged('startDate') && startDate < limits.minStart) return TEST_RULES ? 'Chế độ test: ngày bắt đầu sớm nhất là hôm nay.' : `Ngày bắt đầu phải cách hôm nay ít nhất ${deadlineGapDays()} ngày (để còn ${leadText()} cho hạn đăng ký).`
   if (endDate && isChanged('endDate') && endDate < today) return 'Ngày kết thúc không được ở quá khứ.'
   if (startDate && endDate && endDate < startDate) return 'Ngày kết thúc phải từ ngày bắt đầu trở đi.'
-  if (startDate && endDate && isChanged('startDate', 'endDate') && endDate > limits.maxEnd) return 'Giải kéo dài tối đa 1 tháng kể từ ngày bắt đầu.'
+  if (startDate && endDate && isChanged('startDate', 'endDate') && endDate > limits.maxEnd) return `Giải kéo dài tối đa ${maxTournamentDays()} ngày kể từ ngày bắt đầu.`
   if (registrationDeadline && isChanged('registrationDeadline') && registrationDeadline < today) return 'Hạn đăng ký không được ở quá khứ.'
   if (registrationDeadline && startDate && registrationDeadline > startDate) return 'Hạn đăng ký phải trước ngày bắt đầu.'
-  if (registrationDeadline && startDate && isChanged('startDate', 'registrationDeadline') && registrationDeadline > limits.maxDeadline) return TEST_RULES ? 'Chế độ test: hạn đăng ký không được sau ngày bắt đầu.' : 'Hạn đăng ký phải trước ngày bắt đầu ít nhất 48 giờ.'
+  if (registrationDeadline && startDate && isChanged('startDate', 'registrationDeadline') && registrationDeadline > limits.maxDeadline) return TEST_RULES ? 'Chế độ test: hạn đăng ký không được sau ngày bắt đầu.' : `Hạn đăng ký phải trước ngày bắt đầu ít nhất ${leadText()}.`
   return ''
 }
 
@@ -171,11 +168,17 @@ export function formatWarning(format, count) {
 }
 
 // ---------- Lịch sân BTC yêu cầu (requestedSchedule) ----------
+// Giờ các buổi theo quy tắc Admin cấu hình (TournamentMorningStartHour / AfternoonStartHour / EveningStartHour / EveningEndHour)
+const hourLabel = (hour) => `${String(hour).padStart(2, '0')}:00`
+const sessionRange = (fromKey, toKey) => {
+  const r = getRules()
+  return `${hourLabel(r[fromKey])}–${hourLabel(r[toKey])}`
+}
 export const SESSIONS = {
-  MORNING: 'Sáng (06:00–12:00)',
-  AFTERNOON: 'Chiều (12:00–18:00)',
-  EVENING: 'Tối (18:00–22:00)',
-  FULL_DAY: 'Cả ngày (06:00–22:00)',
+  get MORNING() { return `Sáng (${sessionRange('TournamentMorningStartHour', 'TournamentAfternoonStartHour')})` },
+  get AFTERNOON() { return `Chiều (${sessionRange('TournamentAfternoonStartHour', 'TournamentEveningStartHour')})` },
+  get EVENING() { return `Tối (${sessionRange('TournamentEveningStartHour', 'TournamentEveningEndHour')})` },
+  get FULL_DAY() { return `Cả ngày (${sessionRange('TournamentMorningStartHour', 'TournamentEveningEndHour')})` },
 }
 const showDate = (dateKey) => dateKey.split('-').reverse().join('/')
 
@@ -299,26 +302,28 @@ export function scoreLayout(scoring, rows = [], { isGroupStage = null } = {}) {
 }
 
 // ---------- Khiếu nại trận: người khiếu nại chuyển Admin (POST /match-complaints/{id}/escalate) ----------
-// Được chuyển 1 lần khi: BTC đã quyết định và chưa quá 24 giờ, hoặc BTC chưa xử lý và đã quá 24 giờ kể từ lúc gửi.
-export const ESCALATE_WINDOW_HOURS = 24
+// Được chuyển 1 lần khi: BTC đã quyết định và chưa quá hạn, hoặc BTC chưa xử lý và đã quá hạn kể từ lúc gửi
+// (hạn = TournamentMatchEscalationHours, Admin chỉnh).
 export function canEscalateComplaint(report, now = new Date()) {
   if (String(report?.targetType || '').toUpperCase() !== 'MATCH') return false
   if (report.isEscalatedToAdmin || report.resolvedByAdminId) return false
   if (String(report.status || '').toUpperCase() === 'WITHDRAWN') return false
   const hours = (value) => (now.getTime() - new Date(value).getTime()) / 3600000
-  if (report.organizerDecidedAt) return hours(report.organizerDecidedAt) < ESCALATE_WINDOW_HOURS
-  return String(report.status || '').toUpperCase() === 'PENDING' && !!report.createdAt && hours(report.createdAt) >= ESCALATE_WINDOW_HOURS
+  const windowHours = getRules().TournamentMatchEscalationHours
+  if (report.organizerDecidedAt) return hours(report.organizerDecidedAt) < windowHours
+  return String(report.status || '').toUpperCase() === 'PENDING' && !!report.createdAt && hours(report.createdAt) >= windowHours
 }
 
 // ---------- Điều kiện người chơi tổ chức giải (nhóm chốt 24/11) ----------
-// Fair Play ≥ 90 (BE hiện kiểm tra ≥ 80, đã báo BE nâng lên). Xác thực CCCD: chờ BE có eKYC cho người chơi.
+// Fair Play ≥ TournamentMinOrganizerFairPlay (Admin chỉnh, mặc định BE 80; nhóm chốt 27/12 theo quy tắc Admin).
+// Xác thực CCCD: chờ BE có eKYC cho người chơi.
 // Chưa biết điểm (chưa tải xong / API lỗi) thì không chặn, để BE quyết.
-export const ORGANIZER_MIN_FAIR_PLAY = 90
 export function organizerBlockReason(fairPlayScore) {
   if (fairPlayScore == null || fairPlayScore === '') return ''
   const score = Number(fairPlayScore)
-  if (!Number.isFinite(score) || score >= ORGANIZER_MIN_FAIR_PLAY) return ''
-  return `Cần điểm Fair Play từ ${ORGANIZER_MIN_FAIR_PLAY} để tổ chức giải (hiện tại ${Math.round(score * 10) / 10}).`
+  const minScore = getRules().TournamentMinOrganizerFairPlay
+  if (!Number.isFinite(score) || score >= minScore) return ''
+  return `Cần điểm Fair Play từ ${minScore} để tổ chức giải (hiện tại ${Math.round(score * 10) / 10}).`
 }
 
 // ---------- Điểm danh trước khi thi đấu (nhóm chốt 24/11) ----------
@@ -360,22 +365,27 @@ export function matchFacilities(facilities, query) {
 
 // ---------- Hình thức đăng ký theo môn ----------
 // categoryType gửi dạng số: 0 = đơn, 1 = đội cố định (PREMADE_TEAMS), 2 = đôi bốc thăm.
-// Số người mỗi đội theo BE (SportTeamFormats): bóng đá sân 5 / 7 / 11, bóng rổ 3x3 / 5x5, môn vợt đôi = 2.
-// Môn đồng đội gửi minTeamSize = số người ra sân (BE kiểm tra lúc đội đăng ký), tối đa theo cấu hình môn để có dự bị.
-const teamOptions = (sizes, label) => sizes.map((size) => ({
-  value: `1-${size}`, categoryType: 1, teamSize: size, label: label(size),
+// Số người mỗi đội lấy từ GET /master-data/sports: allowedTeamSizes (vd [5, 7, 11]; môn đơn / đôi [1, 2]; null = không giới hạn)
+// và isTeamSport. Môn đồng đội gửi minTeamSize = số người ra sân (BE kiểm tra lúc đội đăng ký), tối đa theo cấu hình môn để có dự bị.
+const teamOptions = (sizes) => sizes.map((size) => ({
+  value: `1-${size}`, categoryType: 1, teamSize: size, label: `Đội ${size} người`,
   hint: `Đăng ký theo đội, mỗi đội tối thiểu ${size} thành viên (tính cả đội trưởng)`,
 }))
 const SINGLE = { value: '0', categoryType: 0, teamSize: null, label: 'Đấu đơn (cá nhân)', hint: 'Người chơi đăng ký cá nhân' }
 const FIXED_PAIR = { value: '1-2', categoryType: 1, teamSize: null, label: 'Đôi cố định', hint: 'Đăng ký theo đôi 2 người (teamId)' }
 const RANDOM_PAIR = { value: '2', categoryType: 2, teamSize: null, label: 'Đôi bốc thăm', hint: 'Đăng ký cá nhân, BTC bốc thăm ghép cặp' }
 
-// scoringRule lấy từ GET /master-data/sports (FOOTBALL, BASKETBALL, BADMINTON, TENNIS, PICKLEBALL…)
-export function registrationOptions(scoringRule) {
-  const rule = String(scoringRule || '').toUpperCase()
-  if (rule === 'FOOTBALL') return teamOptions([5, 7, 11], (size) => `Đội ${size} người (sân ${size})`)
-  if (rule === 'BASKETBALL') return teamOptions([3, 5], (size) => `Đội ${size} người (${size}x${size})`)
-  if (['BADMINTON', 'TENNIS', 'PICKLEBALL'].includes(rule)) return [SINGLE, FIXED_PAIR, RANDOM_PAIR]
+// Môn đơn / đôi: số người mỗi bên chỉ là 1 hoặc 2 (cầu lông, tennis, pickleball…).
+export const isSinglesOrDoublesSport = (sport) => {
+  const sizes = (sport?.allowedTeamSizes || []).map(Number)
+  return !sport?.isTeamSport && sizes.length > 0 && sizes.every((size) => size === 1 || size === 2)
+}
+
+// sport: một môn của GET /master-data/sports.
+export function registrationOptions(sport) {
+  const sizes = (sport?.allowedTeamSizes || []).map(Number).filter((size) => size > 0)
+  if (sport?.isTeamSport && sizes.length) return teamOptions(sizes)
+  if (isSinglesOrDoublesSport(sport)) return [SINGLE, FIXED_PAIR, RANDOM_PAIR]
   return [SINGLE, { ...FIXED_PAIR, value: '1', label: 'Đội / đôi cố định', hint: 'Đăng ký theo đội (teamId)' }, RANDOM_PAIR]
 }
 

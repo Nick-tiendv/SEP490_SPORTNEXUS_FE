@@ -21,11 +21,14 @@ import { documentsPayload, documentsToValue, missingDocumentError } from './tour
 import { lookupAccountByPhone } from '../../api/player/bookingApi.js'
 import { addDays, formatDate, formatDateTime, formatTime, toDateKey, toTimeSpan } from '../shared.js'
 import { BREAK_MINUTES_MAX, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, addMinutesToTime, dateLimits, dateTimeForApi, validateMatchTime, validateTournamentDates } from './tournamentRules.js'
+import { useRules } from '../../hooks/useRules.js'
+import { formatMinutes } from '../../utils/systemRules.js'
 
 // Ngày ISO -> giá trị cho <input type="date">.
 const dateInput = (value) => (value ? toDateKey(value) : '')
 
 function EditInfoModal({ tournament, isPlayer, onClose, onSaved }) {
+  const rules = useRules()
   // Hồ sơ giải theo ô (documents[]) nằm ở chi tiết giải, danh sách giải không có
   const detail = useApi(() => getTournament(tournament.id), [tournament.id])
   const [docsEdit, setDocsEdit] = useState(null) // null = chưa đổi hồ sơ (không gửi documents, BE giữ nguyên)
@@ -106,7 +109,7 @@ function EditInfoModal({ tournament, isPlayer, onClose, onSaved }) {
             <label className="snx-field">Ngày kết thúc<input className="snx-input" type="date" min={form.startDate} max={dirty('startDate', 'endDate') ? limits.maxEnd : undefined} value={form.endDate} onChange={set('endDate')} /></label>
             <label className="snx-field">Hạn đăng ký<input className="snx-input" type="date" max={dirty('startDate', 'registrationDeadline') ? limits.maxDeadline : form.startDate || undefined} value={form.registrationDeadline} onChange={set('registrationDeadline')} /></label>
           </div>
-          <p className="snx-muted" style={{ margin: 0, fontSize: 13 }}>Giải kéo dài tối đa 1 tháng. Hạn đăng ký phải trước ngày bắt đầu ít nhất 48 giờ.</p>
+          <p className="snx-muted" style={{ margin: 0, fontSize: 13 }}>Giải kéo dài tối đa {rules.TournamentMaxDays} ngày. Hạn đăng ký phải trước ngày bắt đầu ít nhất {formatMinutes(rules.TournamentRegistrationLeadMinutes)}.</p>
           <div className="snx-field">Ảnh bìa
             <div className="snx-row">
               {form.imageUrl && <img src={form.imageUrl} alt="Ảnh bìa giải" style={{ width: 120, height: 68, objectFit: 'cover', borderRadius: 8 }} />}

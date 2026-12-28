@@ -43,11 +43,13 @@ import { watchTournament } from '../../api/realtimeHub.js'
 import SportFormatInfo from '../../components/common/SportFormatInfo.jsx'
 import FacilityPicker from './FacilityPicker.jsx'
 import BracketBoard from '../../components/tournament/BracketBoard.jsx'
-import { FORMAT_LABEL, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, SESSIONS, TEST_RULES, canOrganizerCancel, checkInGate, organizerBlockReason, dateLimits, dateTimeForApi, deadlineForApi, defaultDeadline, estimateMatches, formatError, formatWarning, minScheduleDate, normalizeFormat, isTeamRegistration, registrationLabel, registrationOptions, scoreLayout, suggestFormat, validateSchedule, validateTestTimes, validateTournamentDates } from './tournamentRules.js'
+import { FORMAT_LABEL, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, SESSIONS, TEST_RULES, canOrganizerCancel, checkInGate, organizerBlockReason, dateLimits, dateTimeForApi, deadlineForApi, defaultDeadline, estimateMatches, formatError, formatWarning, minScheduleDate, normalizeFormat, isTeamRegistration, registrationLabel, registrationOptions, isSinglesOrDoublesSport, scoreLayout, suggestFormat, validateSchedule, validateTestTimes, validateTournamentDates } from './tournamentRules.js'
 import ScheduleCourtField from './ScheduleCourtField.jsx'
 import TournamentQrCheckIn from '../../components/common/TournamentQrCheckIn.jsx'
 import { formatDateTime, formatTime } from '../shared.js'
 import { lookupAccountByPhone } from '../../api/player/bookingApi.js'
+import { useRules } from '../../hooks/useRules.js'
+import { formatMinutes } from '../../utils/systemRules.js'
 
 // Cấp giải: Bán chuyên / Chuyên nghiệp không còn mức Elo mặc định, BTC tự nhập minRating / maxRating / minRatedMatches.
 const TIERS = [
@@ -169,7 +171,8 @@ export default function CreateAutomatedTournament() {
 // ownerLocked: chủ sân bị Admin khóa → cơ sở tạm ngừng nhận giải đấu mới.
 export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityId, facility: ownerFacility, refreshWallet: refreshOwnerWallet, layoutLoading = false, embedded = false, ownerLocked = false }) {
   const isPlayer = mode === 'player'
-  // Người chơi cần Fair Play ≥ 90 mới được tạo giải (GET /api/auth/me → fairPlayScore)
+  const rules = useRules() // vẽ lại nhãn buổi / hạn đăng ký khi Admin đổi quy tắc
+  // Người chơi cần Fair Play ≥ TournamentMinOrganizerFairPlay (Admin chỉnh) mới được tạo giải (GET /api/auth/me → fairPlayScore)
   const currentUser = useCurrentUser()
   const fairPlayBlock = isPlayer ? organizerBlockReason(currentUser.fairPlayScore) : ''
   // Người chơi cần CCCD được Admin duyệt mới tổ chức giải (BE chặn khi tạo giải). Lỗi tải trạng thái thì không chặn, để BE quyết.
@@ -525,13 +528,13 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
   }
   // Danh sách môn về sau khi form đã mở: chọn sẵn môn mặc định.
   const selectedSportId = form.categoryId || defaultSportId()
-  // Hình thức đăng ký theo môn: môn vợt đơn / đôi, bóng đá đội 5 / 7 / 11, bóng rổ 3x3 / 5x5. Đổi môn thì về lựa chọn đầu.
+  // Hình thức đăng ký theo số người mỗi đội môn cho phép (allowedTeamSizes, isTeamSport của BE). Đổi môn thì về lựa chọn đầu.
   const selectedSport = sports.find((sport) => String(sport.id) === String(selectedSportId))
-  const registrationChoices = registrationOptions(selectedSport?.scoringRule)
+  const registrationChoices = registrationOptions(selectedSport)
   const chosenRegistration = registrationChoices.find((option) => option.value === form.registration) || registrationChoices[0]
   // Thể thức trận của môn (GET /master-data/sports trả formats[]: chỉ thể thức đang dùng và hợp lệ, mặc định đứng đầu).
-  // Môn vợt: giải đơn chỉ hiện thể thức 1 người / bên (hoặc không quy định), giải đôi chỉ hiện 2 người / bên (hoặc không quy định).
-  const isRacketSport = ['BADMINTON', 'TENNIS', 'PICKLEBALL'].includes(String(selectedSport?.scoringRule || '').toUpperCase())
+  // Môn đơn / đôi: giải đơn chỉ hiện thể thức 1 người / bên (hoặc không quy định), giải đôi chỉ hiện 2 người / bên (hoặc không quy định).
+  const isRacketSport = isSinglesOrDoublesSport(selectedSport)
   const sportFormats = (selectedSport?.formats || []).filter((f) => {
     if (!isRacketSport || f.playersPerSide == null) return true
     return Number(f.playersPerSide) === (chosenRegistration.categoryType === 0 ? 1 : 2)
@@ -572,7 +575,7 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
   // Lịch sân bắt buộc và ca giữ sân phải cách lúc gửi ≥ 96 giờ (BE), nên ngày bắt đầu sớm nhất là mốc đó
   // (kể cả chế độ test): giải 1 ngày vẫn chọn được sân, ngày kết thúc được trùng ngày bắt đầu
   const createMinStart = [limits.minStart, minScheduleDate()].sort().pop()
-  // Đổi ngày bắt đầu: hạn đăng ký trống hoặc không còn đủ 48 giờ thì tự điền mốc 48 giờ trước ngày bắt đầu.
+  // Đổi ngày bắt đầu: hạn đăng ký trống hoặc không còn đủ mốc hạn đăng ký thì tự điền đúng mốc trước ngày bắt đầu.
   const changeDate = (key, value) =>
     setForm((prev) => {
       const next = { ...prev, [key]: value }
@@ -1412,7 +1415,7 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
               </div>
             </div>
 
-            {/* Lịch giải: bắt đầu cách hôm nay ≥ 2 ngày, kéo dài tối đa 1 tháng; hạn đăng ký trước ngày bắt đầu ≥ 48 giờ (tự điền đúng mốc) */}
+            {/* Lịch giải: kéo dài tối đa TournamentMaxDays ngày; hạn đăng ký trước ngày bắt đầu ≥ TournamentRegistrationLeadMinutes (tự điền đúng mốc) */}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: '12px', marginBottom: '4px' }}>
               {[
                 ['startDate', 'Ngày bắt đầu', createMinStart, undefined, true],
@@ -1432,7 +1435,7 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
             <div style={{ fontSize: '13px', color: '#64748B', fontWeight: 600, marginBottom: '12px' }}>
               {TEST_RULES
                 ? 'Chế độ test: giải bắt đầu từ hôm nay, nhập giờ bắt đầu và giờ hạn đăng ký (hạn đăng ký trước giờ bắt đầu). Ca sân phải cách lúc gửi đủ mốc BE đang cấu hình.'
-                : `Bắt đầu sớm nhất ${showDateKey(createMinStart)} (sân được giữ trước ít nhất 96 giờ). Giải kéo dài tối đa 1 tháng. Hạn đăng ký phải trước ngày bắt đầu ít nhất 48 giờ.`}
+                : `Bắt đầu sớm nhất ${showDateKey(createMinStart)} (sân được giữ trước ít nhất 96 giờ). Giải kéo dài tối đa ${rules.TournamentMaxDays} ngày. Hạn đăng ký phải trước ngày bắt đầu ít nhất ${formatMinutes(rules.TournamentRegistrationLeadMinutes)}.`}
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '12px', marginBottom: '6px' }}>
               <div>

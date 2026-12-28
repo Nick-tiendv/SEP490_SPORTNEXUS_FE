@@ -8,7 +8,7 @@ import {
   validateMatchTime,
   registrationLabel,
   registrationOptions,
-  addMonths,
+  isSinglesOrDoublesSport,
   canOrganizerCancel,
   checkInGate,
   deadlineForApi,
@@ -29,17 +29,12 @@ import {
 const today = '2026-11-23'
 const check = (dates, options) => validateTournamentDates(dates, { today, ...options })
 
-test('giải đấu: cộng 1 tháng kẹp ngày cuối tháng', () => {
-  assert.equal(addMonths('2026-11-25', 1), '2026-12-25')
-  assert.equal(addMonths('2027-01-31', 1), '2027-02-28')
-  assert.equal(addMonths('2026-12-15', 1), '2027-01-15')
-})
 
 test('giải đấu: giới hạn ô ngày và hạn đăng ký mặc định 48 giờ', () => {
   const limits = dateLimits('2026-12-10', today)
   assert.equal(limits.minStart, '2026-11-25')
   assert.equal(limits.maxDeadline, '2026-12-08')
-  assert.equal(limits.maxEnd, '2027-01-10')
+  assert.equal(limits.maxEnd, '2027-01-09', 'mặc định tối đa 30 ngày (TournamentMaxDays)')
   assert.equal(defaultDeadline('2026-12-10'), '2026-12-08')
   assert.equal(defaultDeadline(''), '')
 })
@@ -51,8 +46,8 @@ test('giải đấu: kiểm tra ngày khi tạo giải', () => {
   assert.match(check({ ...ok, startDate: '2026-11-24', endDate: '2026-11-25', registrationDeadline: '' }), /ít nhất 2 ngày/)
   assert.equal(check({ ...ok, startDate: '2026-11-25', endDate: '2026-11-25', registrationDeadline: '2026-11-23' }), '', 'bắt đầu đúng mốc 2 ngày, hạn đăng ký hôm nay')
   assert.match(check({ ...ok, endDate: '2026-12-09' }), /từ ngày bắt đầu/)
-  assert.match(check({ ...ok, endDate: '2027-01-11' }), /tối đa 1 tháng/)
-  assert.equal(check({ ...ok, endDate: '2027-01-10' }), '', 'đúng 1 tháng vẫn hợp lệ')
+  assert.match(check({ ...ok, endDate: '2027-01-10' }), /tối đa 30 ngày/)
+  assert.equal(check({ ...ok, endDate: '2027-01-09' }), '', 'đúng 30 ngày vẫn hợp lệ')
   assert.match(check({ ...ok, registrationDeadline: '2026-12-09' }), /ít nhất 48 giờ/)
   assert.match(check({ ...ok, registrationDeadline: '2026-11-22' }), /quá khứ/)
 })
@@ -173,10 +168,10 @@ test('giải đấu: test tự động luôn chạy luật thật (không đặt
   assert.equal(deadlineForApi(''), null)
 })
 
-test('giải đấu: người chơi cần Fair Play từ 90 để tổ chức giải', () => {
-  assert.equal(organizerBlockReason(90), '')
+test('giải đấu: người chơi cần Fair Play từ mức Admin đặt (mặc định 80) để tổ chức giải', () => {
+  assert.equal(organizerBlockReason(80), '')
   assert.equal(organizerBlockReason(100), '')
-  assert.match(organizerBlockReason(89.5), /từ 90.*hiện tại 89\.5/)
+  assert.match(organizerBlockReason(79.5), /từ 80.*hiện tại 79\.5/)
   assert.match(organizerBlockReason(70), /hiện tại 70/)
   assert.equal(organizerBlockReason(null), '', 'chưa biết điểm thì để BE quyết')
   assert.equal(organizerBlockReason('abc'), '')
@@ -197,19 +192,25 @@ test('điểm danh: đủ hai bên mới nhập tỉ số, thiếu một bên ch
 })
 
 test('giải đấu: hình thức đăng ký theo môn', () => {
-  const labels = (rule) => registrationOptions(rule).map((option) => option.label)
-  assert.deepEqual(labels('FOOTBALL'), ['Đội 5 người (sân 5)', 'Đội 7 người (sân 7)', 'Đội 11 người (sân 11)'])
-  assert.deepEqual(labels('BASKETBALL'), ['Đội 3 người (3x3)', 'Đội 5 người (5x5)'])
-  assert.deepEqual(labels('BADMINTON'), ['Đấu đơn (cá nhân)', 'Đôi cố định', 'Đôi bốc thăm'])
-  assert.deepEqual(labels('pickleball'), labels('BADMINTON'))
-  // Bóng đá: đội cố định, gửi minTeamSize = số người ra sân
-  const seven = registrationOptions('FOOTBALL')[1]
+  // Lấy theo allowedTeamSizes / isTeamSport của GET /master-data/sports, không theo tên luật
+  const football = { isTeamSport: true, allowedTeamSizes: [5, 7, 11] }
+  const racket = { isTeamSport: false, allowedTeamSizes: [1, 2] }
+  const labels = (sport) => registrationOptions(sport).map((option) => option.label)
+  assert.deepEqual(labels(football), ['Đội 5 người', 'Đội 7 người', 'Đội 11 người'])
+  assert.deepEqual(labels({ isTeamSport: true, allowedTeamSizes: [3, 5] }), ['Đội 3 người', 'Đội 5 người'])
+  assert.deepEqual(labels(racket), ['Đấu đơn (cá nhân)', 'Đôi cố định', 'Đôi bốc thăm'])
+  // Đồng đội: đội cố định, gửi minTeamSize = số người ra sân
+  const seven = registrationOptions(football)[1]
   assert.equal(seven.categoryType, 1)
   assert.equal(seven.teamSize, 7)
-  // Môn vợt đôi: BE tự đặt 2 người, không gửi teamSize
-  assert.equal(registrationOptions('TENNIS')[1].teamSize, null)
-  // Môn chưa rõ luật: đủ 3 hình thức cũ
+  // Môn đơn / đôi: BE tự đặt 2 người, không gửi teamSize
+  assert.equal(registrationOptions(racket)[1].teamSize, null)
+  // Môn không giới hạn số người (môn mới, luật chung): đủ 3 hình thức
+  assert.deepEqual(labels({ isTeamSport: false, allowedTeamSizes: null }), ['Đấu đơn (cá nhân)', 'Đội / đôi cố định', 'Đôi bốc thăm'])
   assert.equal(registrationOptions(undefined).length, 3)
+  assert.equal(isSinglesOrDoublesSport(racket), true)
+  assert.equal(isSinglesOrDoublesSport(football), false)
+  assert.equal(isSinglesOrDoublesSport({ allowedTeamSizes: null }), false)
 })
 
 test('giải đấu: nhãn hình thức đăng ký trên thẻ giải', () => {
