@@ -4,8 +4,25 @@ export const MAX_NAME = 100
 export const MAX_RULES = 5000
 export const MAX_ICON_CODE = 50
 
+// Luật tính điểm BE nhận (SportCategoryRequest.ScoringRule). BE chưa có API trả danh sách này nên liệt kê theo DTO.
+export const SCORING_RULES = {
+  AUTO: 'Tự nhận theo tên môn',
+  BADMINTON: 'Cầu lông',
+  PICKLEBALL: 'Pickleball',
+  TABLE_TENNIS: 'Bóng bàn',
+  TENNIS: 'Tennis',
+  VOLLEYBALL: 'Bóng chuyền',
+  FOOTBALL: 'Bóng đá',
+  BASKETBALL: 'Bóng rổ',
+  GENERIC_SETS: 'Luật chung: thắng theo số hiệp',
+  GENERIC_TOTAL: 'Luật chung: thắng theo tổng điểm',
+}
+// Thời lượng ca mặc định: bội số 30 phút, từ 30 đến 120 (CourtSlotMerger của BE).
+export const SLOT_MINUTES = [30, 60, 90, 120]
+export const TEAM_SIZE_MAX = 50
+
 export const kinds = {
-  sports: { label: 'Môn thể thao', noun: 'môn thể thao', blank: { name: '', description: '' } },
+  sports: { label: 'Môn thể thao', noun: 'môn thể thao', blank: { name: '', description: '', scoringRule: 'AUTO', defaultSlotMinutes: '120', minTeamSize: '', maxTeamSize: '' } },
   amenities: { label: 'Tiện ích', noun: 'tiện ích', blank: { name: '', iconCode: '' } },
 }
 
@@ -48,6 +65,14 @@ export function validateMasterData(kind, values, items = [], editingId = null) {
   // BE trả 409 nếu trùng tên (kể cả mục đã xóa vẫn chặn khi khôi phục), báo sớm cho mục đang hoạt động.
   if (items.some(item => !item.isDeleted && item.id !== editingId && normalize(item.name) === normalize(name))) return `${kinds[kind].label} “${name}” đã tồn tại.`
   if (kind === 'sports' && values.description.trim().length > MAX_RULES) return `Mô tả luật tối đa ${formatNumber(MAX_RULES)} ký tự.`
+  if (kind === 'sports') {
+    const size = value => (String(value ?? '').trim() ? Number(value) : null)
+    const min = size(values.minTeamSize), max = size(values.maxTeamSize)
+    const bad = value => value !== null && (!Number.isInteger(value) || value < 1 || value > TEAM_SIZE_MAX)
+    if (bad(min)) return `Số người tối thiểu mỗi đội phải từ 1 đến ${TEAM_SIZE_MAX}.`
+    if (bad(max)) return `Số người tối đa mỗi đội phải từ 1 đến ${TEAM_SIZE_MAX}.`
+    if (min !== null && max !== null && min > max) return 'Số người tối thiểu không được lớn hơn số người tối đa mỗi đội.'
+  }
   if (kind === 'amenities' && values.iconCode.trim().length > MAX_ICON_CODE) return `Mã icon tối đa ${MAX_ICON_CODE} ký tự.`
   return ''
 }
