@@ -410,6 +410,11 @@
   .snx-page-title { font-size: 22px; }
   .snx-page-header { padding: 16px; }
 }
+/* Điện thoại hẹp: thu khoảng cách để thanh trên không tràn ngang khi số dư ví dài */
+@media (max-width: 400px) {
+  .snx-topbar-actions { gap: 4px; }
+  .snx-user-button { padding-right: 3px; }
+}
 
 /* ---------- Ô "Cơ sở đang quản lý" trên sidebar Chủ sân ---------- */
 .snx-owner-facility { padding: 10px 12px; border: 1px solid rgba(45, 95, 63, .16); border-radius: 12px; background: linear-gradient(135deg, #eaf7ee 0%, #e0f5e6 100%); }

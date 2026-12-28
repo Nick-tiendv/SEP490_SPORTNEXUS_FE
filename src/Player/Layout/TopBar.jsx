@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useSport } from '../Context/sportContext.js'
 import NotificationBell from './NotificationBell.jsx'
+import TetFlowersButton from '../../components/tetFlowers/TetFlowersButton.jsx'
 import { getWallet } from '../../api/player/walletApi.js'
 import { logoutApi } from '../../api/player/profileApi.js'
 import { useAuth } from '../../context/authContext.js'
@@ -35,7 +36,7 @@ const PAGE_TITLES = {
 // Các trang có lọc theo môn thể thao (hiện nhãn môn đang lọc cạnh tên trang)
 const SPORT_FILTER_PAGES = ['/court-finder', '/community']
 
-function TopBar({ onMenu }) {
+function TopBar({ onMenu, tetFlowers }) {
   const currentUser = useCurrentUser()
   const { logout } = useAuth()
   const { pathname } = useLocation()
@@ -78,6 +79,7 @@ function TopBar({ onMenu }) {
       title={PAGE_TITLES[pathname] || 'SportNexus'}
       actions={(
         <>
+          {tetFlowers?.inSeason && <TetFlowersButton settings={tetFlowers.settings} onChange={tetFlowers.update} />}
           <Link to="/wallet" className="snx-pill" title="Ví Escrow · Nạp tiền">
             <span className="material-symbols-outlined">account_balance_wallet</span>
             <span>

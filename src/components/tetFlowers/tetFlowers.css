@@ -1,0 +1,29 @@
+/* Hoa Tết rơi. z-index -1 nằm trong .sport-animated-bg (isolation: isolate) nên hoa ở trên nền trang, dưới mọi nội dung. */
+.snx-tet-flowers { position: fixed; inset: 0; z-index: -1; width: 100%; height: 100%; pointer-events: none; }
+
+.snx-tet { position: relative; font-family: var(--snx-font-sans); }
+.snx-tet-button { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 1px solid rgba(45, 95, 63, .2); border-radius: 12px; background: #fff; cursor: pointer; }
+.snx-tet-button svg { width: 22px; height: 22px; }
+.snx-tet-button.is-off svg { filter: grayscale(1); opacity: .5; }
+.snx-tet button:focus-visible { outline: 3px solid rgba(34, 160, 90, .45); outline-offset: 2px; }
+
+.snx-tet-panel { position: absolute; top: calc(100% + 10px); right: 0; z-index: 60; width: 288px; padding: 14px 16px 16px; border: 1px solid #d9e8dc; border-radius: 14px; background: #fff; box-shadow: 0 16px 40px -12px rgba(15, 23, 42, .25); box-sizing: border-box; }
+.snx-tet-switch { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; padding: 0; border: 0; background: none; color: var(--snx-text); font: 700 16px var(--snx-font-sans); cursor: pointer; }
+.snx-tet-switch i { position: relative; width: 46px; height: 26px; border-radius: 999px; background: #a9b8b0; transition: background-color .15s ease; }
+.snx-tet-switch i::after { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .15s ease; }
+.snx-tet-switch[aria-checked='true'] i { background: var(--snx-green-600); }
+.snx-tet-switch[aria-checked='true'] i::after { transform: translateX(20px); }
+
+.snx-tet-choice { margin-top: 12px; }
+.snx-tet-choice__label { display: block; padding-bottom: 6px; color: var(--snx-text-secondary); font-size: 13px; }
+.snx-tet-choice__options { display: flex; gap: 4px; padding: 4px; border-radius: 10px; background: var(--snx-green-100); }
+.snx-tet-choice__options button { flex: 1; min-height: 40px; padding: 0 4px; border: 0; border-radius: 8px; background: transparent; color: var(--snx-text-secondary); font: 600 13px var(--snx-font-sans); cursor: pointer; }
+.snx-tet-choice__options button[aria-pressed='true'] { background: #fff; color: var(--snx-green-800); font-weight: 700; box-shadow: 0 1px 2px rgba(15, 23, 42, .08); }
+.snx-tet-choice__options button:disabled { opacity: .45; cursor: default; }
+
+@media (max-width: 640px) {
+  .snx-tet-panel { position: fixed; top: calc(var(--snx-topbar-h) + 8px); right: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .snx-tet-switch i, .snx-tet-switch i::after { transition: none; }
+}

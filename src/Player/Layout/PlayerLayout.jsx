@@ -7,6 +7,8 @@ import { AppFooter } from '../../components/layout/AppShell.jsx'
 import { SportProvider } from '../Context/SportContext.jsx'
 import AIChatModal from '../Booking/AIChat/AIChatModal.jsx'
 import FloatingMascot from '../../components/mascot/FloatingMascot.jsx'
+import TetFlowers from '../../components/tetFlowers/TetFlowers.jsx'
+import { useTetFlowers } from '../../components/tetFlowers/useTetFlowers.js'
 import '../../styles/player-theme.css'
 
 const SIDEBAR_COLLAPSED_KEY = 'snx_player_sidebar_collapsed'
@@ -15,6 +17,7 @@ function PlayerLayout() {
   const [aiOpen, setAiOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const closeMenu = useCallback(() => setMenuOpen(false), [])
+  const tetFlowers = useTetFlowers()
   // Thu gọn sidebar (màn hình rộng): nhớ lựa chọn cho lần sau
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === '1')
   const toggleSidebar = () => setSidebarCollapsed((value) => !value)
@@ -35,10 +38,13 @@ function PlayerLayout() {
   return (
     <SportProvider>
       <div style={{ minHeight: '100vh' }} className={`sport-animated-bg snx-player${sidebarCollapsed ? ' snx-sidebar-collapsed' : ''}`}>
+      {tetFlowers.inSeason && tetFlowers.settings.on && (
+        <TetFlowers type={tetFlowers.settings.type} density={tetFlowers.settings.density} />
+      )}
       <TopSideBar open={menuOpen} onClose={closeMenu} collapsed={sidebarCollapsed} onToggleCollapse={toggleSidebar} />
 
       <div className="snx-workspace">
-        <TopBar onMenu={() => setMenuOpen(true)} />
+        <TopBar onMenu={() => setMenuOpen(true)} tetFlowers={tetFlowers} />
         <main className="snx-main">
           <Outlet />
         </main>
