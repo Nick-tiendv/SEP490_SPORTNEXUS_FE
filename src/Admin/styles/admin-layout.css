@@ -792,3 +792,44 @@
   .sn-admin .admin-sidebar,
   .sn-admin .admin-workspace { transition: none; }
 }
+
+/* =====================================================================
+   Sidebar xanh rừng, cùng màu với khu Người chơi và Chủ sân (app-shell.css);
+   ô logo giữ nền trắng, liền dải với thanh trên cùng.
+   ===================================================================== */
+.sn-admin .admin-sidebar {
+  background: linear-gradient(180deg, #1b4a31 0%, #143a26 100%);
+  border-right: 0;
+  box-shadow: none;
+}
+.sn-admin .admin-sidebar::before { display: none; }
+.sn-admin .admin-sidebar-top { background: #fff; }
+.sn-admin .admin-navigation-title { color: #9dc4ac; }
+.sn-admin .admin-nav-item { color: #e3f1e8; }
+.sn-admin .admin-nav-item > svg { color: #a9cdb7; }
+.sn-admin .admin-nav-item:not(.active):not(:disabled):hover { background: rgba(255, 255, 255, .1); color: #fff; box-shadow: none; }
+.sn-admin .admin-nav-item:not(.active):not(:disabled):hover > svg { color: #bbf7d0; }
+.sn-admin .admin-nav-item.active { background: #dcfce7; color: var(--sn-green-900); font-weight: 700; box-shadow: none; }
+.sn-admin .admin-nav-item.active > svg { color: var(--sn-green-600); }
+.sn-admin .admin-nav-item.active::before { background: #86efac; box-shadow: none; }
+.sn-admin .admin-nav-count { background: #86efac; color: #12261a; }
+.sn-admin .admin-nav-item.active .admin-nav-count { background: var(--sn-green-700); color: #fff; }
+.sn-admin .admin-nav-unavailable,
+.sn-admin .admin-nav-unavailable > svg { color: #86a894; }
+.sn-admin .admin-sidebar-collapse { border-top-color: rgba(255, 255, 255, .12); }
+.sn-admin .admin-sidebar .admin-collapse-toggle,
+.sn-admin .admin-sidebar .admin-logout { color: #a9cdb7; }
+.sn-admin .admin-sidebar .admin-collapse-toggle:hover:not(:disabled) { background: rgba(255, 255, 255, .1); color: #fff; }
+.sn-admin .admin-sidebar .admin-logout:hover:not(:disabled) { background: var(--sn-danger-bg); color: var(--sn-danger-text); }
+.sn-admin .admin-sidebar-profile { border-color: rgba(255, 255, 255, .16); background: rgba(255, 255, 255, .08); box-shadow: none; }
+.sn-admin .admin-sidebar .admin-profile-copy strong { color: #fff; }
+.sn-admin .admin-sidebar .admin-profile-copy small { color: #cfe6d8; }
+.sn-admin .admin-sidebar .admin-online-dot { background: #4ade80; box-shadow: none; }
+.sn-admin .admin-sidebar :is(.admin-nav-item, .admin-collapse-toggle, .admin-logout):focus-visible { box-shadow: 0 0 0 2px #86efac; }
+/* Dạng cột biểu tượng: tiêu đề nhóm là vạch ngăn mảnh */
+@media (min-width: 769px) and (max-width: 1024px) {
+  .sn-admin .admin-navigation-title { background: rgba(255, 255, 255, .16); color: transparent; }
+}
+@media (min-width: 1025px) {
+  .sn-admin.is-collapsed .admin-navigation-title { background: rgba(255, 255, 255, .16); color: transparent; }
+}
