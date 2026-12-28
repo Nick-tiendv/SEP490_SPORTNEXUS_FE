@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useAuth } from '../../context/authContext.js'
 import MascotFigure from './MascotFigure.jsx'
-import { mascotLine, pickMascotAsset } from './mascotConfig.js'
+import { mascotLine, mascotSkin, pickMascotAsset } from './mascotConfig.js'
 import { createMascotDirector, loadMascotPrefs } from './mascotDirector.js'
 import { OPEN_NOTIFICATIONS_EVENT } from './mascotEvents.js'
 import { useMascotNotification } from './useMascotNotification.js'
@@ -80,6 +80,8 @@ export default function FloatingMascot() {
   const [demo] = useState(() => readParam('mascotDemo') === '1')
   // Mỗi phiên tab 1 con ngẫu nhiên; ?mascot=tennis để chọn đúng con khi thử
   const [asset] = useState(() => pickMascotAsset({ forceKey: readParam('mascot') }))
+  // Mùa Tết tự mặc đồ Tết; ?mascotSkin=tet / ?mascotSkin=thuong để ép khi thử
+  const [skin] = useState(() => mascotSkin({ force: readParam('mascotSkin') }))
 
   useEffect(() => {
     roleRef.current = role
@@ -168,7 +170,7 @@ export default function FloatingMascot() {
           >
             <div className={`snx-mascot__flip${view.facingLeft ? ' is-left' : ''}`}>
               <div className={`snx-mascot__figure is-${asset.type}`}>
-                <MascotFigure asset={asset} action={view.action} />
+                <MascotFigure asset={asset} action={view.action} skin={skin} />
               </div>
             </div>
           </div>

@@ -1,6 +1,9 @@
 // Cóc mascot theo môn: chung 1 bộ khung (đầu, thân, chân, tay cùng tọa độ), mỗi môn 1 "bộ đồ" (kit).
 // Bản gốc từng con: public/mascot/toad-*.svg. Chân trái/phải, tay trái/phải, vật dưới chân tách riêng để
 // animation bằng CSS (mascot.css); vật cầm tay nằm trong nhóm tay phải nên vung theo tay.
+// Bộ đồ Tết (skin 'tet') ở mascotTetKits.jsx.
+import { TET_KITS } from './mascotTetKits.jsx'
+
 const GREEN = '#8aa83f'
 const GREEN_DARK = '#7d9a38'
 const PINK = '#f06292'
@@ -138,29 +141,31 @@ const KITS = {
 
 const LEG_X = { l: 66, r: 130 }
 const SHOES = {
-  l: { d: 'M52 214 Q52 199 76 199 L96 202 Q108 206 106 214 Q106 222 78 222 L56 222 Q52 220 52 214 Z', cx: 78, lace: 'M70 204 L82 207 M68 209 L80 212' },
-  r: { d: 'M168 214 Q168 199 144 199 L124 202 Q112 206 114 214 Q114 222 142 222 L164 222 Q168 220 168 214 Z', cx: 142, lace: 'M150 204 L138 207 M152 209 L140 212' },
+  l: { d: 'M52 214 Q52 199 76 199 L96 202 Q108 206 106 214 Q106 222 78 222 L56 222 Q52 220 52 214 Z', cx: 78, lace: 'M70 204 L82 207 M68 209 L80 212', button: 70 },
+  r: { d: 'M168 214 Q168 199 144 199 L124 202 Q112 206 114 214 Q114 222 142 222 L164 222 Q168 220 168 214 Z', cx: 142, lace: 'M150 204 L138 207 M152 209 L140 212', button: 150 },
 }
 const ARMS = {
-  l: { arm: 'M64 126 Q36 142 40 164', hand: 40, wristRot: -8, sleeve: 'M68 122 Q50 128 44 146', stripe: 'M35 143 L53 149' },
-  r: { arm: 'M156 126 Q184 142 180 164', hand: 180, wristRot: 8, sleeve: 'M152 122 Q170 128 176 146', stripe: 'M167 149 L185 143' },
+  l: { arm: 'M64 126 Q36 142 40 164', forearm: 'M43 146 Q39 155 40 164', hand: 40, wristRot: -8, sleeve: 'M68 122 Q50 128 44 146', stripe: 'M35 143 L53 149' },
+  r: { arm: 'M156 126 Q184 142 180 164', forearm: 'M177 146 Q181 155 180 164', hand: 180, wristRot: 8, sleeve: 'M152 122 Q170 128 176 146', stripe: 'M167 149 L185 143' },
 }
 
-function Leg({ side, sock }) {
+function Leg({ side, kit }) {
   const x = LEG_X[side]
   const shoe = SHOES[side]
+  const { sock, pants = [GREEN], shoe: skin } = kit
   return (
     <g className={`snx-m-leg snx-m-leg--${side}`}>
-      <rect x={x} y="176" width="24" height="36" rx="10" fill={GREEN} />
+      <rect x={x} y="176" width="24" height="36" rx="10" fill={pants[0]} stroke={pants[1]} />
       {sock && (
         <>
           <rect x={x} y="192" width="24" height="12" fill="#f1f1f1" stroke="#cfd8dc" />
           <rect x={x} y="196" width="24" height="4" fill={sock} />
         </>
       )}
-      <path d={shoe.d} fill={PINK} />
-      <ellipse cx={shoe.cx} cy="222" rx="28" ry="4.5" fill="#fff" stroke="#e0e0e0" />
-      <path d={shoe.lace} stroke="#fff" strokeWidth="2" strokeLinecap="round" />
+      <path d={shoe.d} fill={skin?.fill || PINK} />
+      <ellipse cx={shoe.cx} cy="222" rx="28" ry="4.5" fill={skin?.sole[0] || '#fff'} stroke={skin?.sole[1] || '#e0e0e0'} />
+      {!skin && <path d={shoe.lace} stroke="#fff" strokeWidth="2" strokeLinecap="round" />}
+      {skin?.button && <circle cx={shoe.button} cy="209" r="4" fill={skin.button} />}
     </g>
   )
 }
@@ -171,38 +176,49 @@ function Sleeve({ side, sleeve }) {
     <>
       <path d={ARMS[side].sleeve} fill="none" stroke={sleeve[0]} strokeWidth="22" />
       <path d={ARMS[side].stripe} stroke={sleeve[1]} strokeWidth="4" />
+      {sleeve[2] && <path d={ARMS[side].stripe} stroke={sleeve[2]} strokeWidth="9" strokeLinecap="round" strokeDasharray=".1 6.2" />}
     </>
   )
 }
 
 function Arm({ side, kit }) {
   const a = ARMS[side]
+  const held = side === 'r' ? kit.held : kit.heldLeft
   return (
-    <g className={`snx-m-arm snx-m-arm--${side}`}>
-      <path d={a.arm} fill="none" stroke={GREEN} strokeWidth="16" strokeLinecap="round" />
+    <g className={`snx-m-arm snx-m-arm--${side}${held ? '' : ' snx-m-arm--empty'}`}>
+      <path d={kit.longSleeve ? a.forearm : a.arm} fill="none" stroke={GREEN} strokeWidth="16" strokeLinecap="round" />
       <circle cx={a.hand} cy="166" r="9" fill={GREEN_DARK} />
-      {kit.wrist && <rect x={a.hand - 9} y="152" width="18" height="8" rx="3" fill={kit.wrist} stroke="#fff" strokeWidth="1.5" transform={`rotate(${a.wristRot} ${a.hand} 156)`} />}
+      {kit.wrist && <rect x={a.hand - 9} y="152" width="18" height="8" rx="3" fill={kit.wrist} stroke={kit.wristStroke || '#fff'} strokeWidth="1.5" transform={`rotate(${a.wristRot} ${a.hand} 156)`} />}
       <Sleeve side={side} sleeve={kit.sleeve} />
-      {side === 'r' && kit.held && (
+      {held && (
         <>
-          {kit.held}
-          <circle cx="180" cy="166" r="9" fill={GREEN_DARK} />
+          {held}
+          <circle cx={a.hand} cy="166" r="9" fill={GREEN_DARK} />
         </>
       )}
     </g>
   )
 }
 
+// Dời bằng <g> bọc ngoài vì animation phập phồng ghi đè transform của chính path
+function AngerMark({ offset }) {
+  const mark = <path className="snx-m-anger" d="M178 14 Q184 22 192 14 M178 36 Q184 28 192 36 M174 18 Q182 25 174 32 M196 18 Q188 25 196 32" stroke="#e53935" strokeWidth="4" fill="none" strokeLinecap="round" />
+  return offset ? <g transform={`translate(${offset.join(' ')})`}>{mark}</g> : mark
+}
+
 // sulk: khoanh tay (cất vợt), mắt lim dim, mày nhíu, môi bĩu, có dấu giận
-export default function MascotToad({ kit: kitName = 'football', sulk = false }) {
-  const kit = KITS[kitName] || KITS.football
+export default function MascotToad({ kit: kitName = 'football', skin, sulk = false }) {
+  const kits = skin === 'tet' ? TET_KITS : KITS
+  const kit = kits[kitName] || kits.football
+  const { browDy, mouthDy, anger } = kit.sulk || {}
+  const blush = kit.blush || 0.55
   return (
     <svg className="snx-mascot__svg" viewBox="0 0 240 240" aria-hidden="true">
       <ellipse cx="110" cy="230" rx="66" ry="8" fill="#000" opacity="0.15" />
-      <Leg side="l" sock={kit.sock} />
-      <Leg side="r" sock={kit.sock} />
+      <Leg side="l" kit={kit} />
+      <Leg side="r" kit={kit} />
 
-      <ellipse cx="110" cy="148" rx="56" ry="52" fill={GREEN} />
+      <ellipse cx="110" cy="148" rx={kit.longSleeve ? 46 : 56} ry="52" fill={GREEN} />
       {kit.outfit}
 
       {sulk ? (
@@ -244,15 +260,15 @@ export default function MascotToad({ kit: kitName = 'football', sulk = false }) 
         <circle cx="101" cy="80" r="2.4" fill="#4d6420" />
         <circle cx="119" cy="80" r="2.4" fill="#4d6420" />
         {sulk ? (
-          <path d="M94 106 Q110 94 126 106" fill="none" stroke="#5a1f2a" strokeWidth="5" strokeLinecap="round" />
+          <path d="M94 106 Q110 94 126 106" fill="none" stroke="#5a1f2a" strokeWidth="5" strokeLinecap="round" transform={mouthDy && `translate(0 ${mouthDy})`} />
         ) : (
           <>
             <path d="M62 94 Q110 124 158 94" fill="#5a1f2a" stroke="#4d6420" strokeWidth="3" strokeLinecap="round" />
             <path d="M80 104 Q110 118 140 104 Q110 110 80 104 Z" fill="#ef8a95" />
           </>
         )}
-        <ellipse cx="62" cy="92" rx="9" ry="6" fill="#f08a8a" opacity={sulk ? 0.95 : 0.55} />
-        <ellipse cx="158" cy="92" rx="9" ry="6" fill="#f08a8a" opacity={sulk ? 0.95 : 0.55} />
+        <ellipse cx="62" cy="92" rx="9" ry="6" fill="#f08a8a" opacity={sulk ? 0.95 : blush} />
+        <ellipse cx="158" cy="92" rx="9" ry="6" fill="#f08a8a" opacity={sulk ? 0.95 : blush} />
         <g fill="#6f8a2f">
           <circle cx="96" cy="66" r="3.6" />
           <circle cx="124" cy="68" r="4" />
@@ -265,8 +281,8 @@ export default function MascotToad({ kit: kitName = 'football', sulk = false }) 
         {kit.top}
         {sulk && (
           <>
-            <path d="M56 30 L90 42 M164 30 L130 42" stroke="#4d6420" strokeWidth="5" strokeLinecap="round" />
-            <path className="snx-m-anger" d="M178 14 Q184 22 192 14 M178 36 Q184 28 192 36 M174 18 Q182 25 174 32 M196 18 Q188 25 196 32" stroke="#e53935" strokeWidth="4" fill="none" strokeLinecap="round" />
+            <path d="M56 30 L90 42 M164 30 L130 42" stroke="#4d6420" strokeWidth="5" strokeLinecap="round" transform={browDy && `translate(0 ${browDy})`} />
+            <AngerMark offset={anger} />
           </>
         )}
       </g>

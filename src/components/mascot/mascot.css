@@ -53,6 +53,7 @@
 /* Báo thông báo: nhảy + vẫy tay */
 .is-jump .snx-mascot__figure { animation: snx-m-jump 1s ease-in-out infinite; }
 .is-jump .snx-m-arm--r { animation: snx-m-wave .45s ease-in-out infinite alternate; }
+.is-jump .snx-m-arm--r.snx-m-arm--empty { animation-name: snx-m-wave-empty; } /* tay không cầm gì thì giơ cao hơn */
 /* Dỗi: hừ một cái mỗi 2 giây, dấu giận phập phồng */
 .is-sulk .snx-mascot__figure { animation: snx-m-huff 2.2s ease-in-out infinite; }
 .is-sulk .snx-m-anger { animation: snx-m-pulse 1s ease-in-out infinite; }
@@ -75,7 +76,9 @@
   35% { transform: translateY(-38%) scale(.95, 1.06); }
   60% { transform: translateY(0) scale(1.06, .94); }
 }
-@keyframes snx-m-wave { from { transform: rotate(-110deg); } to { transform: rotate(-150deg); } }
+/* Giơ vừa phải để tay và vật cầm không khuất sau đầu */
+@keyframes snx-m-wave { from { transform: rotate(10deg); } to { transform: rotate(-30deg); } }
+@keyframes snx-m-wave-empty { from { transform: rotate(-55deg); } to { transform: rotate(-90deg); } }
 @keyframes snx-m-huff {
   0%, 70%, 100% { transform: rotate(0); }
   76% { transform: rotate(-5deg) translateY(-4%); }

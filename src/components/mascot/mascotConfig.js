@@ -37,6 +37,19 @@ export function pickMascotAsset({ storage = globalThis.sessionStorage, rand = Ma
   return asset
 }
 
+// Mùa Tết: cóc mặc đồ Tết và hoa Tết rơi (components/tetFlowers) từ ngày from đến hết ngày to (YYYY-MM-DD, theo ngày trên máy người dùng).
+// Mùng 1 Tết Đinh Mùi là 06/02/2027. Năm sau đổi 2 ngày này (hình dê trên vợt pickleball ở mascotTetKits.jsx là của năm Mùi).
+export const TET_SEASON = { from: '2026-12-28', to: '2027-02-20' }
+
+export function isTetSeason(date, { from, to } = TET_SEASON) {
+  const day = [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-')
+  return day >= from && day <= to
+}
+
+// force (?mascotSkin=tet | thuong) để ép skin khi thử; giá trị khác thì bỏ qua, tính theo ngày
+export const mascotSkin = ({ force, date = new Date() } = {}) =>
+  force === 'tet' || force === 'thuong' ? force : isTetSeason(date) ? 'tet' : 'thuong'
+
 export const MASCOT_CONFIG = {
   // Khung vuông theo viewBox 240x240 của cóc
   size: { desktop: { w: 82, h: 82 }, mobile: { w: 64, h: 64 } },
