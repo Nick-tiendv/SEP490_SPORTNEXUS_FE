@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Search, Bell, Grid2X2, ChevronRight, ChevronDown, Menu, LogOut, Settings, UserRoundCheck, Building2, CreditCard, ShieldAlert, Trophy } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/authContext.js'
+import TetFlowersButton from '../../components/tetFlowers/TetFlowersButton.jsx'
 import { adminMenu } from '../adminMenu.js'
 import { initialsOf } from './initials.js'
 
@@ -34,7 +35,7 @@ function useDismiss(ref, open, onClose) {
   }, [ref, open, onClose])
 }
 
-export default function AdminHeader({ onMenuToggle, profile, badges }) {
+export default function AdminHeader({ onMenuToggle, profile, badges, tetFlowers }) {
   const { pathname } = useLocation()
   const navigate = useNavigate()
   const { logout } = useAuth()
@@ -100,6 +101,8 @@ export default function AdminHeader({ onMenuToggle, profile, badges }) {
           </div>
         )}
       </div>
+
+      {tetFlowers?.inSeason && <TetFlowersButton settings={tetFlowers.settings} onChange={tetFlowers.update} />}
 
       <div className="admin-header-actions">
         <div className="admin-header-menu">

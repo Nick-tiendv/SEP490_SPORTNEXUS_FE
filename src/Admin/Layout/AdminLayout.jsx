@@ -3,6 +3,8 @@ import { Outlet, useLocation } from 'react-router-dom'
 import AdminSidebar from './AdminSidebar.jsx'
 import AdminHeader from './AdminHeader.jsx'
 import { AppFooter } from '../../components/layout/AppShell.jsx'
+import TetFlowers from '../../components/tetFlowers/TetFlowers.jsx'
+import { useTetFlowers } from '../../components/tetFlowers/useTetFlowers.js'
 import { getMyAccount } from '../../api/admin/accountApi.js'
 import { getAdminDashboard } from '../../api/admin/dashboardApi.js'
 import { listAdminTournaments } from '../../api/admin/tournamentApi.js'
@@ -29,6 +31,7 @@ export default function AdminLayout() {
   const [profile, setProfile] = useState(null)
   const [badges, setBadges] = useState({})
   const { pathname } = useLocation()
+  const tetFlowers = useTetFlowers()
 
   useEffect(() => {
     document.body.classList.add('sn-admin-active')
@@ -57,10 +60,13 @@ export default function AdminLayout() {
 
   return (
     <div className={`sn-admin${collapsed ? ' is-collapsed' : ''}`}>
+      {tetFlowers.inSeason && tetFlowers.settings.on && (
+        <TetFlowers type={tetFlowers.settings.type} density={tetFlowers.settings.density} />
+      )}
       <AdminSidebar open={menuOpen} onClose={() => setMenuOpen(false)} profile={profile} badges={badges} collapsed={collapsed} onToggleCollapse={toggleCollapsed} />
       {menuOpen && <button className="admin-menu-overlay" aria-label="Đóng điều hướng" onClick={() => setMenuOpen(false)} />}
       <div className="admin-workspace">
-        <AdminHeader onMenuToggle={() => setMenuOpen(open => !open)} profile={profile} badges={badges} />
+        <AdminHeader onMenuToggle={() => setMenuOpen(open => !open)} profile={profile} badges={badges} tetFlowers={tetFlowers} />
         <main className="admin-main"><Outlet context={{ profile }} /></main>
         <AppFooter />
       </div>

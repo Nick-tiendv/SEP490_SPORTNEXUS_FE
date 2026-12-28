@@ -14,6 +14,7 @@
    panels over it, the content area shows it unchanged. */
 .sn-admin {
   min-height: 100vh;
+  isolation: isolate; /* hoa Tết rơi (z-index -1) nằm trên nền này, dưới nội dung */
   color-scheme: light;
   /* Nền dịu (giống khu Chủ sân) thay ảnh thể thao để bảng, số liệu dễ đọc */
   background:

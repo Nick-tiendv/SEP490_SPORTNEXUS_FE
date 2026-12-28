@@ -5,6 +5,9 @@ import { useAuth } from '../../context/authContext.js'
 import { AppFooter, AppSidebar, AppTopbar, SidebarNav, UserMenu } from '../../components/layout/AppShell.jsx'
 import NotificationBell from '../../Player/Layout/NotificationBell.jsx'
 import FloatingMascot from '../../components/mascot/FloatingMascot.jsx'
+import TetFlowers from '../../components/tetFlowers/TetFlowers.jsx'
+import TetFlowersButton from '../../components/tetFlowers/TetFlowersButton.jsx'
+import { useTetFlowers } from '../../components/tetFlowers/useTetFlowers.js'
 import { useLiveRefresh } from '../../hooks/useLiveRefresh.js'
 import { useRules } from '../../hooks/useRules.js'
 import { formatHours } from '../../utils/systemRules.js'
@@ -67,6 +70,7 @@ export default function CourtOwnerLayout() {
   const [error, setError] = useState('')
 
   const { logout } = useAuth()
+  const tetFlowers = useTetFlowers()
 
   const applyFacilities = useCallback((list) => {
     setFacilities(list)
@@ -150,6 +154,9 @@ export default function CourtOwnerLayout() {
   return (
     // Ảnh nền thể thao phủ lớp trắng xanh mờ (giống khu Người chơi)
     <div className={`snx-calm-bg sport-animated-bg snx-owner-bg${sidebarCollapsed ? ' snx-sidebar-collapsed' : ''}`}>
+      {tetFlowers.inSeason && tetFlowers.settings.on && (
+        <TetFlowers type={tetFlowers.settings.type} density={tetFlowers.settings.density} />
+      )}
       <AppSidebar homeTo="/owner/dashboard" roleLabel="Chủ sân" open={mobileOpen} onClose={closeMenu} collapsed={sidebarCollapsed} onToggleCollapse={toggleSidebar}>
         {/* Cơ sở đang quản lý */}
         <div className="snx-owner-facility">
@@ -183,6 +190,7 @@ export default function CourtOwnerLayout() {
           title={pageInfo.title}
           actions={(
             <>
+              {tetFlowers.inSeason && <TetFlowersButton settings={tetFlowers.settings} onChange={tetFlowers.update} />}
               <Link to="/owner/settlement" className="snx-pill" title="Báo cáo doanh thu & rút tiền">
                 <span className="material-symbols-outlined">account_balance_wallet</span>
                 <span><span className="snx-pill-label">Số dư khả dụng</span><span className="snx-pill-value">{formatVND(wallet?.availableBalance ?? wallet?.balance)}</span></span>
