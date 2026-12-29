@@ -61,6 +61,7 @@ const ReviewsReportsPage = lazy(() => import('./Admin/Reviews/ReviewsReportsPage
 const NotificationManagement = lazy(() => import('./Admin/Notifications/NotificationManagement.jsx'))
 const MasterDataManagement = lazy(() => import('./Admin/MasterData/MasterDataManagement.jsx'))
 const SystemSettings = lazy(() => import('./Admin/Settings/SystemSettings.jsx'))
+const AiManagement = lazy(() => import('./Admin/AI/AiManagement.jsx'))
 
 // Court Owner pages
 import CourtOwnerLayout from './CourtOwner/Layout/CourtOwnerLayout.jsx'
@@ -189,6 +190,7 @@ function App() {
             <Route path="reviews-reports" element={<Page><ReviewsReportsPage /></Page>} />
             <Route path="master-data" element={<Page><MasterDataManagement /></Page>} />
             <Route path="notifications" element={<Page><NotificationManagement /></Page>} />
+            <Route path="ai" element={<Page><AiManagement /></Page>} />
             <Route path="settings" element={<Page><SystemSettings /></Page>} />
           </Route>
         </Route>

@@ -51,6 +51,8 @@ export function sectionsOf(group) {
 // ---------- Đơn vị và ô nhập ----------
 export const isHourOfDay = (item) => item?.unit === 'h'
 export const isMoney = (item) => item?.unit === 'Điểm'
+// Quy tắc bật / tắt (vd AiEnabled: 1 = bật, 0 = tắt): vẽ thành công tắc, không phải ô số
+export const isToggle = (item) => item?.unit === 'bật/tắt'
 
 // Chuỗi trong ô → số (nhận cả dấu phẩy thập phân); ô tiền bỏ dấu chấm ngăn hàng nghìn
 export function parseInput(item, text) {
@@ -62,7 +64,7 @@ export function parseInput(item, text) {
 
 export const formatNumber = (value) => Number(value).toLocaleString('vi-VN', { maximumFractionDigits: 2 })
 export const formatHour = (hour) => `${String(hour).padStart(2, '0')}:00`
-export const formatValue = (item, value) => (isHourOfDay(item) ? formatHour(value) : `${formatNumber(value)}${item?.unit ? ` ${item.unit}` : ''}`)
+export const formatValue = (item, value) => (isToggle(item) ? (Number(value) ? 'Bật' : 'Tắt') : isHourOfDay(item) ? formatHour(value) : `${formatNumber(value)}${item?.unit ? ` ${item.unit}` : ''}`)
 
 // Giá trị → chuỗi ban đầu của ô
 export const toText = (item, value) => (value == null ? '' : isMoney(item) ? formatNumber(value) : String(value).replace('.', ','))

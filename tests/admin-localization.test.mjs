@@ -15,7 +15,7 @@ test('menu Admin tiếng Việt, đủ trang và giữ đường dẫn', () => {
     'Quản lý đặt sân', 'Quản lý tìm nhóm chơi', 'Quản lý giải đấu', 'Quản lý đội', 'Elo & trình độ', 'Quản lý thanh toán', 'Gói quảng bá', 'Mã giảm giá',
     'Đánh giá & Báo cáo', 'Danh mục dùng chung', 'Quản lý thông báo', 'Quản lý AI', 'Cài đặt hệ thống',
   ])
-  assert.equal(adminMenu.find(item => item.path === '/admin/ai').enabled, false)
+  assert.equal(adminMenu.find(item => item.path === '/admin/ai').enabled, true)
   for (const item of adminMenu) assert.match(item.path, /^\/admin\//)
 })
 
@@ -55,7 +55,7 @@ test('các trang Admin render tiếng Việt, không lộ giá trị enum tiến
       ['Tournaments/TournamentManagement', 'Quản lý giải đấu'], ['Teams/TeamManagement', 'Quản lý đội'],
       ['Payments/PaymentManagement', 'Quản lý thanh toán'], ['Promotions/PromotionManagement', 'Gói quảng bá'], ['Vouchers/VoucherManagement', 'Mã giảm giá'],
       ['Reviews/ReviewsReportsPage', 'Đánh giá'], ['Notifications/NotificationManagement', 'Quản lý thông báo'],
-      ['Settings/SystemSettings', 'Cài đặt hệ thống'],
+      ['Settings/SystemSettings', 'Cài đặt hệ thống'], ['AI/AiManagement', 'Quản lý AI'],
     ]
     for (const [file, title] of pages) {
       const { default: Page } = await server.ssrLoadModule(`/src/Admin/${file}.jsx`)
