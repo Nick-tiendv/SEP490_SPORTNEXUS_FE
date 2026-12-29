@@ -245,3 +245,8 @@
   .ss-confirm-table td:first-child, .ss-confirm-table td:last-child { grid-column: 1 / -1; }
 }
 @media (max-width: 640px) { .ss-stars { grid-template-columns: repeat(3, minmax(0, 1fr)); } .ss-filter { width: 100%; overflow-x: auto; } }
+
+/* Xem trước Elo (BE tính) */
+.ss-preview-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.ss-preview[aria-busy=true] .ss-elo-table { opacity: .6; }
+.ss-elo-table { margin-bottom: 0; background: white; }

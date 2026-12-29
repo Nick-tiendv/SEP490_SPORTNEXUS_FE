@@ -1,4 +1,4 @@
-import { del, get, getList, path, post, put } from '../owner/request.js'
+import { del, get, getList, path, post, put, putWithMessage } from '../owner/request.js'
 
 // ---------- Admin kiểm soát Elo: /api/v1/admin/ratings ----------
 // SkillAssessmentResponse: id, userId, fullName, sportCategoryId, sportName, score, computedRating, assignedRating,
@@ -29,3 +29,16 @@ export const clearRatingFlag = (ratingId, note) => post(`/api/v1/admin/ratings/$
 // Phạt khai gian: đặt lại Elo (tùy chọn), trừ 20 Fair Play, khóa khảo sát môn này
 export const penalizeRating = (ratingId, { newRating, reason, reportId }) =>
   post(`/api/v1/admin/ratings/${path(ratingId)}/penalize`, { newRating: newRating ?? null, reason, reportId: reportId || null })
+
+// ---------- Danh sách Elo và đặt tay Elo ----------
+// AdminRatingResponse: ratingId, ownerType (USER | TEAM), ownerId, ownerName, ownerEmail, sportCategoryId, sportName, ratingType,
+// rating, rank, ratedMatches, isProvisional, position, isFlagged, flagReason, isAssessmentLocked, updatedAt. Elo cao trước, pageSize tối đa 100
+export const listRatings = ({ search, sportCategoryId, ownerType, page = 1, pageSize = 20 } = {}) =>
+  getList('/api/v1/admin/ratings', { search, sportCategoryId, ownerType, page, pageSize })
+// RatingHistoryResponse: id, source (MATCH | FEEDBACK | ADMIN | ASSESSMENT), reason, tournamentName, ratingBefore, ratingAfter,
+// delta, k, isReverted (true = đã hoàn lại vì kết quả trận bị sửa), createdAt. Mới nhất trước
+export const getRatingHistory = (ratingId, { page = 1, pageSize = 20 } = {}) =>
+  getList(`/api/v1/admin/ratings/${path(ratingId)}/history`, { page, pageSize })
+// Đặt lại Elo (không phải phạt: không trừ Fair Play, không khóa khảo sát). rating: EloFloor..3000, reason bắt buộc ≤ 500 ký tự
+// (người chơi đọc được trong thông báo). Trả message của BE, vd "Đã đổi Elo 1150 → 1350."
+export const setRating = (ratingId, { rating, reason }) => putWithMessage(`/api/v1/admin/ratings/${path(ratingId)}`, { rating, reason })

@@ -19,6 +19,13 @@ export const SUBSECTIONS = {
     { id: 'result', title: 'Kết quả, khiếu nại, trọng tài', keys: ['TournamentScoreConfirmMinutes', 'TournamentMatchComplaintMinutes', 'TournamentMatchEscalationHours', 'TournamentRefereeRatingHours', 'TournamentRedCardFairPlayPenalty'] },
     { id: 'cancel', title: 'Hủy và kết thúc giải', keys: ['TournamentOrganizerCancelWindowDays', 'TournamentOrganizerCancelBanThreshold', 'TournamentOrganizerBanDays', 'TournamentUrgentCancelDays', 'TournamentShortOfPlayersMinRentRefundPercent', 'TournamentRentalOverdueRemindHours', 'TournamentRentalOverdueAdminHours'] },
   ],
+  ELO: [
+    { id: 'ranks', title: 'Mốc hạng', keys: ['EloRankSilver', 'EloRankGold', 'EloRankPlatinum', 'EloRankDiamond'] },
+    { id: 'start', title: 'Elo khởi đầu', keys: ['EloStartMin', 'EloStartMax', 'EloUnverifiedCap'] },
+    { id: 'match', title: 'Cộng trừ sau trận', keys: ['EloKGroup', 'EloKMatch', 'EloKFinal', 'EloScale', 'EloEarlyMatches', 'EloEarlyMultiplier', 'EloProvisionalMatches', 'EloProvisionalMultiplier', 'EloUpsetGap', 'EloUpsetMultiplier', 'EloTeamMemberPercent', 'EloWalkoverWinnerPercent', 'EloWalkoverLoserPercent', 'EloFloor'] },
+    { id: 'leaderboard', title: 'Bảng xếp hạng, điều kiện vào giải', keys: ['EloLeaderboardMinMatches', 'EloSemiProMinRating', 'EloSemiProMinMatches', 'EloProMinRating', 'EloProMinMatches'] },
+    { id: 'skill', title: 'Khảo sát và nhận xét trình độ', keys: ['SkillOverclaimTechniquePercent', 'SkillPerfectTechniquePercent', 'SkillOverclaimLevelMaxPoints', 'SkillOverclaimResultMaxPoints', 'SkillFeedbackThreshold', 'SkillFeedbackAdjustment', 'SkillFeedbackMinReviewerFairPlay'] },
+  ],
   FAIR_PLAY: [
     { id: 'stars', title: 'Chấm sao sau trận', keys: ['FairPlayRatingWindowHours', 'FairPlayVote1Penalty', 'FairPlayVote2Penalty', 'FairPlayVote4Bonus', 'FairPlayVote5Bonus', 'FairPlayNewReviewerMatches', 'FairPlayNewReviewerDivisor', 'FairPlayReviewBombingThreshold'] },
     { id: 'absence', title: 'Vắng mặt, đến trễ, hủy', keys: ['FairPlayNoShowGraceMinutes', 'FairPlayNoShowPenalty', 'FairPlayLateMinutes', 'FairPlayLatePenalty', 'FairPlayLfgLateCancelPenalty', 'FairPlayLfgHostCancelPenalty', 'FairPlayOwnerLateCancelPenalty', 'FairPlayOwnerUnjustifiedLateCancelPenalty', 'FairPlayOwnerUnjustifiedCancelPenalty', 'FairPlayOrganizerCancelPenalty', 'FairPlaySkillMisrepresentationPenalty'] },

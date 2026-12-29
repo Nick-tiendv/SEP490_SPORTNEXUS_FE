@@ -51,11 +51,13 @@ import { lookupAccountByPhone } from '../../api/player/bookingApi.js'
 import { useRules } from '../../hooks/useRules.js'
 import { formatMinutes } from '../../utils/systemRules.js'
 
-// Cấp giải: Bán chuyên / Chuyên nghiệp không còn mức Elo mặc định, BTC tự nhập minRating / maxRating / minRatedMatches.
+// Cấp giải: Bán chuyên / Chuyên nghiệp để trống Elo tối thiểu / số trận giải tối thiểu thì BE lấy mặc định
+// theo quy tắc Admin (EloSemiPro… / EloPro…); Elo tối đa không bắt buộc.
+const TIER_HINT = 'Để trống Elo tối thiểu hoặc số trận giải tối thiểu thì lấy mặc định do Admin cấu hình. Elo tối đa không bắt buộc.'
 const TIERS = [
   { key: 'AMATEUR', label: 'Phong trào (Amateur)', hint: 'Không xét Elo.' },
-  { key: 'SEMI_PRO', label: 'Bán chuyên (Semi-pro)', hint: 'Ban tổ chức tự đặt Elo tối thiểu, Elo tối đa và số trận giải tối thiểu.' },
-  { key: 'PRO', label: 'Chuyên nghiệp (Pro)', hint: 'Ban tổ chức tự đặt Elo tối thiểu, Elo tối đa và số trận giải tối thiểu.' },
+  { key: 'SEMI_PRO', label: 'Bán chuyên (Semi-pro)', hint: TIER_HINT, ruleMinRating: 'EloSemiProMinRating', ruleMinMatches: 'EloSemiProMinMatches' },
+  { key: 'PRO', label: 'Chuyên nghiệp (Pro)', hint: TIER_HINT, ruleMinRating: 'EloProMinRating', ruleMinMatches: 'EloProMinMatches' },
 ]
 const TIER_LABEL = Object.fromEntries(TIERS.map((tier) => [tier.key, tier.label]))
 const PURPOSES = [
@@ -681,11 +683,10 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
       return
     }
     if (form.tier && form.tier !== 'AMATEUR') {
-      if (['minRating', 'maxRating', 'minRatedMatches'].some((key) => form[key] === '' || form[key] == null)) {
-        showToast('Giải Bán chuyên / Chuyên nghiệp cần nhập Elo tối thiểu, Elo tối đa và số trận giải tối thiểu.', 'error')
-        return
-      }
-      if (Number(form.minRating) > Number(form.maxRating)) {
+      // Elo tối thiểu để trống thì so với mặc định của quy tắc, giống BE
+      const tier = TIERS.find((item) => item.key === form.tier)
+      const minRating = form.minRating === '' || form.minRating == null ? rules[tier?.ruleMinRating] : Number(form.minRating)
+      if (form.maxRating !== '' && form.maxRating != null && minRating > Number(form.maxRating)) {
         showToast('Elo tối thiểu không được lớn hơn Elo tối đa.', 'error')
         return
       }
@@ -1461,10 +1462,17 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
             <div style={{ fontSize: '13px', color: '#64748B', fontWeight: 600, marginBottom: '10px' }}>{TIERS.find((tier) => tier.key === (form.tier || 'AMATEUR'))?.hint}</div>
             {form.tier && form.tier !== 'AMATEUR' && (
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: '12px', marginBottom: '12px' }}>
-                {[['minRating', 'Elo tối thiểu'], ['maxRating', 'Elo tối đa'], ['minRatedMatches', 'Số trận giải tối thiểu']].map(([key, label]) => (
+                {(() => {
+                  const tier = TIERS.find((item) => item.key === form.tier)
+                  return [
+                    ['minRating', 'Elo tối thiểu', `Mặc định ${rules[tier?.ruleMinRating] ?? ''}`],
+                    ['maxRating', 'Elo tối đa', 'Không giới hạn'],
+                    ['minRatedMatches', 'Số trận giải tối thiểu', `Mặc định ${rules[tier?.ruleMinMatches] ?? ''}`],
+                  ]
+                })().map(([key, label, placeholder]) => (
                   <div key={key}>
                     <label style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#334155', marginBottom: '6px' }}>{label}</label>
-                    <input type="number" required min={0} max={key === 'minRatedMatches' ? 500 : 3000} value={form[key] ?? ''} onChange={(event) => setForm((prev) => ({ ...prev, [key]: event.target.value }))} style={inputStyle} />
+                    <input type="number" placeholder={placeholder} min={0} max={key === 'minRatedMatches' ? 500 : 3000} value={form[key] ?? ''} onChange={(event) => setForm((prev) => ({ ...prev, [key]: event.target.value }))} style={inputStyle} />
                   </div>
                 ))}
               </div>

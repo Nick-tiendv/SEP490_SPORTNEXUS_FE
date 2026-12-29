@@ -7,7 +7,7 @@ import { DemoDialog } from '../Users/UserDialogs.jsx'
 import { runSettlements } from '../../api/admin/walletApi.js'
 import { getSystemSettings, updateSystemSettings } from '../../api/admin/systemSettingApi.js'
 import { loadRules } from '../../utils/systemRules.js'
-import SettingPreview from './SettingPreviews.jsx'
+import SettingPreview, { EloPreview } from './SettingPreviews.jsx'
 import {
   FILTERS, GROUP_NOTES, PREVIEWS, durationHint, fieldError, formatHour, formatNumber, formatValue,
   isHourOfDay, isMoney, isToggle, matchesQuery, parseInput, sectionsOf, toText,
@@ -128,6 +128,9 @@ export default function SystemSettings() {
   }
   const previews = PREVIEWS.filter((p) => groups.some((g) => g.group === p.group)).map((p) => ({ ...p, data: p.build(valueOf) }))
   const previewErrors = previews.filter((p) => p.data.error)
+  // Các key nhóm Elo đang sửa (hợp lệ) gửi cho khối xem trước elo-preview
+  const eloKeys = new Set((groups.find((g) => g.group === 'ELO')?.items || []).map((item) => item.key))
+  const eloChanges = Object.fromEntries(changed.filter((item) => eloKeys.has(item.key)).map((item) => [item.key, parseInput(item, textOf(item))]))
 
   const current = groups.find((g) => g.group === activeGroup) || groups[0]
   const browsing = !query.trim() && filter === 'all'
@@ -252,6 +255,7 @@ export default function SystemSettings() {
               {sectionsOf(current).map((section) => <div key={section.id} className="ss-subsection">
                 {section.title && <h3>{section.title}</h3>}
                 {previewFor(current.group, section.id)}
+                {current.group === 'ELO' && section.id === 'ranks' && <EloPreview values={eloChanges} />}
                 {renderRows(section.items)}
               </div>)}
             </div>
