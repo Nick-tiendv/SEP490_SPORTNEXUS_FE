@@ -192,12 +192,12 @@ test('điểm danh: đủ hai bên mới nhập tỉ số, thiếu một bên ch
 })
 
 test('giải đấu: hình thức đăng ký theo môn', () => {
-  // Lấy theo allowedTeamSizes / isTeamSport của GET /master-data/sports, không theo tên luật
-  const football = { isTeamSport: true, allowedTeamSizes: [5, 7, 11] }
-  const racket = { isTeamSport: false, allowedTeamSizes: [1, 2] }
+  // Lấy theo sportType / allowedTeamSizes của GET /master-data/sports, không theo tên môn
+  const football = { sportType: 'TEAM', isTeamSport: true, allowedTeamSizes: [5, 7, 11] }
+  const racket = { sportType: 'RACKET', isTeamSport: false, allowedTeamSizes: [1, 2] }
   const labels = (sport) => registrationOptions(sport).map((option) => option.label)
   assert.deepEqual(labels(football), ['Đội 5 người', 'Đội 7 người', 'Đội 11 người'])
-  assert.deepEqual(labels({ isTeamSport: true, allowedTeamSizes: [3, 5] }), ['Đội 3 người', 'Đội 5 người'])
+  assert.deepEqual(labels({ sportType: 'TEAM', isTeamSport: true, allowedTeamSizes: [3, 5] }), ['Đội 3 người', 'Đội 5 người'])
   assert.deepEqual(labels(racket), ['Đấu đơn (cá nhân)', 'Đôi cố định', 'Đôi bốc thăm'])
   // Đồng đội: đội cố định, gửi minTeamSize = số người ra sân
   const seven = registrationOptions(football)[1]
@@ -205,12 +205,19 @@ test('giải đấu: hình thức đăng ký theo môn', () => {
   assert.equal(seven.teamSize, 7)
   // Môn đơn / đôi: BE tự đặt 2 người, không gửi teamSize
   assert.equal(registrationOptions(racket)[1].teamSize, null)
-  // Môn không giới hạn số người (môn mới, luật chung): đủ 3 hình thức
-  assert.deepEqual(labels({ isTeamSport: false, allowedTeamSizes: null }), ['Đấu đơn (cá nhân)', 'Đội / đôi cố định', 'Đôi bốc thăm'])
+  // Môn cá nhân hoặc đội (môn mới, luật chung): đủ 3 hình thức
+  assert.deepEqual(labels({ sportType: 'INDIVIDUAL', isTeamSport: false, allowedTeamSizes: null }), ['Đấu đơn (cá nhân)', 'Đội / đôi cố định', 'Đôi bốc thăm'])
+  // Môn đồng đội chưa có thể thức ghi số người: Ban tổ chức tự nhập số người
+  const custom = registrationOptions({ sportType: 'TEAM', isTeamSport: true, allowedTeamSizes: null })
+  assert.equal(custom.length, 1)
+  assert.equal(custom[0].customTeamSize, true)
+  assert.equal(custom[0].categoryType, 1)
   assert.equal(registrationOptions(undefined).length, 3)
   assert.equal(isSinglesOrDoublesSport(racket), true)
   assert.equal(isSinglesOrDoublesSport(football), false)
   assert.equal(isSinglesOrDoublesSport({ allowedTeamSizes: null }), false)
+  // Môn vợt chỉ theo sportType: môn cá nhân có thể thức 1 và 2 người vẫn không phải môn vợt
+  assert.equal(isSinglesOrDoublesSport({ sportType: 'INDIVIDUAL', allowedTeamSizes: [1, 2] }), false)
 })
 
 test('giải đấu: nhãn hình thức đăng ký trên thẻ giải', () => {

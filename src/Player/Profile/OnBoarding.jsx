@@ -93,6 +93,7 @@ export default function OnBoarding() {
   }, [])
 
   const nameOf = useMemo(() => Object.fromEntries(categories.map(c => [c.id, c.name])), [categories])
+  const categoryOf = useMemo(() => Object.fromEntries(categories.map(c => [c.id, c])), [categories])
   const sportEntry = id => sports.find(s => s.sportCategoryId === id)
 
   const toggleSport = id => {
@@ -222,12 +223,14 @@ export default function OnBoarding() {
                   <strong>{nameOf[s.sportCategoryId] || 'Môn thể thao'}</strong>
                   <div className="snx-muted">Trình độ</div>
                   <ChoiceRow options={SKILL_LEVELS} value={s.skillLevel} onChange={v => patchSport(s.sportCategoryId, { skillLevel: v })} />
-                  <div className="snx-muted">Nội dung hay chơi (không bắt buộc)</div>
-                  <div className="snx-row" style={{ gap: 8 }}>
-                    {formatOptionsFor(nameOf[s.sportCategoryId]).map(([value, label]) => (
-                      <button key={value} type="button" className="snx-chip" aria-pressed={s.preferredFormats.includes(value)} onClick={() => toggleFormat(s.sportCategoryId, value)}>{label}</button>
-                    ))}
-                  </div>
+                  {formatOptionsFor(categoryOf[s.sportCategoryId]).length > 0 && <>
+                    <div className="snx-muted">Nội dung hay chơi (không bắt buộc)</div>
+                    <div className="snx-row" style={{ gap: 8 }}>
+                      {formatOptionsFor(categoryOf[s.sportCategoryId]).map(([value, label]) => (
+                        <button key={value} type="button" className="snx-chip" aria-pressed={s.preferredFormats.includes(value)} onClick={() => toggleFormat(s.sportCategoryId, value)}>{label}</button>
+                      ))}
+                    </div>
+                  </>}
                 </div>
               ))}
             </Section>

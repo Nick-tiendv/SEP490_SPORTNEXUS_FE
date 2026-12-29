@@ -131,6 +131,7 @@ export function setSportCatalog(apiSports = []) {
       name,
       shortName: name,
       rulesDescription: sport.rulesDescription || '',
+      isTeamSport: Boolean(sport.isTeamSport),
       keywords: [...new Set([...decor.keywords, name])],
     }
   }

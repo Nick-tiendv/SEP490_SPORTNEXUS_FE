@@ -125,6 +125,10 @@ export const getSportCategories = async () => (await getList('/api/v1/master-dat
   id: String(pick(item, 'id', 'sportCategoryId')),
   name: pick(item, 'name', 'sportName', 'categoryName') || '',
   rulesDescription: item?.rulesDescription || '',
+  // Loại môn và số người mỗi đội (Admin cấu hình): TEAM | RACKET | INDIVIDUAL; allowedTeamSizes null = không quy định
+  sportType: String(item?.sportType || '').toUpperCase(),
+  isTeamSport: Boolean(item?.isTeamSport),
+  allowedTeamSizes: Array.isArray(item?.allowedTeamSizes) ? item.allowedTeamSizes.map(Number) : null,
 }))
 
 const toMySport = item => ({

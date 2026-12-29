@@ -14,16 +14,12 @@ export const FREQUENCIES = [['RARELY', 'Thỉnh thoảng'], ['WEEKLY_1_2', '1 �
 export const SKILL_LEVELS = [['BEGINNER', 'Mới chơi'], ['INTERMEDIATE', 'Trung bình'], ['ADVANCED', 'Khá / Nâng cao'], ['PROFESSIONAL', 'Chuyên nghiệp']]
 export const DAYS = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7']
 
-// Nội dung hay chơi theo môn: môn đồng đội gửi số người mỗi đội, môn vợt gửi SINGLES / DOUBLES
-const fold = text => String(text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd')
-export function formatOptionsFor(sportName) {
-  const n = fold(sportName)
-  if (n.includes('bong da') || n.includes('football') || n.includes('soccer')) return [['5', 'Sân 5'], ['7', 'Sân 7'], ['11', 'Sân 11']]
-  if (n.includes('bong ro') || n.includes('basketball')) return [['3', '3x3'], ['5', '5x5']]
-  if (n.includes('bong chuyen') || n.includes('volleyball')) return [['6', '6 người']]
+// Nội dung hay chơi theo môn (một môn của GET /master-data/sports): môn đồng đội gửi số người mỗi đội theo allowedTeamSizes,
+// môn khác gửi SINGLES / DOUBLES. Môn đồng đội chưa có thể thức ghi số người thì không có lựa chọn (trường không bắt buộc).
+export function formatOptionsFor(sport) {
+  if (sport?.sportType === 'TEAM') return (sport.allowedTeamSizes || []).map(size => [String(size), `${size} người mỗi đội`])
   return [['SINGLES', 'Đánh đơn'], ['DOUBLES', 'Đánh đôi']]
 }
-export const isTeamSport = sportName => !formatOptionsFor(sportName).some(([value]) => value === 'SINGLES')
 
 // ---------- Khảo sát toàn diện theo môn (Elo khởi đầu): /api/v1/ratings/assessments ----------
 // AssessmentFormResponse: sportCategoryId, sportName, questions[{ code, question, type: SINGLE_CHOICE | SCALE_1_5, options[{ value, label }] }], current, blockedReason

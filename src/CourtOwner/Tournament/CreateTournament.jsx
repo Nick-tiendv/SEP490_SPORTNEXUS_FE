@@ -43,7 +43,7 @@ import { watchTournament } from '../../api/realtimeHub.js'
 import SportFormatInfo from '../../components/common/SportFormatInfo.jsx'
 import FacilityPicker from './FacilityPicker.jsx'
 import BracketBoard from '../../components/tournament/BracketBoard.jsx'
-import { FORMAT_LABEL, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, SESSIONS, TEST_RULES, canOrganizerCancel, checkInGate, organizerBlockReason, dateLimits, dateTimeForApi, deadlineForApi, defaultDeadline, estimateMatches, formatError, formatWarning, minScheduleDate, normalizeFormat, isTeamRegistration, registrationLabel, registrationOptions, isSinglesOrDoublesSport, scoreLayout, suggestFormat, validateSchedule, validateTestTimes, validateTournamentDates } from './tournamentRules.js'
+import { FORMAT_LABEL, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, SESSIONS, TEST_RULES, canOrganizerCancel, checkInGate, organizerBlockReason, dateLimits, dateTimeForApi, deadlineForApi, defaultDeadline, estimateMatches, formatError, formatWarning, minScheduleDate, normalizeFormat, isTeamRegistration, registrationLabel, registrationOptions, isSinglesOrDoublesSport, CUSTOM_TEAM_SIZE_MIN, CUSTOM_TEAM_SIZE_MAX, scoreLayout, suggestFormat, validateSchedule, validateTestTimes, validateTournamentDates } from './tournamentRules.js'
 import ScheduleCourtField from './ScheduleCourtField.jsx'
 import TournamentQrCheckIn from '../../components/common/TournamentQrCheckIn.jsx'
 import { formatDateTime, formatTime } from '../shared.js'
@@ -122,7 +122,7 @@ const MIN_PARTICIPANTS = 4
 const emptyForm = (categoryId = '') => ({
   name: '', facilityId: '', categoryId, startDate: '', endDate: '', registrationDeadline: '', startTime: '', deadlineTime: '', rules: '',
   tier: 'AMATEUR', purpose: 'EXCHANGE', minRating: '', maxRating: '', minRatedMatches: '',
-  registration: '', sportFormatId: '', maxParticipants: 8, format: '', entryFee: '', prizes: [{ position: 'Vô địch', rewardAmount: '' }],
+  registration: '', customTeamSize: '', sportFormatId: '', maxParticipants: 8, format: '', entryFee: '', prizes: [{ position: 'Vô địch', rewardAmount: '' }],
   // Hồ sơ gửi Admin duyệt theo ô: { RULES | STAFF_LIST | PLAN | CONTRACT: { url, fileName, size } }
   documents: {}, schedule: [],
   // Nhân sự gửi kèm khi tạo: [{ id, role, phone, fullName, accountId }]. Trọng tài / điểm danh: tìm tài khoản theo số điện thoại
@@ -674,6 +674,12 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
       showToast(documentError, 'error')
       return
     }
+    // Môn đồng đội chưa có thể thức ghi số người: Ban tổ chức nhập số người ra sân mỗi đội
+    const customTeamSize = Number(form.customTeamSize)
+    if (registration.customTeamSize && (!Number.isInteger(customTeamSize) || customTeamSize < CUSTOM_TEAM_SIZE_MIN || customTeamSize > CUSTOM_TEAM_SIZE_MAX)) {
+      showToast(`Nhập số người ra sân mỗi đội từ ${CUSTOM_TEAM_SIZE_MIN} đến ${CUSTOM_TEAM_SIZE_MAX}.`, 'error')
+      return
+    }
     if (form.tier && form.tier !== 'AMATEUR') {
       if (['minRating', 'maxRating', 'minRatedMatches'].some((key) => form[key] === '' || form[key] == null)) {
         showToast('Giải Bán chuyên / Chuyên nghiệp cần nhập Elo tối thiểu, Elo tối đa và số trận giải tối thiểu.', 'error')
@@ -708,6 +714,7 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
       // Thể thức thi đấu ở cấp giải (giải 1 tầng)
       categoryType: registration.categoryType,
       ...(registration.teamSize ? { minTeamSize: registration.teamSize } : {}),
+      ...(registration.customTeamSize ? { minTeamSize: customTeamSize } : {}),
       // Thể thức trận (luật tính điểm, hiệp phụ, điểm danh...) của môn; không gửi thì giải dùng luật mặc định của môn
       ...(sportFormat ? { sportFormatId: sportFormat.id } : {}),
       maxParticipants: Number(form.maxParticipants),
@@ -1470,6 +1477,12 @@ export function TournamentWorkspace({ mode = 'owner', facilityId: ownerFacilityI
                   {(registrationChoices.includes(registration) ? registrationChoices : [registration]).map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                 </select>
               </div>
+              {registration.customTeamSize && (
+                <div>
+                  <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#0F172A', marginBottom: '6px' }}>Số người ra sân mỗi đội</label>
+                  <input required type="number" min={CUSTOM_TEAM_SIZE_MIN} max={CUSTOM_TEAM_SIZE_MAX} value={form.customTeamSize} onChange={(event) => setField('customTeamSize', event.target.value)} placeholder={`${CUSTOM_TEAM_SIZE_MIN} đến ${CUSTOM_TEAM_SIZE_MAX}`} style={inputStyle} />
+                </div>
+              )}
               {sportFormats.length > 0 && (
                 <div>
                   <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#0F172A', marginBottom: '6px' }}>Thể thức trận (luật tính điểm)</label>

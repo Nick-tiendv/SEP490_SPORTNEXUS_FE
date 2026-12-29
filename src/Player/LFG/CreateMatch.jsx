@@ -28,7 +28,6 @@ import {
 } from './lfgSuggestionEngine.js'
 import { getSportCategories } from '../../api/player/profileApi.js'
 import { isSlotOpen, normalizeCourtSlots } from '../Booking/Recurring/courtSlots.js'
-import { LFG_POLICY } from './lfgPolicy.js'
 import { getRules } from '../../utils/systemRules.js'
 import MonthCalendarPicker from '../Booking/FindCourt/MonthCalendarPicker.jsx'
 import { sportStyle } from '../Context/sportStyle.js'
@@ -52,7 +51,7 @@ const calculateDurationHours = (rangeStr) => {
 const maxLfgCourtSlots = () => getRules().LfgMaxCourtSlots
 
 // Thể thức theo loại môn:
-// - Môn đồng đội (LFG_POLICY.teamSportKeys: bóng đá, bóng rổ, bóng chuyền): bắt buộc Đội vs Đội, số người mỗi đội = teamSize của sân.
+// - Môn đồng đội (isTeamSport của môn, theo loại môn Admin cấu hình): bắt buộc Đội vs Đội, số người mỗi đội = teamSize của sân.
 // - Môn khác (cầu lông, pickleball, tennis…): đánh đơn 1 vs 1 hoặc đôi 2 vs 2 (sân đơn chỉ 1 vs 1).
 // keepValue: giữ thể thức cũ khi sửa kèo.
 function buildSideSizeOptions(court, keepValue, isTeamSport) {
@@ -470,7 +469,7 @@ function CreateMatch() {
 
   // Môn của sân con đang chọn (theo danh mục BE); môn đồng đội bắt buộc kèo đội
   const courtSportKey = normalizeSportKey(selectedSubCourt?.categoryName || '') || normalizeSportKey(applied.sport || '')
-  const isTeamSport = LFG_POLICY.teamSportKeys.includes(courtSportKey)
+  const isTeamSport = Boolean(SPORT_CATALOG[courtSportKey]?.isTeamSport)
   // Đội của tôi (đội trưởng) cùng môn với sân để làm đội chủ kèo
   const sportTeams = captainTeams.filter((team) => !team.sportName || normalizeSportKey(team.sportName) === courtSportKey)
   const sideSizeOptions = buildSideSizeOptions(selectedSubCourt, isEditMode ? sideSize : null, isTeamSport)
