@@ -3,7 +3,26 @@ import { test } from 'node:test'
 import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
 import { createServer } from 'vite'
-import { deleteBlockReason, filterMasterData, masterDataStats, usageCount, validateMasterData } from '../src/Admin/MasterData/masterDataHelpers.js'
+import { deleteBlockReason, effectiveSportType, filterMasterData, isRacketFormatError, isScoringRuleError, masterDataStats, usageCount, validateMasterData } from '../src/Admin/MasterData/masterDataHelpers.js'
+
+test('danh mục: loại môn áp dụng theo ô đang chọn, lỗi BE gắn đúng ô', () => {
+  const base = { name: 'Kéo co', description: '', scoringRule: 'AUTO', sportType: 'AUTO', maxTeamSize: '' }
+  assert.equal(effectiveSportType(base), null)
+  assert.equal(effectiveSportType({ ...base, scoringRule: 'TENNIS' }), 'RACKET')
+  assert.equal(effectiveSportType({ ...base, scoringRule: 'GENERIC_SETS' }), 'INDIVIDUAL')
+  assert.equal(effectiveSportType({ ...base, scoringRule: 'GENERIC_SETS', sportType: 'TEAM' }), 'TEAM')
+  const saved = { name: 'Bóng chuyền', scoringRuleAuto: true, sportType: 'TEAM' }
+  assert.equal(effectiveSportType({ ...base, name: 'Bóng chuyền' }, saved), 'TEAM')
+  assert.equal(effectiveSportType({ ...base, name: 'Bóng chuyền bãi biển' }, saved), null)
+
+  assert.equal(validateMasterData('sports', { ...base, maxTeamSize: '51' }, []), 'Số người tối đa mỗi đội phải từ 1 đến 50.')
+  assert.equal(validateMasterData('sports', { ...base, maxTeamSize: '12' }, []), '')
+  assert.equal(validateMasterData('sports', { ...base, scoringRule: 'BADMINTON', maxTeamSize: '99' }, []), '')
+
+  assert.ok(isScoringRuleError('Hệ thống chưa nhận ra cách tính điểm của môn "Kéo co". Vui lòng chọn cách tính điểm: GENERIC_SETS'))
+  assert.ok(isRacketFormatError('Môn vợt chỉ thi đấu đơn hoặc đôi: hãy ẩn hoặc sửa các thể thức nhiều hơn 2 người mỗi bên trước khi đổi loại môn'))
+  assert.ok(!isScoringRuleError('Môn "Kéo co" đã tồn tại'))
+})
 
 // React SSR chèn <!-- --> giữa chữ tĩnh và biến; bỏ đi để so chuỗi.
 const render = (type, props) => renderToString(createElement(type, props)).replaceAll('<!-- -->', '')
@@ -60,7 +79,12 @@ test('trang và hộp thoại render qua Vite', async () => {
     const { MasterDataForm, DeleteMasterDataDialog } = await server.ssrLoadModule('/src/Admin/MasterData/MasterDataDialogs.jsx')
     const noop = () => {}
     assert.ok(render(MasterDataForm, { kind: 'amenities', item: amenities[0], items: amenities, onClose: noop, onDone: noop }).includes('Sửa tiện ích'))
-    assert.ok(render(MasterDataForm, { kind: 'sports', item: null, items: sports, onClose: noop, onDone: noop }).includes('Mô tả luật chơi'))
+    const sportForm = render(MasterDataForm, { kind: 'sports', item: null, items: sports, onClose: noop, onDone: noop })
+    assert.ok(sportForm.includes('Mô tả luật chơi') && sportForm.includes('Cách tính điểm') && sportForm.includes('Loại môn'))
+    assert.ok(sportForm.includes('Số người tối đa mỗi đội') && !sportForm.includes('Số người tối thiểu'))
+    // Môn vợt (đang lưu, tự nhận): ẩn ô số người tối đa
+    const racket = { id: 'r', name: 'Cầu lông', description: '', scoringRule: 'BADMINTON', scoringRuleAuto: true, sportType: 'RACKET', sportTypeAuto: true, defaultSlotMinutes: 60, maxTeamSize: null, courtCount: 0, tournamentCount: 0 }
+    assert.ok(!render(MasterDataForm, { kind: 'sports', item: racket, items: [racket], onClose: noop, onDone: noop }).includes('Số người tối đa mỗi đội'))
     assert.ok(render(DeleteMasterDataDialog, { kind: 'sports', item: sports[0], onClose: noop, onDone: noop }).includes('không thể xóa'))
     assert.ok(render(DeleteMasterDataDialog, { kind: 'amenities', item: amenities[0], onClose: noop, onDone: noop }).includes('gỡ khỏi 4 cơ sở'))
   } finally {

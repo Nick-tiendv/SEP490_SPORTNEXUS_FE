@@ -133,7 +133,8 @@ export default function MasterDataManagement() {
       {!loading && !error && !rows.length && <p className="md-empty">{search ? `Không tìm thấy ${noun} phù hợp.` : `Chưa có ${noun} nào. Bấm “Thêm ${noun}” để tạo mới.`}</p>}
     </section>
 
-    {dialog?.type === 'form' && <MasterDataForm kind={kind} item={dialog.item} items={items} onClose={() => setDialog(null)} onDone={done} />}
+    {dialog?.type === 'form' && <MasterDataForm kind={kind} item={dialog.item} items={items} onClose={() => setDialog(null)} onDone={done}
+      onOpenFormats={item => { setDialog(null); setFormatsOpenId(item.id) }} />}
     {dialog?.type === 'delete' && <DeleteMasterDataDialog kind={kind} item={dialog.item} onClose={() => setDialog(null)} onDone={done} />}
   </div>
 }
