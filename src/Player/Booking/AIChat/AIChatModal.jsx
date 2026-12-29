@@ -17,6 +17,8 @@ import { useAiHistory } from './useAiHistory.js'
 import AiSuggestions from './AiSuggestions.jsx'
 import { aiLeadText, buildPaymentState } from './aiRealBooking.js'
 import { AI_MESSAGE_MAX, describeAiError, useCooldown } from './aiChatErrors.js'
+import { AI_OFF_TEXT, isAiOff, useAiChatConfig } from './aiChatConfig.js'
+import AiFeedback from './AiFeedback.jsx'
 import './AIChatModal.css'
 
 const buildProfileOrigin = (profile) => ({
@@ -46,7 +48,16 @@ function AIChatModal({
   const [isListening, setIsListening] = useState(false)
   const [cooldown, setCooldown] = useCooldown()
   const [cooldownText, setCooldownText] = useState('')
-  const [aiPaused, setAiPaused] = useState(false)
+  // Tạm dừng do lỗi BE (AI_NOT_CONFIGURED / AI_DISABLED, giữ câu của BE) hoặc Admin tắt trợ lý (GET /ai/config)
+  const [pausedByError, setAiPaused] = useState(false)
+  const aiConfig = useAiChatConfig(isOpen)
+  const aiPaused = pausedByError || (isAiOff(aiConfig) ? AI_OFF_TEXT : false)
+  // Cấu hình về sau lời chào: dựng lại lời chào nếu chưa có tin nào khác (chỉnh state lúc render, không cần effect)
+  const [welcomeConfig, setWelcomeConfig] = useState(aiConfig.config)
+  if (welcomeConfig !== aiConfig.config) {
+    setWelcomeConfig(aiConfig.config)
+    setMessages((prev) => (prev.length === 1 && prev[0].sender !== 'user' && String(prev[0].id).startsWith('welcome') ? [buildWelcomeMessage(userLocation)] : prev))
+  }
 
   const bodyRef = useRef(null)
   const inputRef = useRef(null)
@@ -216,7 +227,7 @@ function AIChatModal({
         storeAiSessionId(null)
         resetHistory()
       }
-      if (info.paused) setAiPaused(true)
+      if (info.paused) setAiPaused(info.message || true)
       if (info.retryAfter > 0) {
         setCooldown(info.retryAfter)
         setCooldownText(info.code === 'AI_OVERLOADED' ? 'Trợ lý đang quá tải.' : '')
@@ -559,6 +570,7 @@ function AIChatModal({
 
                 {/* THẺ ĐỀ XUẤT ĐẶT SÂN NHANH (Actionable Court Card) */}
                 <AiSuggestions facilities={msg.facilities} lfgCards={msg.lfgCards} tournaments={msg.tournaments} messageId={msg.messageId} intent={msg.intent} onBookSlot={handleBookSlot} onOpenLfg={handleOpenLfg} onOpenTournament={handleOpenTournament} onDone={handleAiDone} onRefresh={history.refreshLatest} />
+                <AiFeedback msg={msg} setMessages={setMessages} />
 
                 {msg.quickReplies && msg.quickReplies.length > 0 && (
                   <div className="snx-ai-chips-wrap" style={{ marginTop: '8px' }}>
@@ -624,7 +636,7 @@ function AIChatModal({
           {aiPaused ? (
             <div className="snx-ai-cooldown">
               <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>pause_circle</span>
-              <span>Trợ lý AI tạm ngưng, bạn vui lòng quay lại sau.</span>
+              <span>{typeof aiPaused === 'string' ? aiPaused : 'Trợ lý AI tạm ngưng, bạn vui lòng quay lại sau.'}</span>
             </div>
           ) : (
           <form
