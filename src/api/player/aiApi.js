@@ -213,6 +213,35 @@ function mapAiMessage(m, fallbackId, toTime) {
     lfgCards: isUser ? undefined : m?.lfgCards,
     tournaments: isUser ? undefined : m?.tournaments,
     messageId: isUser ? undefined : m?.id,
+    // Tin của trợ lý: người dùng đã chấm LIKE | DISLIKE, null = chưa chấm
+    feedback: isUser ? undefined : m?.feedback || null,
+  }
+}
+
+// GET /api/v1/ai/config: lời chào, câu gợi ý, trợ lý đang bật hay tắt và giới hạn (Admin cấu hình). Gọi khi mở màn chat.
+// AiConfigResponse: { enabled, greeting (null = Admin tắt lời chào), suggestions[], maxMessageLength, messagesPerMinute }
+export async function getAiConfig() {
+  try {
+    const body = (await apiClient.get('/api/v1/ai/config')).data
+    const data = body?.data || {}
+    return {
+      enabled: data.enabled !== false,
+      greeting: data.greeting || null,
+      suggestions: Array.isArray(data.suggestions) ? data.suggestions.filter(Boolean) : [],
+      maxMessageLength: Number(data.maxMessageLength) || null,
+      messagesPerMinute: Number(data.messagesPerMinute) || null,
+    }
+  } catch (error) {
+    throw normalizeApiError(error)
+  }
+}
+
+// PUT /api/v1/ai/messages/{messageId}/feedback { feedback: 'LIKE' | 'DISLIKE' | null } (null = bỏ chấm), chỉ tin của trợ lý
+export async function setAiMessageFeedback(messageId, feedback) {
+  try {
+    await apiClient.put(`/api/v1/ai/messages/${encodeURIComponent(messageId)}/feedback`, { feedback: feedback || null })
+  } catch (error) {
+    throw normalizeApiError(error)
   }
 }
 

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useApi } from '../../hooks/useApi.js'
+import { useRules } from '../../hooks/useRules.js'
 import { getPublicSports } from '../../api/auth/authApi.js'
 import { getLeaderboard, getMyRatings, myPositionText } from '../../api/player/ratingApi.js'
 
@@ -13,6 +14,7 @@ const TOP_COLORS = { 1: '#F59E0B', 2: '#94A3B8', 3: '#B45309' }
 const PAGE_SIZE = 20
 
 export default function EloLeaderboard({ initialSportId = '', title = 'Bảng xếp hạng Elo', showMine = false }) {
+  const { EloLeaderboardMinMatches: minMatches } = useRules()
   const mine = useApi(getMyRatings, [], { enabled: showMine, initialData: [] })
   const sports = useApi(getPublicSports, [], { initialData: [] })
   const [sportId, setSportId] = useState(initialSportId)
@@ -76,7 +78,7 @@ export default function EloLeaderboard({ initialSportId = '', title = 'Bảng x�
           <button type="button" className="snx-btn snx-btn--secondary snx-btn--sm" disabled={page >= totalPages} onClick={() => setPage(page + 1)}>Sau</button>
         </div>
       )}
-      <p className="snx-muted" style={{ marginTop: 8 }}>Elo sau trận giải được cập nhật sau 15 – 20 phút (chờ hết hạn khiếu nại).</p>
+      <p className="snx-muted" style={{ marginTop: 8 }}>Cần ít nhất {minMatches} trận giải để có tên trên bảng. Elo sau trận giải được cập nhật sau 15 – 20 phút (chờ hết hạn khiếu nại).</p>
     </section>
   )
 }

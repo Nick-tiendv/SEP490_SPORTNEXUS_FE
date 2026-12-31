@@ -12,7 +12,15 @@ test('cài đặt hệ thống: key chưa khai báo mục con đưa vào "Khác"
   assert.deepEqual(sections.map((s) => [s.id, s.items.map((i) => i.key)]), [
     ['stars', ['FairPlayVote1Penalty']], ['other', ['FairPlayNewKey']],
   ])
-  assert.deepEqual(sectionsOf({ group: 'ELO', items: [item()] }).map((s) => s.id), ['all'])
+  assert.deepEqual(sectionsOf({ group: 'WALLET', items: [item()] }).map((s) => s.id), ['all'])
+})
+
+test('cài đặt hệ thống: nhóm Elo chia 5 mục con theo tài liệu', () => {
+  const sections = sectionsOf({ group: 'ELO', items: ['EloRankGold', 'EloStartMax', 'EloScale', 'EloProMinMatches', 'SkillFeedbackThreshold'].map((key) => item({ key })) })
+  assert.deepEqual(sections.map((s) => [s.id, s.items.map((i) => i.key)]), [
+    ['ranks', ['EloRankGold']], ['start', ['EloStartMax']], ['match', ['EloScale']],
+    ['leaderboard', ['EloProMinMatches']], ['skill', ['SkillFeedbackThreshold']],
+  ])
 })
 
 test('cài đặt hệ thống: đọc ô nhập theo đơn vị và kiểm tra min / max / số nguyên', () => {

@@ -15,7 +15,8 @@ export function describeAiError(err) {
     // AI_BUSY không có số giây: chờ vài giây rồi cho gửi lại
     retryAfter: Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds) : code === 'AI_BUSY' ? 3 : 0,
     unsaved: UNSAVED_CODES.has(code) || [429, 502, 503].includes(err?.status),
-    paused: code === 'AI_NOT_CONFIGURED',
+    // Server chưa cấu hình AI / Admin tắt trợ lý (503): khóa ô nhập, hiện câu của BE
+    paused: code === 'AI_NOT_CONFIGURED' || code === 'AI_DISABLED',
     sessionGone: code === 'AI_SESSION_NOT_FOUND',
   }
 }

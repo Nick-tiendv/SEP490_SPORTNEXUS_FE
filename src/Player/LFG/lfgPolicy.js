@@ -32,7 +32,6 @@ export const LFG_POLICY = {
   get noShowFairPlay() { return getRules().FairPlayNoShowPenalty },
   // Môn đồng đội: bắt buộc ghép kèo theo đội (Team vs Team). Tiền sân chia đôi cho 2 đội trưởng, không chia tiền trong đội.
   // Các môn khác (cầu lông, pickleball, tennis…) chọn đánh đơn 1 vs 1 hoặc đôi 2 vs 2.
-  teamSportKeys: ['football', 'basketball', 'volleyball'],
 }
 
 // Bậc hoàn áp dụng khi còn `hoursLeft` giờ tới giờ chơi (không rõ giờ chơi thì null)

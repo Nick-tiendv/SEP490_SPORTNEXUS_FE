@@ -10,14 +10,17 @@ const RESOURCES = {
     url: '/api/v1/admin/master-data/sports',
     // AdminSportCategoryResponse
     // scoringMode: SETS | TOTAL_SCORE; formats: mọi thể thức của môn, kể cả đang ẩn (isActive false) và đang lỗi (configError)
-    // scoringRule: luật đang áp dụng; scoringRuleAuto true = Admin chưa chọn, luật tự nhận theo tên môn
+    // scoringRule / sportType: luật và loại môn đang áp dụng; scoringRuleAuto / sportTypeAuto true = Admin chưa chọn, BE tự nhận
     map: raw => ({ id: String(raw?.id ?? ''), name: raw?.name || '', description: raw?.rulesDescription || '', isDeleted: Boolean(raw?.isDeleted), courtCount: count(raw?.courtCount), tournamentCount: count(raw?.tournamentCount), scoringMode: String(raw?.scoringMode || 'SETS').toUpperCase(), formats: Array.isArray(raw?.formats) ? raw.formats : [],
-      scoringRule: String(raw?.scoringRule || 'GENERIC_SETS').toUpperCase(), scoringRuleAuto: raw?.scoringRuleAuto !== false, defaultSlotMinutes: count(raw?.defaultSlotMinutes) || 120, minTeamSize: raw?.minTeamSize ?? null, maxTeamSize: raw?.maxTeamSize ?? null }),
-    // SportCategoryRequest: name (≤ 100), rulesDescription (≤ 5000), scoringRule (AUTO = tự nhận theo tên), defaultSlotMinutes,
-    // minTeamSize / maxTeamSize (1-50; sửa mà bỏ trống = BE giữ nguyên)
-    body: ({ name, description, scoringRule, defaultSlotMinutes, minTeamSize, maxTeamSize }) => ({
-      name: name.trim(), rulesDescription: description.trim() || null, scoringRule: scoringRule || 'AUTO', defaultSlotMinutes: Number(defaultSlotMinutes) || null,
-      minTeamSize: String(minTeamSize ?? '').trim() ? Number(minTeamSize) : null, maxTeamSize: String(maxTeamSize ?? '').trim() ? Number(maxTeamSize) : null,
+      scoringRule: String(raw?.scoringRule || 'GENERIC_SETS').toUpperCase(), scoringRuleAuto: raw?.scoringRuleAuto !== false,
+      sportType: String(raw?.sportType || '').toUpperCase(), sportTypeAuto: raw?.sportTypeAuto !== false, defaultSlotMinutes: count(raw?.defaultSlotMinutes) || 120, minTeamSize: raw?.minTeamSize ?? null, maxTeamSize: raw?.maxTeamSize ?? null }),
+    // SportCategoryRequest: name (≤ 100), rulesDescription (≤ 5000), scoringRule / sportType (AUTO = BE tự nhận), defaultSlotMinutes,
+    // maxTeamSize (1-50, 0 = bỏ giới hạn, null = giữ nguyên). Không gửi minTeamSize (null = BE giữ nguyên): số người ra sân khai ở thể thức.
+    // racket = môn vợt: không gửi maxTeamSize vì đội luôn 2 người
+    body: ({ name, description, scoringRule, sportType, defaultSlotMinutes, maxTeamSize, racket }) => ({
+      name: name.trim(), rulesDescription: description.trim() || null, scoringRule: scoringRule || 'AUTO', sportType: sportType || 'AUTO',
+      defaultSlotMinutes: Number(defaultSlotMinutes) || null,
+      maxTeamSize: racket ? null : String(maxTeamSize ?? '').trim() ? Number(maxTeamSize) : 0,
     }),
   },
   amenities: {

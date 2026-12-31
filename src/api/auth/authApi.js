@@ -47,7 +47,13 @@ export async function refreshAccessToken(refreshToken) {
 export async function getPublicSports() {
   const body = (await apiClient.get('/api/v1/master-data/sports', { skipAuth: true })).data
   const list = body?.data?.items ?? body?.data ?? body
-  return (Array.isArray(list) ? list : []).map((sport) => ({ id: String(sport.id), name: sport.name || '', rulesDescription: sport.rulesDescription || '' }))
+  return (Array.isArray(list) ? list : []).map((sport) => ({
+    id: String(sport.id), name: sport.name || '', rulesDescription: sport.rulesDescription || '',
+    // Loại môn và số người mỗi đội (Admin cấu hình): TEAM | RACKET | INDIVIDUAL; allowedTeamSizes null = không quy định
+    sportType: String(sport.sportType || '').toUpperCase(),
+    isTeamSport: Boolean(sport.isTeamSport),
+    allowedTeamSizes: Array.isArray(sport.allowedTeamSizes) ? sport.allowedTeamSizes.map(Number) : null,
+  }))
 }
 
 // ---------- Kiểm tra SĐT đã có tài khoản chưa: GET /api/auth/check-phone?phone= → { exists } ----------

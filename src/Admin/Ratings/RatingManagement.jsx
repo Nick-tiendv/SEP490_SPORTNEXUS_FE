@@ -5,6 +5,7 @@ import { DemoDialog } from '../Users/UserDialogs.jsx'
 import EloLeaderboard from '../../components/common/EloLeaderboard.jsx'
 import { clearRatingFlag, getUserSkillProfile, listAssessments, listFlaggedRatings, penalizeRating, reviewAssessment } from '../../api/admin/ratingApi.js'
 import SkillQuestions from './SkillQuestions.jsx'
+import RatingList from './RatingList.jsx'
 import '../Users/users.css'
 import '../LFG/lfg.css'
 
@@ -123,12 +124,12 @@ export default function RatingManagement() {
   ]
 
   return <div className="lfg-page">
-    <header className="lfg-page-heading admin-page-header"><div><h1>Elo & trình độ</h1><p>Duyệt bằng chứng thành tích của khảo sát toàn diện, xử lý hồ sơ nghi khai sai trình độ và xem bảng xếp hạng.</p></div><div><button className="users-button" onClick={() => setReload(v => v + 1)}><RefreshCw size={13} />Làm mới</button></div></header>
+    <header className="lfg-page-heading admin-page-header"><div><h1>Elo & trình độ</h1><p>Duyệt bằng chứng thành tích của khảo sát toàn diện, đặt lại Elo từng người / đội, xử lý hồ sơ nghi khai sai trình độ và xem bảng xếp hạng.</p></div><div><button className="users-button" onClick={() => setReload(v => v + 1)}><RefreshCw size={13} />Làm mới</button></div></header>
     <div className="lfg-kpis">{kpis.map(({ icon: Icon, className, label, value }) => <article key={label} className={className}><div><small>{label}</small><Icon size={24} /></div><strong>{value}</strong></article>)}</div>
     {notice && <div className="users-notice" role="status"><span>{notice}</span><button aria-label="Đóng thông báo" onClick={() => setNotice('')}>×</button></div>}
 
     <section className="lfg-toolbar"><div className="lfg-filter-row">
-      {[['assessments', 'Khảo sát toàn diện'], ['flagged', 'Hồ sơ bị gắn cờ'], ['questions', 'Câu hỏi khảo sát'], ['leaderboard', 'Bảng xếp hạng']].map(([key, label]) => <button key={key} className={`users-button ${tab === key ? 'primary' : ''}`} onClick={() => setTab(key)}>{key === 'leaderboard' && <Medal size={13} />}{label}</button>)}
+      {[['assessments', 'Khảo sát toàn diện'], ['ratings', 'Danh sách Elo'], ['flagged', 'Hồ sơ bị gắn cờ'], ['questions', 'Câu hỏi khảo sát'], ['leaderboard', 'Bảng xếp hạng']].map(([key, label]) => <button key={key} className={`users-button ${tab === key ? 'primary' : ''}`} onClick={() => setTab(key)}>{key === 'leaderboard' && <Medal size={13} />}{label}</button>)}
       {tab === 'assessments' && <label>Trạng thái<select value={evidenceStatus} onChange={e => setEvidenceStatus(e.target.value)}><option value="ALL">Tất cả khảo sát</option>{['PENDING', 'APPROVED', 'REJECTED', 'NONE'].map(s => <option key={s} value={s}>{EVIDENCE[s][1]}</option>)}</select></label>}
     </div></section>
 
@@ -159,6 +160,7 @@ export default function RatingManagement() {
         </tr>)}</tbody></table>
         {!flagged.items.length && !flagged.error && <p className="lfg-empty">Không có hồ sơ nào bị gắn cờ.</p>}</div></section>}
 
+    {tab === 'ratings' && <RatingList onNotice={setNotice} />}
     {tab === 'questions' && <SkillQuestions onNotice={setNotice} />}
     {tab === 'leaderboard' && <EloLeaderboard />}
 

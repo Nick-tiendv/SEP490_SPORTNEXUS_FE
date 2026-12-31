@@ -365,8 +365,8 @@ export function matchFacilities(facilities, query) {
 
 // ---------- Hình thức đăng ký theo môn ----------
 // categoryType gửi dạng số: 0 = đơn, 1 = đội cố định (PREMADE_TEAMS), 2 = đôi bốc thăm.
-// Số người mỗi đội lấy từ GET /master-data/sports: allowedTeamSizes (vd [5, 7, 11]; môn đơn / đôi [1, 2]; null = không giới hạn)
-// và isTeamSport. Môn đồng đội gửi minTeamSize = số người ra sân (BE kiểm tra lúc đội đăng ký), tối đa theo cấu hình môn để có dự bị.
+// Theo loại môn của GET /master-data/sports (sportType: TEAM | RACKET | INDIVIDUAL) và allowedTeamSizes (vd [5, 7, 11]; null = không giới hạn).
+// Môn đồng đội gửi minTeamSize = số người ra sân (BE kiểm tra lúc đội đăng ký), tối đa theo cấu hình môn để có dự bị.
 const teamOptions = (sizes) => sizes.map((size) => ({
   value: `1-${size}`, categoryType: 1, teamSize: size, label: `Đội ${size} người`,
   hint: `Đăng ký theo đội, mỗi đội tối thiểu ${size} thành viên (tính cả đội trưởng)`,
@@ -375,16 +375,21 @@ const SINGLE = { value: '0', categoryType: 0, teamSize: null, label: 'Đấu đ�
 const FIXED_PAIR = { value: '1-2', categoryType: 1, teamSize: null, label: 'Đôi cố định', hint: 'Đăng ký theo đôi 2 người (teamId)' }
 const RANDOM_PAIR = { value: '2', categoryType: 2, teamSize: null, label: 'Đôi bốc thăm', hint: 'Đăng ký cá nhân, BTC bốc thăm ghép cặp' }
 
-// Môn đơn / đôi: số người mỗi bên chỉ là 1 hoặc 2 (cầu lông, tennis, pickleball…).
-export const isSinglesOrDoublesSport = (sport) => {
-  const sizes = (sport?.allowedTeamSizes || []).map(Number)
-  return !sport?.isTeamSport && sizes.length > 0 && sizes.every((size) => size === 1 || size === 2)
+// Môn đồng đội chưa có thể thức nào ghi số người (allowedTeamSizes = null): Ban tổ chức tự nhập số người ra sân
+export const CUSTOM_TEAM_SIZE_MIN = 1
+export const CUSTOM_TEAM_SIZE_MAX = 15
+const CUSTOM_TEAM = {
+  value: '1-custom', categoryType: 1, teamSize: null, customTeamSize: true, label: 'Đội (tự nhập số người)',
+  hint: 'Đăng ký theo đội, số người ra sân mỗi đội do Ban tổ chức nhập',
 }
+
+// Môn vợt: đánh đơn hoặc đôi (sportType RACKET do Admin chọn hoặc BE suy từ cách tính điểm).
+export const isSinglesOrDoublesSport = (sport) => sport?.sportType === 'RACKET'
 
 // sport: một môn của GET /master-data/sports.
 export function registrationOptions(sport) {
   const sizes = (sport?.allowedTeamSizes || []).map(Number).filter((size) => size > 0)
-  if (sport?.isTeamSport && sizes.length) return teamOptions(sizes)
+  if (sport?.sportType === 'TEAM') return sizes.length ? teamOptions(sizes) : [CUSTOM_TEAM]
   if (isSinglesOrDoublesSport(sport)) return [SINGLE, FIXED_PAIR, RANDOM_PAIR]
   return [SINGLE, { ...FIXED_PAIR, value: '1', label: 'Đội / đôi cố định', hint: 'Đăng ký theo đội (teamId)' }, RANDOM_PAIR]
 }

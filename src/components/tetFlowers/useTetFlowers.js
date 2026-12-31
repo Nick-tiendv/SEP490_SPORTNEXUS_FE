@@ -22,7 +22,7 @@ const readSettings = () => {
   }
 }
 
-// Gọi một lần ở PlayerLayout, truyền xuống TetFlowers (lớp hoa) và TetFlowersButton (nút trên thanh trên)
+// Gọi một lần ở layout của mỗi khu (Player, Chủ sân, Admin), truyền xuống TetFlowers (lớp hoa) và TetFlowersButton (nút trên thanh trên)
 export function useTetFlowers() {
   const [inSeason] = useState(() => isTetSeason(new Date(), readForce()))
   const [settings, setSettings] = useState(readSettings)

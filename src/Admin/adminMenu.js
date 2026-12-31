@@ -20,6 +20,6 @@ export const adminMenu = [
   { label: "Đánh giá & Báo cáo", path: '/admin/reviews-reports', icon: ShieldAlert, enabled: true, badge: 'openReports', group: "Tài chính & kiểm duyệt" },
   { label: "Danh mục dùng chung", path: '/admin/master-data', icon: Tags, enabled: true, group: "Hệ thống" },
   { label: "Quản lý thông báo", path: '/admin/notifications', icon: Bell, enabled: true, group: "Hệ thống" },
-  { label: "Quản lý AI", path: '/admin/ai', icon: Bot, enabled: false, group: "Hệ thống" },
+  { label: "Quản lý AI", path: '/admin/ai', icon: Bot, enabled: true, group: "Hệ thống" },
   { label: "Cài đặt hệ thống", path: '/admin/settings', icon: Settings, enabled: true, group: "Hệ thống" },
 ]

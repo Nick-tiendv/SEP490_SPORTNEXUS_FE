@@ -1509,3 +1509,42 @@
     transition: none !important;
   }
 }
+
+/* Nút thích / không thích dưới câu trả lời của trợ lý */
+.snx-ai-feedback {
+  display: flex;
+  gap: 4px;
+  margin-top: 4px;
+}
+.snx-ai-feedback button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: #9CA3AF;
+  cursor: pointer;
+}
+.snx-ai-feedback button .material-symbols-outlined {
+  font-size: 17px;
+}
+.snx-ai-feedback button:hover:not(:disabled) {
+  background: #F3F4F6;
+  color: #374151;
+}
+.snx-ai-feedback button[aria-pressed='true'] {
+  border-color: #BBF7D0;
+  background: #F0FDF4;
+  color: #15803D;
+}
+.snx-ai-feedback button:last-child[aria-pressed='true'] {
+  border-color: #FECACA;
+  background: #FEF2F2;
+  color: #B91C1C;
+}
+.snx-ai-feedback button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}

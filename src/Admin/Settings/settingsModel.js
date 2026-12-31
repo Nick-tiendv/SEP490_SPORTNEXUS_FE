@@ -19,6 +19,13 @@ export const SUBSECTIONS = {
     { id: 'result', title: 'Kết quả, khiếu nại, trọng tài', keys: ['TournamentScoreConfirmMinutes', 'TournamentMatchComplaintMinutes', 'TournamentMatchEscalationHours', 'TournamentRefereeRatingHours', 'TournamentRedCardFairPlayPenalty'] },
     { id: 'cancel', title: 'Hủy và kết thúc giải', keys: ['TournamentOrganizerCancelWindowDays', 'TournamentOrganizerCancelBanThreshold', 'TournamentOrganizerBanDays', 'TournamentUrgentCancelDays', 'TournamentShortOfPlayersMinRentRefundPercent', 'TournamentRentalOverdueRemindHours', 'TournamentRentalOverdueAdminHours'] },
   ],
+  ELO: [
+    { id: 'ranks', title: 'Mốc hạng', keys: ['EloRankSilver', 'EloRankGold', 'EloRankPlatinum', 'EloRankDiamond'] },
+    { id: 'start', title: 'Elo khởi đầu', keys: ['EloStartMin', 'EloStartMax', 'EloUnverifiedCap'] },
+    { id: 'match', title: 'Cộng trừ sau trận', keys: ['EloKGroup', 'EloKMatch', 'EloKFinal', 'EloScale', 'EloEarlyMatches', 'EloEarlyMultiplier', 'EloProvisionalMatches', 'EloProvisionalMultiplier', 'EloUpsetGap', 'EloUpsetMultiplier', 'EloTeamMemberPercent', 'EloWalkoverWinnerPercent', 'EloWalkoverLoserPercent', 'EloFloor'] },
+    { id: 'leaderboard', title: 'Bảng xếp hạng, điều kiện vào giải', keys: ['EloLeaderboardMinMatches', 'EloSemiProMinRating', 'EloSemiProMinMatches', 'EloProMinRating', 'EloProMinMatches'] },
+    { id: 'skill', title: 'Khảo sát và nhận xét trình độ', keys: ['SkillOverclaimTechniquePercent', 'SkillPerfectTechniquePercent', 'SkillOverclaimLevelMaxPoints', 'SkillOverclaimResultMaxPoints', 'SkillFeedbackThreshold', 'SkillFeedbackAdjustment', 'SkillFeedbackMinReviewerFairPlay'] },
+  ],
   FAIR_PLAY: [
     { id: 'stars', title: 'Chấm sao sau trận', keys: ['FairPlayRatingWindowHours', 'FairPlayVote1Penalty', 'FairPlayVote2Penalty', 'FairPlayVote4Bonus', 'FairPlayVote5Bonus', 'FairPlayNewReviewerMatches', 'FairPlayNewReviewerDivisor', 'FairPlayReviewBombingThreshold'] },
     { id: 'absence', title: 'Vắng mặt, đến trễ, hủy', keys: ['FairPlayNoShowGraceMinutes', 'FairPlayNoShowPenalty', 'FairPlayLateMinutes', 'FairPlayLatePenalty', 'FairPlayLfgLateCancelPenalty', 'FairPlayLfgHostCancelPenalty', 'FairPlayOwnerLateCancelPenalty', 'FairPlayOwnerUnjustifiedLateCancelPenalty', 'FairPlayOwnerUnjustifiedCancelPenalty', 'FairPlayOrganizerCancelPenalty', 'FairPlaySkillMisrepresentationPenalty'] },
@@ -51,6 +58,8 @@ export function sectionsOf(group) {
 // ---------- Đơn vị và ô nhập ----------
 export const isHourOfDay = (item) => item?.unit === 'h'
 export const isMoney = (item) => item?.unit === 'Điểm'
+// Quy tắc bật / tắt (vd AiEnabled: 1 = bật, 0 = tắt): vẽ thành công tắc, không phải ô số
+export const isToggle = (item) => item?.unit === 'bật/tắt'
 
 // Chuỗi trong ô → số (nhận cả dấu phẩy thập phân); ô tiền bỏ dấu chấm ngăn hàng nghìn
 export function parseInput(item, text) {
@@ -62,7 +71,7 @@ export function parseInput(item, text) {
 
 export const formatNumber = (value) => Number(value).toLocaleString('vi-VN', { maximumFractionDigits: 2 })
 export const formatHour = (hour) => `${String(hour).padStart(2, '0')}:00`
-export const formatValue = (item, value) => (isHourOfDay(item) ? formatHour(value) : `${formatNumber(value)}${item?.unit ? ` ${item.unit}` : ''}`)
+export const formatValue = (item, value) => (isToggle(item) ? (Number(value) ? 'Bật' : 'Tắt') : isHourOfDay(item) ? formatHour(value) : `${formatNumber(value)}${item?.unit ? ` ${item.unit}` : ''}`)
 
 // Giá trị → chuỗi ban đầu của ô
 export const toText = (item, value) => (value == null ? '' : isMoney(item) ? formatNumber(value) : String(value).replace('.', ','))

@@ -2,6 +2,7 @@
 // Gợi ý sân/ca/kèo đều lấy từ BE (POST /api/v1/ai/chat), FE không tự sinh câu trả lời.
 import { reverseGeocode } from '../../../utils/geolocation.js'
 import { vnClock } from '../../../utils/vnTime.js'
+import { getAiChatConfig } from './aiChatConfig.js'
 
 const toCoord = (v) => {
   if (v === null || v === undefined || v === '') return null
@@ -75,8 +76,10 @@ export function getUserProfileContext() {
   }
 }
 
-// Tạo thông điệp chào mừng đồng bộ theo vị trí thực của người chơi
+// Tạo thông điệp chào mừng đồng bộ theo vị trí thực của người chơi.
+// Lời chào và câu gợi ý lấy từ cấu hình Admin (GET /ai/config); chưa tải được hoặc Admin tắt lời chào thì bỏ phần đó.
 export function buildWelcomeMessage(userLocation, userProfile = null) {
+  const config = getAiChatConfig().config
   const profile = userProfile || getUserProfileContext()
   const addressName =
     userLocation?.address ||
@@ -85,7 +88,6 @@ export function buildWelcomeMessage(userLocation, userProfile = null) {
     'Chưa xác định (bật GPS hoặc nhập khu vực trong câu hỏi)'
   const nowTime = userLocation?.updatedAt || vnClock(new Date())
 
-  const greeting = profile.name ? `Xin chào **${profile.name}**.` : 'Xin chào bạn.'
   const sportsNote = profile.favoriteSportsLabel ? `• **Môn thể thao trong hồ sơ**: **${profile.favoriteSportsLabel}**.\n` : ''
 
   return {
@@ -93,17 +95,12 @@ export function buildWelcomeMessage(userLocation, userProfile = null) {
     sender: 'bot',
     time: nowTime,
     text:
-      `${greeting} Tôi là **SportNexus AI Concierge** — trợ lý đặt sân thể thao thời gian thực.\n\n` +
+      (config?.greeting ? `${config.greeting}\n\n` : '') +
       `**Khu vực của bạn**: **${addressName}** *(lúc ${nowTime})*.\n` +
       sportsNote +
       `\n*Gõ hoặc bấm Micro để nói (VD: "sân cầu lông tối nay gần tôi", "sân dưới 150k chiều mai", "tìm kèo pickleball cuối tuần").* ` +
       `Mình chỉ gợi ý sân và ca còn trống thật trên hệ thống; bấm vào ca để chuyển sang thanh toán.`,
-    // Câu gợi ý bấm nhanh ở màn chat trống (FE_AI_CHATBOT_CAP_NHAT_26-11, mục 5.8)
-    quickReplies: [
-      'Tìm sân cầu lông tối nay gần tôi',
-      'Có kèo bóng đá cuối tuần không?',
-      'Tạo kèo pickleball thứ 7, cần thêm 3 người',
-      'Hủy đặt sân được hoàn bao nhiêu?',
-    ],
+    // Câu gợi ý bấm nhanh ở màn chat trống (Admin soạn, sắp theo thứ tự hiển thị)
+    quickReplies: config?.suggestions || [],
   }
 }

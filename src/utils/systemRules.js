@@ -52,6 +52,13 @@ export const RULE_DEFAULTS = Object.freeze({
   WalletMinDeposit: 10000,
   WalletMaxDeposit: 50000000,
   CommentEditMinutes: 15,
+  // Elo: mức sàn, điều kiện lên bảng xếp hạng, điều kiện mặc định của giải Bán chuyên / Chuyên nghiệp
+  EloFloor: 0,
+  EloLeaderboardMinMatches: 1,
+  EloSemiProMinRating: 1200,
+  EloSemiProMinMatches: 3,
+  EloProMinRating: 1500,
+  EloProMinMatches: 10,
 })
 
 let current = RULE_DEFAULTS

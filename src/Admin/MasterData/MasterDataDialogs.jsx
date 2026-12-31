@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { AirVent, Dumbbell, GlassWater, Lightbulb, ShowerHead, Sparkles, SquareParking, UtensilsCrossed, Wifi } from 'lucide-react'
 import { DemoDialog } from '../Users/UserDialogs.jsx'
 import { createMasterData, deleteMasterData, updateMasterData } from '../../api/admin/masterDataApi.js'
-import { MAX_ICON_CODE, MAX_NAME, MAX_RULES, SCORING_RULES, SLOT_MINUTES, TEAM_SIZE_MAX, deleteBlockReason, formatNumber, iconCodes, kinds, usageCount, validateMasterData } from './masterDataHelpers.js'
+import { MAX_ICON_CODE, MAX_NAME, MAX_RULES, SCORING_RULES, SLOT_MINUTES, SPORT_TYPES, SPORT_TYPE_HINTS, TEAM_SIZE_MAX, deleteBlockReason, effectiveSportType, formatNumber, iconCodes, isRacketFormatError, isScoringRuleError, kinds, usageCount, validateMasterData } from './masterDataHelpers.js'
 
 const noop = () => {}
 const ICONS = { parking: SquareParking, equipment: Dumbbell, canteen: UtensilsCrossed, air_conditioner: AirVent, water: GlassWater, shower: ShowerHead, wifi: Wifi, light: Lightbulb }
@@ -24,46 +24,61 @@ function useSubmit(onDone) {
 }
 
 // Thêm / sửa: POST hoặc PUT /api/v1/admin/master-data/{sports|amenities}.
-export function MasterDataForm({ kind, item, items, onClose, onDone }) {
+// onOpenFormats(item): đóng form và mở phần Thể thức của môn (khi BE chặn đổi sang môn vợt vì còn thể thức trên 2 người).
+export function MasterDataForm({ kind, item, items, onClose, onDone, onOpenFormats }) {
   const { noun, blank } = kinds[kind]
   const [values, setValues] = useState(() => (item ? {
     name: item.name, description: item.description || '', iconCode: item.iconCode || '',
-    scoringRule: item.scoringRuleAuto ? 'AUTO' : item.scoringRule, defaultSlotMinutes: String(item.defaultSlotMinutes || 120),
-    minTeamSize: item.minTeamSize ?? '', maxTeamSize: item.maxTeamSize ?? '',
+    scoringRule: item.scoringRuleAuto ? 'AUTO' : item.scoringRule, sportType: item.sportTypeAuto ? 'AUTO' : item.sportType,
+    defaultSlotMinutes: String(item.defaultSlotMinutes || 120), maxTeamSize: item.maxTeamSize ?? '',
   } : { ...blank }))
   const { submitting, error, setError, run } = useSubmit(onDone)
   const change = event => { setValues(current => ({ ...current, [event.target.name]: event.target.value })); setError('') }
+  const sportType = kind === 'sports' ? effectiveSportType(values, item) : null
+  const racket = sportType === 'RACKET'
   const submit = event => {
     event.preventDefault()
     const issue = validateMasterData(kind, values, items, item?.id)
     if (issue) { setError(issue); return }
-    run(() => (item ? updateMasterData(kind, item.id, values) : createMasterData(kind, values)))
+    const payload = { ...values, racket }
+    run(() => (item ? updateMasterData(kind, item.id, payload) : createMasterData(kind, payload)))
   }
+  // Lỗi BE về cách tính điểm hiện dưới ô đó; lỗi đổi sang môn vợt kèm nút mở phần Thể thức
+  const ruleError = kind === 'sports' && isScoringRuleError(error) ? error : ''
+  const formatError = kind === 'sports' && isRacketFormatError(error) ? error : ''
+  const autoTypeLabel = values.sportType === 'AUTO' && sportType ? ` Đang áp dụng: ${SPORT_TYPES[sportType]}.` : ''
   return <DemoDialog title={`${item ? 'Sửa' : 'Thêm'} ${noun}`} onClose={submitting ? noop : onClose}><form onSubmit={submit} className="users-form" noValidate>
     <label>Tên {noun}<input name="name" value={values.name} onChange={change} maxLength={MAX_NAME} required autoComplete="off" /></label>
     {kind === 'sports'
       ? <>
-        <label>Luật tính điểm
-          <select name="scoringRule" value={values.scoringRule} onChange={change}>
+        <label>Cách tính điểm
+          <select name="scoringRule" value={values.scoringRule} onChange={change} aria-invalid={Boolean(ruleError)}>
             {Object.entries(SCORING_RULES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
           </select>
-          <small className="md-hint">
-            {values.scoringRule === 'AUTO'
-              ? `Hệ thống đoán luật theo tên môn; tên không khớp môn nào thì dùng "${SCORING_RULES.GENERIC_SETS}".${item?.scoringRuleAuto ? ` Đang áp dụng: ${SCORING_RULES[item.scoringRule] || item.scoringRule}.` : ''}`
-              : 'Quyết định cách nhập tỉ số, cách xác định người thắng và số người mỗi đội của môn.'}
-            {item && item.tournamentCount > 0 ? ' Môn còn giải đang diễn ra thì hệ thống không cho đổi luật.' : ''}
-          </small>
+          {ruleError
+            ? <small className="users-form-error" role="alert">{ruleError}</small>
+            : <small className="md-hint">
+              {values.scoringRule === 'AUTO'
+                ? `Hệ thống tự nhận theo tên môn (cầu lông, bóng đá…). Tên môn lạ thì phải chọn cách tính điểm.${item?.scoringRuleAuto && item.name === values.name.trim() ? ` Đang áp dụng: ${SCORING_RULES[item.scoringRule] || item.scoringRule}.` : ''}`
+                : 'Quyết định cách nhập tỉ số và cách xác định bên thắng.'}
+              {item && item.tournamentCount > 0 ? ' Môn còn giải đang diễn ra thì không đổi được cách tính điểm.' : ''}
+            </small>}
         </label>
-        <label>Thời lượng ca mặc định
+        <label>Loại môn
+          <select name="sportType" value={values.sportType} onChange={change}>
+            {Object.entries(SPORT_TYPES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+          </select>
+          <small className="md-hint">{sportType ? SPORT_TYPE_HINTS[sportType] : 'Hệ thống suy loại môn từ cách tính điểm.'}{autoTypeLabel}</small>
+        </label>
+        <label>Thời lượng 1 ca mặc định
           <select name="defaultSlotMinutes" value={values.defaultSlotMinutes} onChange={change}>
             {[...new Set([...SLOT_MINUTES, Number(values.defaultSlotMinutes)])].filter(Boolean).sort((a, b) => a - b).map(minutes => <option key={minutes} value={minutes}>{minutes} phút</option>)}
           </select>
-          <small className="md-hint">Dùng khi chủ sân sinh ca cho sân của môn này. Ca đã sinh giữ nguyên.</small>
+          <small className="md-hint">Dùng khi chủ sân sinh ca cho sân của môn này, chủ sân đổi được cho từng sân. Ca đã sinh giữ nguyên.</small>
         </label>
-        <label>Số người tối thiểu mỗi đội (không bắt buộc)<input name="minTeamSize" type="number" min={1} max={TEAM_SIZE_MAX} value={values.minTeamSize} onChange={change} /></label>
-        <label>Số người tối đa mỗi đội (không bắt buộc)<input name="maxTeamSize" type="number" min={1} max={TEAM_SIZE_MAX} value={values.maxTeamSize} onChange={change} />
-          <small className="md-hint">Áp dụng cho giải đấu đội không tự đặt số người, tính cả đội trưởng.{item ? ' Bỏ trống thì giữ giá trị cũ.' : ''}</small>
-        </label>
+        {!racket && <label>Số người tối đa mỗi đội (không bắt buộc)<input name="maxTeamSize" type="number" min={1} max={TEAM_SIZE_MAX} value={values.maxTeamSize} onChange={change} />
+          <small className="md-hint">Tính cả dự bị, áp dụng khi tạo đội, mời thành viên và đăng ký giải. Bỏ trống là không giới hạn.{sportType === 'TEAM' ? ' Số người ra sân mỗi đội khai ở phần Thể thức của môn.' : ''}</small>
+        </label>}
         <label>Mô tả luật chơi (không bắt buộc)<textarea name="description" rows={5} value={values.description} onChange={change} maxLength={MAX_RULES} /><small className="md-hint">{formatNumber(values.description.length)} / {formatNumber(MAX_RULES)} ký tự</small></label>
       </>
       : <label>Mã icon (không bắt buộc)
@@ -72,7 +87,9 @@ export function MasterDataForm({ kind, item, items, onClose, onDone }) {
         <small className="md-hint">Ứng dụng dùng mã này để hiển thị icon. Mã ngoài danh sách gợi ý sẽ hiện icon mặc định.</small>
       </label>}
     {item && usageCount(kind, item) > 0 && <p className="md-hint">Đổi tên sẽ áp dụng cho {kind === 'sports' ? `${formatNumber(item.courtCount)} sân con và ${formatNumber(item.tournamentCount)} giải đấu` : `${formatNumber(item.facilityCount)} cơ sở`} đang dùng.</p>}
-    {error && <p className="users-form-error" role="alert">{error}</p>}
+    {error && !ruleError && <p className="users-form-error" role="alert">{error}
+      {formatError && item && onOpenFormats && <> <button type="button" className="users-button" onClick={() => onOpenFormats(item)}>Mở phần Thể thức</button></>}
+    </p>}
     <footer><button type="button" className="users-button" onClick={onClose} disabled={submitting}>Hủy</button><button className="users-button primary" type="submit" disabled={submitting}>{submitting ? 'Đang lưu…' : item ? 'Lưu thay đổi' : `Thêm ${noun}`}</button></footer>
   </form></DemoDialog>
 }

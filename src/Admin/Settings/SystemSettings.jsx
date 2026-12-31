@@ -7,10 +7,10 @@ import { DemoDialog } from '../Users/UserDialogs.jsx'
 import { runSettlements } from '../../api/admin/walletApi.js'
 import { getSystemSettings, updateSystemSettings } from '../../api/admin/systemSettingApi.js'
 import { loadRules } from '../../utils/systemRules.js'
-import SettingPreview from './SettingPreviews.jsx'
+import SettingPreview, { EloPreview } from './SettingPreviews.jsx'
 import {
   FILTERS, GROUP_NOTES, PREVIEWS, durationHint, fieldError, formatHour, formatNumber, formatValue,
-  isHourOfDay, isMoney, matchesQuery, parseInput, sectionsOf, toText,
+  isHourOfDay, isMoney, isToggle, matchesQuery, parseInput, sectionsOf, toText,
 } from './settingsModel.js'
 import '../Users/users.css'
 import './settings.css'
@@ -22,6 +22,13 @@ const isPublic = (item) => item.isPublic !== false
 
 // Ô nhập theo đơn vị: giờ trong ngày → ô chọn giờ; tiền (Điểm) → dấu chấm ngăn hàng nghìn; còn lại ô số nhận cả dấu phẩy
 function SettingInput({ item, id, text, onChange, disabled, invalid, describedBy }) {
+  if (isToggle(item)) {
+    const on = Number(text) === 1
+    return <div className="ss-toggle-control">
+      <button id={id} type="button" role="switch" aria-checked={on} aria-describedby={describedBy} className={`ss-switch${on ? ' on' : ''}`} disabled={disabled} onClick={() => onChange(item.key, on ? '0' : '1')}><span /></button>
+      <span className={on ? 'enabled' : ''}>{on ? 'Bật' : 'Tắt'}</span>
+    </div>
+  }
   if (isHourOfDay(item)) {
     const hours = []
     for (let hour = Math.ceil(item.min); hour <= Math.floor(item.max); hour += 1) hours.push(hour)
@@ -62,7 +69,7 @@ function SettingRow({ item, text, onChange, disabled }) {
         {editing && <span className="ss-tag editing">Đang sửa</span>}
       </div>
       <small id={`${id}-help`} className="ss-rule-meta">
-        Mặc định {formatValue(item, item.defaultValue)} · cho phép {formatValue(item, item.min)} đến {formatValue(item, item.max)}
+        Mặc định {formatValue(item, item.defaultValue)}{!isToggle(item) && <> · cho phép {formatValue(item, item.min)} đến {formatValue(item, item.max)}</>}
         {item.updatedAt && <> · sửa lần cuối {dateTime(item.updatedAt)}</>}
       </small>
       {editing && <small className="ss-rule-current">Đang áp dụng: {formatValue(item, item.value)}</small>}
@@ -121,6 +128,9 @@ export default function SystemSettings() {
   }
   const previews = PREVIEWS.filter((p) => groups.some((g) => g.group === p.group)).map((p) => ({ ...p, data: p.build(valueOf) }))
   const previewErrors = previews.filter((p) => p.data.error)
+  // Các key nhóm Elo đang sửa (hợp lệ) gửi cho khối xem trước elo-preview
+  const eloKeys = new Set((groups.find((g) => g.group === 'ELO')?.items || []).map((item) => item.key))
+  const eloChanges = Object.fromEntries(changed.filter((item) => eloKeys.has(item.key)).map((item) => [item.key, parseInput(item, textOf(item))]))
 
   const current = groups.find((g) => g.group === activeGroup) || groups[0]
   const browsing = !query.trim() && filter === 'all'
@@ -245,6 +255,7 @@ export default function SystemSettings() {
               {sectionsOf(current).map((section) => <div key={section.id} className="ss-subsection">
                 {section.title && <h3>{section.title}</h3>}
                 {previewFor(current.group, section.id)}
+                {current.group === 'ELO' && section.id === 'ranks' && <EloPreview values={eloChanges} />}
                 {renderRows(section.items)}
               </div>)}
             </div>
